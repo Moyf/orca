@@ -180,7 +180,7 @@ function SessionOptionPopover(props: {
 }): React.JSX.Element {
   const t = useTranslate()
   const { model, options, pendingIds, demandModelCatalog } = props
-  const { presets, save } = useNativeChatModelPresets(props.presetScope)
+  const { presets, save, rename } = useNativeChatModelPresets(props.presetScope)
   const currentPreset = currentNativeChatModelPreset([model, ...options])
   const [applyingPreset, setApplyingPreset] = useState(false)
   const applyingRef = useRef(false)
@@ -426,6 +426,16 @@ function SessionOptionPopover(props: {
               }}
               onClear={(slot) => {
                 if (!save(slot, null)) {
+                  toast.error(
+                    t(
+                      'components.native-chat.modelPresets.saveFailed',
+                      'Could not save model preset'
+                    )
+                  )
+                }
+              }}
+              onRename={(slot, name) => {
+                if (!rename(slot, name)) {
                   toast.error(
                     t(
                       'components.native-chat.modelPresets.saveFailed',

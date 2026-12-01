@@ -1,5 +1,14 @@
 import { useEffect, useId, useState } from 'react'
 import { Option } from 'lucide-react'
+import { Button } from '@/components/ui/button'
+import {
+  Dialog,
+  DialogContent,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle
+} from '@/components/ui/dialog'
+import { Input } from '@/components/ui/input'
 import { Toggle, toggleVariants } from '@/components/ui/toggle'
 import {
   ContextMenu,
@@ -16,6 +25,7 @@ import { sayNativeChatSessionOptionTranslated as say } from './native-chat-sessi
 import {
   MODEL_PRESET_SLOTS,
   sameNativeChatModelPreset,
+  nativeChatModelPresetName,
   type ModelPresetSlot,
   type NativeChatModelPreset
 } from './native-chat-model-presets'
@@ -26,12 +36,15 @@ export function NativeChatModelPresets(props: {
   busy: boolean
   onApply: (slot: ModelPresetSlot) => void
   onSave: (slot: ModelPresetSlot) => void
+  onRename: (slot: ModelPresetSlot, name: string) => void
   onClear: (slot: ModelPresetSlot) => void
 }): React.JSX.Element {
   const t = useTranslate()
   const labelId = useId()
   const isMac = getShortcutPlatform() === 'darwin'
   const [assigning, setAssigning] = useState(false)
+  const [renaming, setRenaming] = useState<ModelPresetSlot | null>(null)
+  const [name, setName] = useState('')
   useEffect(() => {
     const update = (event: KeyboardEvent) => setAssigning(isMac ? event.altKey : event.ctrlKey)
     const reset = () => setAssigning(false)
@@ -68,6 +81,7 @@ export function NativeChatModelPresets(props: {
         </span>
         {MODEL_PRESET_SLOTS.map((slot) => {
           const preset = props.presets[slot - 1]
+          const presetName = preset ? nativeChatModelPresetName(preset, slot) : null
           const current = sameNativeChatModelPreset(preset, props.currentPreset)
           const effortLabel = preset?.effort
             ? nativeChatSessionChoiceLabel(
@@ -89,7 +103,7 @@ export function NativeChatModelPresets(props: {
                         data-pressed={current}
                         disabled={props.busy || (!props.currentPreset && !preset)}
                         aria-label={t('components.native-chat.modelPresets.slot', 'Slot {{slot}}', {
-                          slot
+                          slot: presetName ?? slot
                         })}
                         onClick={(event) => {
                           if (isMac ? event.altKey : event.ctrlKey) {
@@ -109,6 +123,7 @@ export function NativeChatModelPresets(props: {
                 <TooltipContent side="top" sideOffset={4}>
                   {preset ? (
                     <div>
+                      <div>{presetName}</div>
                       {preset.modelLabel}
                       {effortLabel ? ` · ${effortLabel}` : ''}
                       {preset.speed
@@ -170,6 +185,15 @@ export function NativeChatModelPresets(props: {
                 </ContextMenuItem>
                 <ContextMenuItem
                   disabled={props.busy || !preset}
+                  onSelect={() => {
+                    setName(presetName ?? '')
+                    setRenaming(slot)
+                  }}
+                >
+                  {t('components.native-chat.modelPresets.rename', 'Rename')}
+                </ContextMenuItem>
+                <ContextMenuItem
+                  disabled={props.busy || !preset}
                   onSelect={() => props.onClear(slot)}
                   aria-label={t(
                     'components.native-chat.modelPresets.clearSlot',
@@ -184,6 +208,39 @@ export function NativeChatModelPresets(props: {
           )
         })}
       </div>
+      <Dialog open={renaming !== null} onOpenChange={(open) => !open && setRenaming(null)}>
+        <DialogContent size="form" showCloseButton={false}>
+          <DialogHeader>
+            <DialogTitle>
+              {t('components.native-chat.modelPresets.renameTitle', 'Rename preset')}
+            </DialogTitle>
+          </DialogHeader>
+          <Input
+            autoFocus
+            value={name}
+            maxLength={80}
+            onChange={(event) => setName(event.target.value)}
+            aria-label={t('components.native-chat.modelPresets.name', 'Preset name')}
+          />
+          <DialogFooter>
+            <Button type="button" variant="outline" onClick={() => setRenaming(null)}>
+              {t('common.cancel', 'Cancel')}
+            </Button>
+            <Button
+              type="button"
+              disabled={props.busy || !name.trim()}
+              onClick={() => {
+                if (renaming) {
+                  props.onRename(renaming, name.trim())
+                  setRenaming(null)
+                }
+              }}
+            >
+              {t('common.save', 'Save')}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   )
 }

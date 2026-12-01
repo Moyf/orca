@@ -10,6 +10,7 @@ import {
 export const MODEL_PRESET_SLOTS = [1, 2, 3] as const
 export type ModelPresetSlot = (typeof MODEL_PRESET_SLOTS)[number]
 const schema = z.object({
+  name: z.string().trim().min(1).max(80).optional(),
   model: z.string().min(1),
   modelLabel: z.string(),
   effort: z.string().optional(),
@@ -22,6 +23,15 @@ const schema = z.object({
     .optional()
 })
 export type NativeChatModelPreset = z.infer<typeof schema>
+export function nativeChatModelPresetName(
+  preset: NativeChatModelPreset,
+  slot: ModelPresetSlot
+): string {
+  return (
+    (preset.name ?? preset.modelLabel) ||
+    translate('components.native-chat.modelPresets.slot', 'Preset {{slot}}', { slot })
+  )
+}
 export function sameNativeChatModelPreset(
   left: NativeChatModelPreset | null | undefined,
   right: NativeChatModelPreset | null | undefined
@@ -91,7 +101,11 @@ export function useNativeChatModelPresets(scope: string | undefined) {
       return false
     }
   }
-  return { presets, save }
+  const rename = (slot: ModelPresetSlot, name: string): boolean => {
+    const preset = presets[slot - 1]
+    return preset ? save(slot, { ...preset, name }) : false
+  }
+  return { presets, save, rename }
 }
 
 export function currentNativeChatModelPreset(
