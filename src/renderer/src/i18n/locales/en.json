@@ -31882,6 +31882,33 @@
       "fromSuffix": "(note from {{clock}})"
     }
   },
+  "workspaceLabels": {
+    "dialog": {
+      "nameTaken": "A label with this name already exists.",
+      "nameTooLong": "Use {{max}} characters or fewer.",
+      "title": "New Label",
+      "description": "Create a label and add it to this workspace.",
+      "name": "Name",
+      "color": "Color",
+      "useColor": "Use {{value0}} label color",
+      "cancel": "Cancel",
+      "create": "Create"
+    },
+    "card": { "moreLabels": "More labels: {{names}}" },
+    "menu": { "labels": "Labels", "newLabel": "New label…" },
+    "settings": {
+      "title": "Workspace labels",
+      "description": "Labels are shared across projects on this device. Deleting a label removes it from every workspace.",
+      "empty": "Create a label from a workspace’s Move to Status menu.",
+      "create": "New label",
+      "createDescription": "Create a label that can be used in every project.",
+      "name": "Label name",
+      "save": "Save",
+      "rename": "Rename {{name}}",
+      "delete": "Delete {{name}}"
+    },
+    "updateRemoteRuntime": "Update the remote runtime to use labels"
+  },
   "antigravity": {
     "usage": {
       "toast": {
