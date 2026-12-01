@@ -49,6 +49,12 @@ const rows: HostHeaderRow[] = [
     mark: marks.purple,
     sidebarAppearance: { icon: 'laptop', displayMode: 'icon-only' }
   },
+  {
+    ...base,
+    key: 'name-only',
+    label: 'Release runner',
+    sidebarAppearance: { icon: 'monitor', displayMode: 'name-only' }
+  },
   { ...base, key: 'f', health: 'error', vmState: 'resume_failed' },
   { ...base, key: 'x', health: 'error', vmState: 'provision_failed' },
   { ...base, key: 'b', health: 'blocked', mark: marks.teal },
