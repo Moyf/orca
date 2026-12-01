@@ -110,6 +110,7 @@ export type UISlicePreferences = {
   workspaceStatuses: WorkspaceStatusDefinition[]
   setWorkspaceStatuses: (statuses: WorkspaceStatusDefinition[]) => void
   workspaceLabels: WorkspaceLabel[]
+  setWorkspaceLabels: (labels: WorkspaceLabel[]) => void
   /** Returns null when the name is empty, too long or already used. */
   addWorkspaceLabel: (name: string, color: string) => WorkspaceLabel | null
   /** Each paired runtime host's own columns, keyed by environment id; never persisted locally. */
