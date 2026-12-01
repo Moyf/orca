@@ -10,6 +10,7 @@ import { stopRepoHeaderMenuEvent } from './header-event-guards'
 import { getHostHeaderDetail } from './host-header-detail'
 import { getVmStateLabel, VmStateIcon } from '../../workspace-card/surface/WorktreeCardVmStateBadge'
 import type { HostMarkAppearance } from '../../../../../../shared/execution-host/appearance/host-mark-appearance'
+import { solidMarkColors } from '../../../../../../shared/appearance/mark-color'
 import { HostMark } from '../../host-mark/HostMark'
 import { HostSidebarIcon } from '../../host-lifecycle/HostSidebarIcon'
 
@@ -100,6 +101,35 @@ function VmHostIcon({
   )
 }
 
+function SelectedHostIcon({
+  name,
+  mark
+}: {
+  name: React.ComponentProps<typeof HostSidebarIcon>['name']
+  mark?: HostMarkAppearance
+}): React.JSX.Element {
+  if (!mark) {
+    return <HostSidebarIcon name={name} className="size-3.5 text-muted-foreground" />
+  }
+  const light = solidMarkColors(mark.color, 'light')
+  const dark = solidMarkColors(mark.color, 'dark')
+  const colors: React.CSSProperties & Record<`--host-mark-${string}`, string> = {
+    '--host-mark-bg-light': light.background,
+    '--host-mark-bg-dark': dark.background,
+    '--host-mark-fg-light': light.foreground,
+    '--host-mark-fg-dark': dark.foreground
+  }
+  return (
+    <span
+      aria-hidden
+      className="inline-flex h-3.5 w-[19px] items-center justify-center rounded-[4px] bg-(--host-mark-bg-light) text-(--host-mark-fg-light) dark:bg-(--host-mark-bg-dark) dark:text-(--host-mark-fg-dark)"
+      style={colors}
+    >
+      <HostSidebarIcon name={name} className="size-3" />
+    </span>
+  )
+}
+
 export function HostSectionHeader({
   row,
   onToggle,
@@ -153,11 +183,8 @@ export function HostSectionHeader({
         {nameOnly ? null : useSelectedIcon && appearance ? (
           <Tooltip>
             <TooltipTrigger asChild>
-              <span className="inline-flex size-3.5 shrink-0 items-center justify-center">
-                <HostSidebarIcon
-                  name={appearance.icon}
-                  className="size-3.5 text-muted-foreground"
-                />
+              <span className="inline-flex shrink-0 items-center justify-center">
+                <SelectedHostIcon name={appearance.icon} mark={row.mark} />
               </span>
             </TooltipTrigger>
             <TooltipContent side="bottom" sideOffset={6}>
