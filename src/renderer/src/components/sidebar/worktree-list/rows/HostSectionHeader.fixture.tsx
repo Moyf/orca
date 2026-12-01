@@ -49,9 +49,6 @@ const rows: HostHeaderRow[] = [
     mark: marks.purple,
     sidebarAppearance: { icon: 'laptop', displayMode: 'icon-only' }
   },
-  { ...base, key: 'p', health: 'provisioning', vmState: 'provisioning', mark: marks.teal },
-  { ...base, key: 's', health: 'suspended', vmState: 'suspended', mark: marks.teal },
-  { ...base, key: 'w', health: 'waking', vmState: 'waking', mark: marks.teal },
   { ...base, key: 'f', health: 'error', vmState: 'resume_failed' },
   { ...base, key: 'x', health: 'error', vmState: 'provision_failed' },
   { ...base, key: 'b', health: 'blocked', mark: marks.teal },
