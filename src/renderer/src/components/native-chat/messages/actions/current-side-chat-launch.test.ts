@@ -26,7 +26,13 @@ vi.mock('@/store/index', () => ({
   }
 }))
 vi.mock('sonner', () => ({ toast: { error: vi.fn(), info: vi.fn(), success: vi.fn() } }))
-vi.mock('./native-chat-fork-launch', () => ({ launchNativeChatFork: mocks.launch }))
+vi.mock('./native-chat-fork-launch', () => ({
+  launchNativeChatFork: mocks.launch,
+  nativeChatForkSurfaceAddress: (worktreeId: string, sourceTabId: string) => ({
+    worktreeId,
+    precedingTabIds: [sourceTabId]
+  })
+}))
 vi.mock(
   '@/runtime/native-chat/session-ownership/structured-agent-session-owner',
   async (importOriginal) => ({
@@ -99,4 +105,31 @@ it('keeps the requested side pane through a host frame while the fork is pending
     fork.resolve({})
     await opening
   }
+})
+
+it('sends a side question through the current-context fork', async () => {
+  const store = mocks.store.current!
+  const parent = store.getState().createUnifiedTab(WORKSPACE, 'agent-session', {
+    id: 'agent-session:parent-current',
+    entityId: 'parent-current',
+    agentSessionAgent: 'codex',
+    executionHostId: 'runtime:melon'
+  })
+  mocks.launch.mockResolvedValue({
+    chat: { sessionId: 'child-current', executionHostId: 'runtime:melon' },
+    question: 'sent'
+  })
+
+  await expect(
+    openCurrentSideChat(WORKSPACE, parent.id, { question: 'what changed?' })
+  ).resolves.toEqual({
+    chat: { sessionId: 'child-current', executionHostId: 'runtime:melon' },
+    question: 'sent'
+  })
+  expect(mocks.launch).toHaveBeenCalledWith(
+    expect.objectContaining({
+      forkFrom: { sessionId: 'parent-current', current: true, permission: 'inherit' },
+      side: { question: 'what changed?' }
+    })
+  )
 })

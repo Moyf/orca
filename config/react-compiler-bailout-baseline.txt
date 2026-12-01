@@ -191,7 +191,7 @@
 2 src/renderer/src/components/native-chat/host-access/use-native-chat-provisional-launch.ts
 2 src/renderer/src/components/native-chat/media/visuals/NativeChatVisualFrame.tsx
 1 src/renderer/src/components/native-chat/media/visuals/use-native-chat-visual-theme.ts
-6 src/renderer/src/components/native-chat/messages/actions/use-native-chat-fork.ts
+5 src/renderer/src/components/native-chat/messages/actions/use-native-chat-fork.ts
 4 src/renderer/src/components/native-chat/messages/agent-senders/native-chat-agent-message-sender-source.ts
 6 src/renderer/src/components/native-chat/messages/notices/use-structured-agent-session-start-failure-facts.ts
 1 src/renderer/src/components/native-chat/pane/actions/use-native-chat-hand-off.tsx
