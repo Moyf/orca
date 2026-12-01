@@ -1,3 +1,4 @@
+/* oxlint-disable max-lines -- Preset application must stay with the live picker snapshot it validates. */
 import { memo, useEffect, useRef, useState } from 'react'
 import { ChevronDown, SlidersHorizontal } from 'lucide-react'
 import { Button } from '@/components/ui/button'
@@ -31,11 +32,22 @@ import { useNativeChatPickerFocusReturn } from '../../../composer/focus/native-c
 import { NativeChatSessionOptionRows } from './NativeChatSessionOptionRows'
 import { NativeChatSessionOptionWriteGroup } from './NativeChatSessionOptionWriteGroup'
 import { useNativeChatViewGuard } from '../../../pane/ownership/native-chat-view-memory'
+import { NativeChatModelPresets } from './NativeChatModelPresets'
+import { useNativeChatModelShortcuts } from './use-native-chat-model-shortcuts'
+import {
+  applyNativeChatModelPreset,
+  currentNativeChatModelPreset,
+  useNativeChatModelPresets,
+  type ModelPresetSlot,
+  type NativeChatModelPreset
+} from './native-chat-model-presets'
+import { toast } from 'sonner'
 
 export type NativeChatSessionOptionPickersProps = {
   surface: SessionOptionsSurface | null
   snapshot: SessionOptionDescriptor[]
   isWorking: boolean
+  presetScope?: string
   pickerRequest?: NativeChatOptionPickerRequest | null
   /** Where focus lands after a visit that changed something; see `useNativeChatPickerFocusReturn`. */
   focusComposer?: () => void
@@ -152,6 +164,8 @@ function PickerTrigger({
 }
 
 function SessionOptionPopover(props: {
+  presetScope?: string
+  onApplyPreset: (preset: NativeChatModelPreset) => Promise<void>
   demandModelCatalog?: () => void
   cliUpdate?: SessionOptionsCliUpdate
   model: SessionOptionDescriptor
@@ -166,9 +180,16 @@ function SessionOptionPopover(props: {
 }): React.JSX.Element {
   const t = useTranslate()
   const { model, options, pendingIds, demandModelCatalog } = props
+  const { presets, save } = useNativeChatModelPresets(props.presetScope)
+  const currentPreset = currentNativeChatModelPreset([model, ...options])
+  const [applyingPreset, setApplyingPreset] = useState(false)
+  const applyingRef = useRef(false)
+  const rootRef = useRef<HTMLDivElement>(null)
+  const contentRef = useRef<HTMLDivElement>(null)
   const canOpen = [model, ...options].some(
     (descriptor) =>
       descriptor.settable &&
+      !applyingPreset &&
       !pendingIds.has(descriptor.id) &&
       (!props.isWorking || descriptor.transport === 'agent-session')
   )
@@ -192,6 +213,45 @@ function SessionOptionPopover(props: {
     wasOpen.current = open
   }, [open, demandModelCatalog])
   const focusReturn = useNativeChatPickerFocusReturn(props.focusComposer)
+  const applyPreset = (slot: ModelPresetSlot): void => {
+    if (!canOpen || applyingRef.current || pendingIds.size > 0) {
+      return
+    }
+    const preset = presets[slot - 1]
+    if (!preset) {
+      toast.info(
+        t(
+          'components.native-chat.modelPresets.unconfiguredSlot',
+          'Preset {{slot}} has no model assigned',
+          {
+            slot
+          }
+        )
+      )
+      return
+    }
+    focusReturn.notePick()
+    setOpen(false)
+    runSessionOptionSurfaceCall(
+      true,
+      (pending) => {
+        applyingRef.current = Boolean(pending)
+        setApplyingPreset(Boolean(pending))
+      },
+      () => props.onApplyPreset(preset)
+    )
+  }
+  useNativeChatModelShortcuts({
+    enabled: Boolean(props.presetScope),
+    rootRef,
+    contentRef,
+    open: () => {
+      if (canOpen) {
+        setOpen(true)
+      }
+    },
+    apply: applyPreset
+  })
   const modelTitle = t('components.native-chat.composer.model', 'Model')
   const modelLabel = nativeChatModelPillLabel(model, say)
   const effort = options.find((option) => option.id === 'effort')
@@ -217,7 +277,7 @@ function SessionOptionPopover(props: {
 
   // Different descriptors can save together; hold only a repeat of the same pick.
   const set = (descriptor: SessionOptionDescriptor, value: SessionOptionValue): void => {
-    if (pendingIds.has(descriptor.id)) {
+    if (applyingRef.current || pendingIds.has(descriptor.id)) {
       return
     }
     focusReturn.notePick()
@@ -235,7 +295,7 @@ function SessionOptionPopover(props: {
     }
   }
   const act = (descriptor: SessionOptionDescriptor): void => {
-    if (pendingIds.has(descriptor.id)) {
+    if (applyingRef.current || pendingIds.has(descriptor.id)) {
       return
     }
     // Why: agent-picker opens the TUI, and that picker owns focus.
@@ -247,106 +307,138 @@ function SessionOptionPopover(props: {
   }
 
   return (
-    <Popover open={open} onOpenChange={(next) => setOpen(next && canOpen)}>
-      <PickerTrigger
-        modelLabel={modelLabel}
-        optionsLabel={optionsLabel}
-        tooltipLabel={tooltipLabel}
-        accessibleName={
-          optionsLabel
-            ? `${modelName}, ${pillAccessibleName(optionsTitle, optionsLabel, t)}`
-            : modelName
-        }
-        disabled={!canOpen}
-        disabledReason={modelReason ?? optionsReason}
-        dispatched={
-          sessionOptionDispatchUnconfirmed(model) || options.some(sessionOptionDispatchUnconfirmed)
-        }
-        triggerRef={focusReturn.triggerRef}
-        // Why: a popover trigger opens on Enter and Space only; a menu also takes ArrowDown.
-        onKeyDown={(event) => {
-          if (event.key === 'ArrowDown' && canOpen) {
-            event.preventDefault()
-            setOpen(true)
+    <div ref={rootRef}>
+      <Popover open={open} onOpenChange={(next) => setOpen(next && canOpen)}>
+        <PickerTrigger
+          modelLabel={modelLabel}
+          optionsLabel={optionsLabel}
+          tooltipLabel={tooltipLabel}
+          accessibleName={
+            optionsLabel
+              ? `${modelName}, ${pillAccessibleName(optionsTitle, optionsLabel, t)}`
+              : modelName
           }
-        }}
-      />
-      <PopoverContent
-        // Why end: the pill's label changes under an open picker; only its right edge stays put.
-        align="end"
-        side="top"
-        collisionPadding={8}
-        className="flex w-96 max-w-(--radix-popover-content-available-width) flex-col"
-        onOpenAutoFocus={(event) => {
-          const content = event.currentTarget
-          const optionId = requestedOptionId
-          setRequestedOptionId(null)
-          if (!optionId || !(content instanceof HTMLElement)) {
-            return
+          disabled={!canOpen}
+          disabledReason={modelReason ?? optionsReason}
+          dispatched={
+            sessionOptionDispatchUnconfirmed(model) ||
+            options.some(sessionOptionDispatchUnconfirmed)
           }
-          const row = content.querySelector(`[data-option-id="${CSS.escape(optionId)}"]`)
-          const control =
-            row?.querySelector<HTMLElement>('[aria-checked="true"]:not(:disabled)') ??
-            row?.querySelector<HTMLElement>('button:not(:disabled)')
-          if (control) {
-            event.preventDefault()
-            control.focus()
-          }
-        }}
-        onInteractOutside={focusReturn.onInteractOutside}
-        onCloseAutoFocus={focusReturn.onCloseAutoFocus}
-        // Close through a level tooltip’s first Escape; let Radix handle search Escape after IME.
-        // Escape from a portaled child (the speed list) closes only that child.
-        onKeyDown={(event) => {
-          if (
-            event.key === 'Escape' &&
-            !(event.target instanceof HTMLInputElement) &&
-            event.target instanceof Node &&
-            event.currentTarget.contains(event.target)
-          ) {
-            setOpen(false)
-          }
-        }}
-      >
-        {model.kind.type === 'select' && !model.action ? (
-          <NativeChatModelCombobox
-            choices={model.kind.choices}
-            currentValue={model.fallbackModel ?? model.kind.currentValue}
-            readOnly={!model.settable}
-            readOnlyReason={modelReason}
-            busy={pendingIds.has(model.id)}
-            onSelect={(value) => set(model, value)}
-            cliUpdate={props.cliUpdate}
-          />
-        ) : (
-          <NativeChatSessionOptionWriteGroup
-            busy={pendingIds.has(model.id)}
-            className="flex flex-col p-1"
-          >
-            {modelReason && !model.settable ? (
-              <div className="px-2 py-1 text-xs text-muted-foreground">{modelReason}</div>
-            ) : null}
-            <Button
-              type="button"
-              variant="ghost"
-              size="xs"
-              disabled={!model.settable}
-              className="w-full justify-start"
-              onClick={() => act(model)}
-            >
-              {nativeChatSessionOptionActionLabel(model, say)}
-            </Button>
-          </NativeChatSessionOptionWriteGroup>
-        )}
-        <NativeChatSessionOptionRows
-          options={options}
-          shownReason={model.settable ? null : modelReason}
-          pendingIds={pendingIds}
-          onSet={set}
-          onAction={act}
+          triggerRef={focusReturn.triggerRef}
+          // Why: a popover trigger opens on Enter and Space only; a menu also takes ArrowDown.
+          onKeyDown={(event) => {
+            if (event.key === 'ArrowDown' && canOpen) {
+              event.preventDefault()
+              setOpen(true)
+            }
+          }}
         />
-      </PopoverContent>
-    </Popover>
+        <PopoverContent
+          ref={contentRef}
+          // Why end: the pill's label changes under an open picker; only its right edge stays put.
+          align="end"
+          side="top"
+          collisionPadding={8}
+          className="flex w-96 max-w-(--radix-popover-content-available-width) flex-col"
+          onOpenAutoFocus={(event) => {
+            const content = event.currentTarget
+            const optionId = requestedOptionId
+            setRequestedOptionId(null)
+            if (!optionId || !(content instanceof HTMLElement)) {
+              return
+            }
+            const row = content.querySelector(`[data-option-id="${CSS.escape(optionId)}"]`)
+            const control =
+              row?.querySelector<HTMLElement>('[aria-checked="true"]:not(:disabled)') ??
+              row?.querySelector<HTMLElement>('button:not(:disabled)')
+            if (control) {
+              event.preventDefault()
+              control.focus()
+            }
+          }}
+          onInteractOutside={focusReturn.onInteractOutside}
+          onCloseAutoFocus={focusReturn.onCloseAutoFocus}
+          // Close through a level tooltip’s first Escape; let Radix handle search Escape after IME.
+          // Escape from a portaled child (the speed list) closes only that child.
+          onKeyDown={(event) => {
+            if (
+              event.key === 'Escape' &&
+              !(event.target instanceof HTMLInputElement) &&
+              event.target instanceof Node &&
+              event.currentTarget.contains(event.target)
+            ) {
+              setOpen(false)
+            }
+          }}
+        >
+          {model.kind.type === 'select' && !model.action ? (
+            <NativeChatModelCombobox
+              choices={model.kind.choices}
+              currentValue={model.fallbackModel ?? model.kind.currentValue}
+              readOnly={!model.settable}
+              readOnlyReason={modelReason}
+              busy={pendingIds.has(model.id)}
+              onSelect={(value) => set(model, value)}
+              cliUpdate={props.cliUpdate}
+            />
+          ) : (
+            <NativeChatSessionOptionWriteGroup
+              busy={pendingIds.has(model.id)}
+              className="flex flex-col p-1"
+            >
+              {modelReason && !model.settable ? (
+                <div className="px-2 py-1 text-xs text-muted-foreground">{modelReason}</div>
+              ) : null}
+              <Button
+                type="button"
+                variant="ghost"
+                size="xs"
+                disabled={!model.settable}
+                className="w-full justify-start"
+                onClick={() => act(model)}
+              >
+                {nativeChatSessionOptionActionLabel(model, say)}
+              </Button>
+            </NativeChatSessionOptionWriteGroup>
+          )}
+          <NativeChatSessionOptionRows
+            options={options}
+            shownReason={model.settable ? null : modelReason}
+            pendingIds={pendingIds}
+            onSet={set}
+            onAction={act}
+          />
+          {props.presetScope ? (
+            <NativeChatModelPresets
+              presets={presets}
+              currentPreset={currentPreset}
+              busy={applyingPreset || pendingIds.size > 0 || !canOpen}
+              onApply={applyPreset}
+              onSave={(slot) => {
+                if (currentPreset && !save(slot, currentPreset)) {
+                  toast.error(
+                    t(
+                      'components.native-chat.modelPresets.saveFailed',
+                      'Could not save model preset'
+                    )
+                  )
+                }
+              }}
+              onClear={(slot) => {
+                if (!save(slot, null)) {
+                  toast.error(
+                    t(
+                      'components.native-chat.modelPresets.saveFailed',
+                      'Could not save model preset'
+                    )
+                  )
+                }
+              }}
+            />
+          ) : null}
+        </PopoverContent>
+      </Popover>
+    </div>
   )
 }
 
@@ -354,6 +446,7 @@ function NativeChatSessionOptionPickersInner({
   surface,
   snapshot,
   isWorking,
+  presetScope,
   pickerRequest,
   focusComposer
 }: NativeChatSessionOptionPickersProps): React.JSX.Element | null {
@@ -387,6 +480,8 @@ function NativeChatSessionOptionPickersInner({
   return (
     <div className="flex min-w-0 items-center text-chat-foreground-faint">
       <SessionOptionPopover
+        presetScope={presetScope}
+        onApplyPreset={(preset) => applyNativeChatModelPreset(surface, preset, isWorking)}
         demandModelCatalog={surface.demandModelCatalog}
         cliUpdate={surface.cliUpdate}
         model={model}
