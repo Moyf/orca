@@ -21,9 +21,8 @@ import {
   getRuntimeServerVersionText,
   isRemoteServerUpdateInFlight
 } from './runtime-server-row-presentation'
-import { RuntimeRepairDialog } from '../../../runtime-access/RuntimeRepairDialog'
-import { HostMarkDialog } from '@/components/sidebar/host-mark/HostMarkDialog'
-import { toRuntimeExecutionHostId } from '../../../../../../shared/execution-host/execution-host'
+import { RuntimeServerRowRepairDialog } from './runtime-server-row-repair-dialog'
+import { RuntimeServerRowAppearanceDialog } from './runtime-server-row-appearance-dialog'
 import { RuntimeServerRowDetails } from './runtime-server-row-details'
 import { RuntimeServerRowMenuItems } from './runtime-server-row-menu'
 import { useRuntimeServerRowState } from './runtime-server-row-state'
@@ -76,11 +75,9 @@ type RuntimeServerRowProps = {
     environment: PublicKnownRuntimeEnvironment,
     trigger: HTMLButtonElement | null
   ) => void
-  /** Desktop only: send new projects back to this computer from the default server's menu. */
   onMakeLocalDefault?: (trigger: HTMLButtonElement | null) => void
   onCheckForUpdates?: (options: UpdateCheckOptions, trigger: HTMLButtonElement | null) => void
   onChanged?: () => void
-  /** Re-reads SSH hosts; the route dialog lists them. */
   onRefreshSshTargets?: () => void
   /** Re-probes every server; offered when the host answered but Orca didn't. */
   onRecheck?: () => void
@@ -132,11 +129,9 @@ export function RuntimeServerRow({
   const sshAccess = environment.sshAccess
   const pendingSshAccess = environment.pendingSshAccessOperation
 
-  // Connected transport with no runtime answer needs a fresh probe.
   const needsRecheck =
     row.connectionState === 'runtime-unavailable' ||
     row.connectionState === 'workspace-window-closed'
-  // Updates live in the row menu and the list's Update all, so the row keeps only recovery actions.
   const primary: 'managed' | 'repair' | 'connect' | 'retry' | 'recheck' | null =
     managed && managedServerHasPrimaryAction(managed)
       ? 'managed'
@@ -204,7 +199,6 @@ export function RuntimeServerRow({
   const infoParts = [sshRoute ?? address, versionText].filter(Boolean)
   const newerThanAppText = getRuntimeServerNewerThanAppText(remoteUpdate, t)
 
-  // Narrow rows that already spell out the status leave the full problem to Details.
   const problemYieldsToStatus = !isHealthyServerRowStatus(status)
   const meta = problemLine ? (
     <>
@@ -392,23 +386,18 @@ export function RuntimeServerRow({
         }
         footer={footer}
       />
-      <RuntimeRepairDialog
+      <RuntimeServerRowRepairDialog
         open={repairOpen}
         onOpenChange={setRepairOpen}
         environmentId={environment.id}
         name={environment.name}
-        onCloseAutoFocus={(event) => {
-          const trigger = repairTriggerRef.current ?? menuTriggerRef.current
-          if (trigger?.isConnected) {
-            event.preventDefault()
-            trigger.focus()
-          }
-        }}
+        repairTriggerRef={repairTriggerRef}
+        menuTriggerRef={menuTriggerRef}
       />
-      <HostMarkDialog
+      <RuntimeServerRowAppearanceDialog
         open={appearanceOpen}
         onOpenChange={setAppearanceOpen}
-        hostId={toRuntimeExecutionHostId(environment.id)}
+        environmentId={environment.id}
         label={environment.name}
       />
       {showSshAccess && sshAccessApi ? (
