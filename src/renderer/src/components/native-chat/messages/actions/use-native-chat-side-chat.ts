@@ -10,11 +10,11 @@ import type {
 } from './native-chat-side-chat-fork-point'
 import type { NativeChatForkSurface } from './use-native-chat-fork'
 
-/** `/btw`: fork the chat through its newest finished response and ask there, beside the chat. */
+/** `/btw`: fork through the newest finished response, or the current conversation where supported. */
 export type NativeChatSideChat = {
   /** Why no side chat can start now. */
   notReadyReason: string | null
-  /** The newest finished response a fork can copy through now; a running reply never is one. */
+  /** The newest finished response a checkpoint fork can copy through now. */
   finishedForkItemId: string | null
   /** Starts one; the reason when it can't start now, else whether it started (with a question:
    *  whether the question went out). */
@@ -39,7 +39,7 @@ export function useNativeChatSideChat(
       point.kind === 'ready' && fork.forkableItemIds.has(point.throughItemId)
         ? point.throughItemId
         : null
-    const start = (): { refused: string } | { throughItemId: string } => {
+    const start = (): { refused: string } | { throughItemId: string } | { current: true } => {
       // Another fork from this chat is still opening.
       if (fork.support.kind === 'unknown' || fork.pendingItemId !== null) {
         return {
@@ -49,9 +49,13 @@ export function useNativeChatSideChat(
           )
         }
       }
-      return finishedForkItemId
-        ? { throughItemId: finishedForkItemId }
-        : { refused: sideChatRefusal(point.kind === 'ready' ? { kind: 'no-reply' } : point, t) }
+      if (finishedForkItemId) {
+        return { throughItemId: finishedForkItemId }
+      }
+      if (fork.requestCurrent) {
+        return { current: true }
+      }
+      return { refused: sideChatRefusal(point.kind === 'ready' ? { kind: 'no-reply' } : point, t) }
     }
     const now = start()
     return {
@@ -63,7 +67,10 @@ export function useNativeChatSideChat(
         if ('refused' in next) {
           return next
         }
-        const outcome = await fork.request(next.throughItemId, question ? { question } : {})
+        const outcome =
+          'current' in next
+            ? await fork.requestCurrent?.(question ? { question } : {})
+            : await fork.request(next.throughItemId, question ? { question } : {})
         return { started: question ? outcome?.question === 'sent' : outcome?.chat !== undefined }
       }
     }
