@@ -25,12 +25,9 @@ const schema = z.object({
 export type NativeChatModelPreset = z.infer<typeof schema>
 export function nativeChatModelPresetName(
   preset: NativeChatModelPreset,
-  slot: ModelPresetSlot
-): string {
-  return (
-    (preset.name ?? preset.modelLabel) ||
-    translate('components.native-chat.modelPresets.slot', 'Preset {{slot}}', { slot })
-  )
+  _slot: ModelPresetSlot
+): string | undefined {
+  return preset.name
 }
 export function sameNativeChatModelPreset(
   left: NativeChatModelPreset | null | undefined,

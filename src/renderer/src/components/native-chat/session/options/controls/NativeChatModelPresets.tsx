@@ -1,6 +1,12 @@
 import { useEffect, useId, useState } from 'react'
-import { Option } from 'lucide-react'
+import { Ellipsis, Option } from 'lucide-react'
 import { Button } from '@/components/ui/button'
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger
+} from '@/components/ui/dropdown-menu'
 import {
   Dialog,
   DialogContent,
@@ -95,7 +101,7 @@ export function NativeChatModelPresets(props: {
               <Tooltip>
                 <TooltipTrigger asChild>
                   <ContextMenuTrigger asChild>
-                    <span className="inline-flex">
+                    <span className="inline-flex items-center gap-px">
                       <Toggle
                         variant="chip"
                         size="xs"
@@ -117,13 +123,53 @@ export function NativeChatModelPresets(props: {
                       >
                         {slot}
                       </Toggle>
+                      <DropdownMenu>
+                        <DropdownMenuTrigger asChild>
+                          <Button
+                            type="button"
+                            variant="ghost"
+                            size="icon-xs"
+                            className="size-5 text-muted-foreground"
+                            aria-label={t(
+                              'components.native-chat.modelPresets.manageSlot',
+                              'Manage preset {{slot}}',
+                              { slot: presetName ?? slot }
+                            )}
+                          >
+                            <Ellipsis className="size-3" />
+                          </Button>
+                        </DropdownMenuTrigger>
+                        <DropdownMenuContent align="end" density="compact">
+                          <DropdownMenuItem
+                            disabled={props.busy || !props.currentPreset}
+                            onSelect={() => props.onSave(slot)}
+                          >
+                            {t('components.native-chat.modelPresets.save', 'Use current settings')}
+                          </DropdownMenuItem>
+                          <DropdownMenuItem
+                            disabled={props.busy || !preset}
+                            onSelect={() => {
+                              setName(presetName ?? '')
+                              setRenaming(slot)
+                            }}
+                          >
+                            {t('components.native-chat.modelPresets.rename', 'Rename')}
+                          </DropdownMenuItem>
+                          <DropdownMenuItem
+                            disabled={props.busy || !preset}
+                            onSelect={() => props.onClear(slot)}
+                          >
+                            {t('components.native-chat.modelPresets.clear', 'Clear')}
+                          </DropdownMenuItem>
+                        </DropdownMenuContent>
+                      </DropdownMenu>
                     </span>
                   </ContextMenuTrigger>
                 </TooltipTrigger>
                 <TooltipContent side="top" sideOffset={4}>
                   {preset ? (
                     <div>
-                      <div>{presetName}</div>
+                      {presetName ? <div>{presetName}</div> : null}
                       {preset.modelLabel}
                       {effortLabel ? ` · ${effortLabel}` : ''}
                       {preset.speed

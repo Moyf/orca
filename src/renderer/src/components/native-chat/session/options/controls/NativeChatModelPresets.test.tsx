@@ -323,8 +323,11 @@ it('clears a saved slot and reports storage failures', async () => {
   const first = render(<View source={source} />)
   openPicker()
   await saveSlot()
-  fireEvent.contextMenu(screen.getByRole('button', { name: 'Slot 1' }))
-  fireEvent.click(await screen.findByRole('menuitem', { name: 'Clear preset 1' }))
+  fireEvent.pointerDown(screen.getByRole('button', { name: 'Manage preset 1' }), {
+    button: 0,
+    ctrlKey: false
+  })
+  fireEvent.click(await screen.findByRole('menuitem', { name: 'Clear' }))
   await waitFor(() => expect(screen.queryByRole('menu')).toBeNull())
   first.unmount()
   const second = render(<View source={source} />)

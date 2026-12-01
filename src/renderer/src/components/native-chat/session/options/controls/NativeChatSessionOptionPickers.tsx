@@ -415,7 +415,13 @@ function SessionOptionPopover(props: {
               busy={applyingPreset || pendingIds.size > 0 || !canOpen}
               onApply={applyPreset}
               onSave={(slot) => {
-                if (currentPreset && !save(slot, currentPreset)) {
+                const existingName = presets[slot - 1]?.name
+                const preset = currentPreset
+                  ? existingName
+                    ? { ...currentPreset, name: existingName }
+                    : currentPreset
+                  : null
+                if (preset && !save(slot, preset)) {
                   toast.error(
                     t(
                       'components.native-chat.modelPresets.saveFailed',
