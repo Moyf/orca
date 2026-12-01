@@ -10,6 +10,10 @@ export type HostSettingOverrides = {
   markColor?: string
   /** One-character override of the derived monogram. */
   monogram?: string
+  /** Optional SVG glyph used by the sidebar host presentation. */
+  sidebarIcon?: string
+  /** `default` keeps the existing server glyph and label. */
+  sidebarDisplayMode?: string
 }
 
 // Share host override ?? client default across UI/registry/tests.

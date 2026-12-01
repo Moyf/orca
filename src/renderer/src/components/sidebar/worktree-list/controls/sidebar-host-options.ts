@@ -35,6 +35,7 @@ import type {
 } from '../../../../../../shared/remote-runtime/host-status/runtime-host-status'
 import type { WslHostStatus } from '../../../../../../shared/remote-runtime/wsl-hosts/wsl-host-types'
 import { translate } from '@/i18n/i18n'
+import { getHostSidebarAppearance } from '../../../../../../shared/execution-host/appearance/host-sidebar-appearance'
 import type { Translate } from '@/i18n/use-translate'
 import { sshConnectFailureText } from '@/ssh/ssh-host-server-status-copy'
 import type { HostMarkAppearance } from '../../../../../../shared/execution-host/appearance/host-mark-appearance'
@@ -50,6 +51,7 @@ export type SidebarHostOption = {
   /** Sidebar tile for this host; absent for the local host. */
   mark?: HostMarkAppearance
   label: string
+  sidebarAppearance?: ReturnType<typeof getHostSidebarAppearance>
   isDefaultLocalLabel?: boolean
   detail: string
   kind: 'local' | 'ssh' | 'runtime'
@@ -85,7 +87,10 @@ export function buildSidebarHostOptions(
     repos: readonly Pick<Repo, 'connectionId' | 'executionHostId'>[]
     sshTargetLabels: ReadonlyMap<string, string>
     sshConnectionStates?: ReadonlyMap<string, SshConnectionState>
-    settings: Pick<GlobalSettings, 'activeRuntimeEnvironmentId'> | null | undefined
+    settings:
+      | Pick<GlobalSettings, 'activeRuntimeEnvironmentId' | 'hostSettingOverrides'>
+      | null
+      | undefined
     // Reuse live server status for compatibility and health without re-probing.
     runtimeStatusByEnvironmentId?: ReadonlyMap<string, RuntimeEnvironmentStatus>
     runtimeEnvironments?: readonly Pick<
@@ -137,9 +142,11 @@ export function buildSidebarHostOptions(
     ephemeralVmHosts: args.ephemeralVmHosts
   })
     .map((host): SidebarHostOption => {
+      const sidebarAppearance = getHostSidebarAppearance(args.settings, host.id)
       if (host.kind === 'local') {
         return {
           ...host,
+          sidebarAppearance,
           isDefaultLocalLabel: host.isDefaultLocalLabel,
           presence: 'local'
         }
@@ -147,9 +154,9 @@ export function buildSidebarHostOptions(
       if (host.kind === 'ssh') {
         const targetId = decodeURIComponent(host.id.slice('ssh:'.length))
         const state = args.sshConnectionStates?.get(targetId)
-        // Disconnected hosts remain listed when configured or still referenced by projects.
         return {
           ...host,
+          sidebarAppearance,
           ...(host.health === 'error' && state
             ? { failureReason: sshConnectFailureText(state, state.error?.trim() || host.detail, t) }
             : {}),
@@ -164,6 +171,7 @@ export function buildSidebarHostOptions(
       const status = wsl ? args.wslHostStatuses?.[wsl.environmentId] : undefined
       return {
         ...host,
+        sidebarAppearance,
         ...(wsl && args.wslHostServerFilesMissing === true
           ? {
               wslDistro: wsl.distro,
