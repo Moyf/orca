@@ -1002,6 +1002,14 @@
           "moreLoadedPaths_one": "and {{count}} more loaded path",
           "moreLoadedPaths_other": "and {{count}} more loaded paths"
         },
+        "HostAppearanceDialog": {
+          "mode": {
+            "default": "Default",
+            "icon-label": "Icon and name",
+            "icon-only": "Icon only",
+            "name-only": "Name only"
+          }
+        },
         "HostRemoveDialog": {
           "alsoRemoveWorkspaces_one": "Also remove this workspace from Orca",
           "alsoRemoveWorkspaces_other": "Also remove these {{count}} workspaces from Orca",
@@ -2838,30 +2846,6 @@
         "botCount_other": "{{count}} bots",
         "fileCount_one": "{{count}} file",
         "fileCount_other": "{{count}} files",
-        "modelPresets": {
-          "applySlot": "Use preset {{slot}}",
-          "assignTitle": "Set preset",
-          "clear": "Clear",
-          "clearSlot": "Clear preset {{slot}}",
-          "ctrl": "Ctrl",
-          "editHintCtrl": "Hold Ctrl and click to save",
-          "editHintMac": "Hold Option and click to save",
-          "effortUnavailable": "The model changed, but its saved effort is unavailable. Choose an effort in the model picker.",
-          "empty": "Not configured",
-          "fastOff": "Fast off",
-          "fastOn": "Fast on",
-          "modelUnavailable": "This preset model is unavailable in the current session.",
-          "name": "Preset name",
-          "rename": "Rename",
-          "renameTitle": "Rename preset",
-          "save": "Use current settings",
-          "saveFailed": "Could not save model preset",
-          "saveSlot": "Save current settings as preset {{slot}}",
-          "slot": "Preset {{slot}}",
-          "speedUnavailable": "The model changed, but its saved speed is unavailable. Choose a speed in the model picker.",
-          "title": "Quick presets",
-          "unconfiguredSlot": "Preset {{slot}} has no model assigned"
-        },
         "placeholder": "Ask anything, @ to mention files, / for commands"
       },
       "composerErrors": {
@@ -3040,9 +3024,6 @@
         "noteChanged": "Note changed",
         "openMemory": "Open memory",
         "removed": "Removed"
-      },
-      "modelPresets": {
-        "unconfiguredSlot": "Preset {{slot}} has no model assigned"
       },
       "notices": {
         "accountNotMoved": "Couldn't move this chat to {{to}}: {{reason}}",

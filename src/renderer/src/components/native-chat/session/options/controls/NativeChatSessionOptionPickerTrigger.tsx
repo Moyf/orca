@@ -2,18 +2,58 @@ import { ChevronDown, SlidersHorizontal } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { PopoverTrigger } from '@/components/ui/popover'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
-import { useTranslate } from '@/i18n/use-translate'
+import { translate } from '@/i18n/i18n'
+import { useTranslate, type Translate } from '@/i18n/use-translate'
 import { AgentVariantIcon } from '@/components/agent/icons/AgentVariantIcon'
 import { isTuiAgent } from '../../../../../../../shared/agent-launch/catalog/tui-agent-config'
+import type {
+  SessionOptionDescriptor,
+  SessionOptionValue
+} from '../../../../../../../shared/native-chat/input/native-chat-session-options'
 
-export function NativeChatSessionOptionPickerTrigger({
+export type PendingPick = { id: string; value?: SessionOptionValue }
+
+export function withPendingValue(
+  descriptor: SessionOptionDescriptor,
+  pending: PendingPick | null
+): SessionOptionDescriptor {
+  if (pending?.id !== descriptor.id) {
+    return descriptor
+  }
+  const { kind } = descriptor
+  if (kind.type === 'select' && typeof pending.value === 'string') {
+    return {
+      ...descriptor,
+      valueSource: 'dispatched',
+      kind: { ...kind, currentValue: pending.value }
+    }
+  }
+  if (kind.type === 'boolean' && typeof pending.value === 'boolean') {
+    return {
+      ...descriptor,
+      valueSource: 'dispatched',
+      kind: { ...kind, currentValue: pending.value }
+    }
+  }
+  return descriptor
+}
+
+export function pillAccessibleName(title: string, value: string, t: Translate = translate): string {
+  return value === title
+    ? title
+    : t('components.native-chat.composer.pillAccessibleName', '{{value0}} {{value1}}', {
+        value0: title,
+        value1: value
+      })
+}
+
+export function PickerTrigger({
   triggerRef,
   ...props
 }: {
   agentIcon?: string | null
   agentLabel?: string | null
   modelLabel: string
-  /** The options' values, shown after the model; empty when there are none to show. */
   optionsLabel: string
   accessibleName: string
   tooltipLabel: string
@@ -90,3 +130,5 @@ export function NativeChatSessionOptionPickerTrigger({
     </Tooltip>
   )
 }
+
+export { PickerTrigger as NativeChatSessionOptionPickerTrigger }

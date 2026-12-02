@@ -4,19 +4,20 @@ import {
   type SessionOptionDescriptor,
   type SessionOptionsSurface
 } from '../../../../../../../shared/native-chat/input/native-chat-session-options'
-
-export {
-  MODEL_PRESET_SLOTS,
-  nativeChatModelPresetName,
-  sameNativeChatModelPreset,
-  useNativeChatModelPresets
-} from './native-chat-model-favorites'
-export type {
-  ModelPresetSlot,
-  NativeChatModelFavorite,
-  NativeChatModelPreset
-} from './native-chat-model-favorites'
 import type { NativeChatModelPreset } from './native-chat-model-favorites'
+
+export { sameNativeChatModelPreset, useNativeChatModelPresets } from './native-chat-model-favorites'
+export type { NativeChatModelFavorite, NativeChatModelPreset } from './native-chat-model-favorites'
+
+export const MODEL_PRESET_SLOTS = [1, 2, 3] as const
+export type ModelPresetSlot = (typeof MODEL_PRESET_SLOTS)[number]
+
+export function nativeChatModelPresetName(
+  preset: NativeChatModelPreset,
+  _slot: ModelPresetSlot
+): string | undefined {
+  return preset.name
+}
 
 export function currentNativeChatModelPreset(
   snapshot: readonly SessionOptionDescriptor[]
@@ -93,7 +94,6 @@ export async function applyNativeChatModelPreset(
   }
   let result = await surface.setOption('model', preset.model)
   if (preset.effort !== undefined) {
-    // The target model owns its effort choices; the previous model's list may differ.
     const effort = result.snapshot.find((entry) => entry.id === 'effort')
     if (
       !effort?.settable ||

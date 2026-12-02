@@ -1,11 +1,9 @@
 import { useEffect, useState } from 'react'
 import { z } from 'zod'
 import { createNonSecureContextUuid } from '../../../../../../../shared/identifiers/non-secure-context-uuid'
+import type { ModelPresetSlot } from './native-chat-model-presets'
 
-export const MODEL_PRESET_SLOTS = [1, 2, 3] as const
-export type ModelPresetSlot = (typeof MODEL_PRESET_SLOTS)[number]
-
-const schema = z.object({
+const presetSchema = z.object({
   name: z.string().trim().min(1).max(80).optional(),
   model: z.string().min(1),
   modelLabel: z.string(),
@@ -19,16 +17,9 @@ const schema = z.object({
     .optional()
 })
 
-export type NativeChatModelPreset = z.infer<typeof schema>
-const favoriteSchema = schema.extend({ id: z.string().min(1) })
+export type NativeChatModelPreset = z.infer<typeof presetSchema>
+const favoriteSchema = presetSchema.extend({ id: z.string().min(1) })
 export type NativeChatModelFavorite = z.infer<typeof favoriteSchema>
-
-export function nativeChatModelPresetName(
-  preset: NativeChatModelPreset,
-  _slot: ModelPresetSlot
-): string | undefined {
-  return preset.name
-}
 
 export function sameNativeChatModelPreset(
   left: NativeChatModelPreset | null | undefined,
@@ -44,7 +35,7 @@ export function sameNativeChatModelPreset(
   )
 }
 
-const legacyPresetsSchema = z.array(schema.nullable()).length(3)
+const legacyPresetsSchema = z.array(presetSchema.nullable()).length(3)
 const favoriteStoreSchema = z.object({
   favorites: z.array(favoriteSchema),
   slots: z.array(z.string().nullable()).length(3)
@@ -54,10 +45,7 @@ const favoriteListeners = new Set<() => void>()
 const storageKey = (scope: string): string => `orca.chat.modelPresets.v2:${scope}`
 const legacyStorageKey = (scope: string): string => `orca.chat.modelPresets.v1:${scope}`
 
-type NativeChatModelFavorites = {
-  favorites: NativeChatModelFavorite[]
-  slots: (string | null)[]
-}
+type NativeChatModelFavorites = z.infer<typeof favoriteStoreSchema>
 
 function emptyFavorites(): NativeChatModelFavorites {
   return { favorites: [], slots: [null, null, null] }
@@ -65,10 +53,11 @@ function emptyFavorites(): NativeChatModelFavorites {
 
 function readFavorites(scope: string): NativeChatModelFavorites {
   try {
-    const raw = window.localStorage.getItem(storageKey(scope))
-    const parsed = favoriteStoreSchema.safeParse(raw ? JSON.parse(raw) : null)
-    if (parsed.success) {
-      return parsed.data
+    const stored = favoriteStoreSchema.safeParse(
+      JSON.parse(window.localStorage.getItem(storageKey(scope)) ?? 'null')
+    )
+    if (stored.success) {
+      return stored.data
     }
     const legacy = legacyPresetsSchema.safeParse(
       JSON.parse(window.localStorage.getItem(legacyStorageKey(scope)) ?? 'null')
@@ -81,8 +70,7 @@ function readFavorites(scope: string): NativeChatModelFavorites {
       if (!preset) {
         return null
       }
-      const existing = favorites.find((candidate) => sameNativeChatModelPreset(candidate, preset))
-      if (existing) {
+      if (favorites.some((candidate) => sameNativeChatModelPreset(candidate, preset))) {
         return null
       }
       const favorite = { ...preset, id: `legacy-slot-${index + 1}` }
@@ -122,12 +110,20 @@ export function useNativeChatModelPresets(scope: string | undefined) {
     refresh()
     return subscribe(refresh)
   }, [scope])
-  const current = favoriteStoreSchema.safeParse(stored)
-  const favoritesState = current.success
-    ? current.data
+  const favoritesState = favoriteStoreSchema.safeParse(stored)
+  const current = favoritesState.success
+    ? favoritesState.data
     : scope
       ? readFavorites(scope)
       : emptyFavorites()
+  const favoriteForSlot = (slot: ModelPresetSlot): NativeChatModelFavorite | null => {
+    if (!scope) {
+      return null
+    }
+    const value = readFavorites(scope)
+    const id = value.slots[slot - 1]
+    return value.favorites.find((favorite) => favorite.id === id) ?? null
+  }
   const add = (preset: NativeChatModelPreset, name: string): boolean => {
     if (!scope) {
       return false
@@ -175,5 +171,5 @@ export function useNativeChatModelPresets(scope: string | undefined) {
       return false
     }
   }
-  return { favorites: favoritesState.favorites, add, rename, remove }
+  return { favorites: current.favorites, favoriteForSlot, add, rename, remove }
 }

@@ -1,13 +1,6 @@
-/* oxlint-disable max-lines -- Preset application must stay with the live picker snapshot it validates. */
-import { memo, useEffect, useRef, useState } from 'react'
-import { ChevronDown, SlidersHorizontal } from 'lucide-react'
-import { Button } from '@/components/ui/button'
-import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
-import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
-import { translate } from '@/i18n/i18n'
-import { useTranslate, type Translate } from '@/i18n/use-translate'
-import { useUiLanguageRevision } from '@/i18n/use-ui-language-revision'
-import { sortNativeChatSessionOptions } from '../../../../../../../shared/native-chat/input/session-options/native-chat-session-option-snapshot'
+import { useEffect, useRef, useState } from 'react'
+import { Popover, PopoverContent } from '@/components/ui/popover'
+import { useTranslate } from '@/i18n/use-translate'
 import {
   sessionOptionDispatchUnconfirmed,
   type SessionOptionDescriptor,
@@ -19,7 +12,6 @@ import {
   nativeChatModelPillLabel,
   nativeChatOptionValuesLabel,
   nativeChatOptionsPillTitle,
-  nativeChatSessionOptionActionLabel,
   nativeChatSessionChoiceLabel,
   nativeChatSessionChoiceShortLabel,
   selectedNativeChatChoice,
@@ -28,24 +20,24 @@ import {
 import { sayNativeChatSessionOptionTranslated as say } from './native-chat-session-option-labels-text'
 import type { NativeChatOptionPickerRequest } from './native-chat-option-picker-request'
 import { runSessionOptionSurfaceCall } from './native-chat-session-option-surface-call'
-import { NativeChatModelCombobox } from './NativeChatModelCombobox'
 import { useNativeChatPickerFocusReturn } from '../../../composer/focus/native-chat-picker-focus-return'
-import { NativeChatSessionOptionRows } from './NativeChatSessionOptionRows'
-import { NativeChatSessionOptionWriteGroup } from './NativeChatSessionOptionWriteGroup'
-import { NativeChatSessionOptionPickerTrigger } from './NativeChatSessionOptionPickerTrigger'
 import { structuredAgentLabel } from '@/lib/agent-session/launch/structured-agent-session-launch-label'
 import { NativeChatHarnessSwitcherPopover } from './NativeChatHarnessSwitcherPopover'
 import type { NativeChatHarnessSwitchControl } from '../structured/use-native-chat-harness-switch'
-import { useNativeChatViewGuard } from '../../../pane/ownership/native-chat-view-memory'
-import { NativeChatModelPresets } from './NativeChatModelPresets'
+import { NativeChatModelOptionsPanel } from './NativeChatModelOptionsPanel'
+import { useNativeChatModelShortcuts } from './use-native-chat-model-shortcuts'
 import {
-  applyNativeChatModelPreset,
   currentNativeChatModelPreset,
   useNativeChatModelPresets,
   type NativeChatModelFavorite,
   type NativeChatModelPreset
 } from './native-chat-model-presets'
 import { toast } from 'sonner'
+import {
+  NativeChatSessionOptionPickerTrigger,
+  PickerTrigger,
+  pillAccessibleName
+} from './NativeChatSessionOptionPickerTrigger'
 
 export type NativeChatSessionOptionPickersProps = {
   surface: SessionOptionsSurface | null
@@ -61,117 +53,7 @@ export type NativeChatSessionOptionPickersProps = {
   defaultOpen?: boolean
 }
 
-/** A descriptor write in flight; its value shows until it settles. */
-type PendingPick = { id: string; value?: SessionOptionValue }
-const NO_PENDING_PICKS: ReadonlyMap<string, PendingPick> = new Map()
-
-// Show pending picks in place while open; refusal restores the host snapshot.
-function withPendingValue(
-  descriptor: SessionOptionDescriptor,
-  pending: PendingPick | null
-): SessionOptionDescriptor {
-  if (pending?.id !== descriptor.id) {
-    return descriptor
-  }
-  const { kind } = descriptor
-  if (kind.type === 'select' && typeof pending.value === 'string') {
-    return {
-      ...descriptor,
-      valueSource: 'dispatched',
-      kind: { ...kind, currentValue: pending.value }
-    }
-  }
-  if (kind.type === 'boolean' && typeof pending.value === 'boolean') {
-    return {
-      ...descriptor,
-      valueSource: 'dispatched',
-      kind: { ...kind, currentValue: pending.value }
-    }
-  }
-  return descriptor
-}
-
-// Keep visible value text inside the accessible name for voice control (WCAG 2.5.3).
-function pillAccessibleName(title: string, value: string, t: Translate = translate): string {
-  return value === title
-    ? title
-    : t('components.native-chat.composer.pillAccessibleName', '{{value0}} {{value1}}', {
-        value0: title,
-        value1: value
-      })
-}
-
-function PickerTrigger({
-  triggerRef,
-  ...props
-}: {
-  modelLabel: string
-  /** The options' values, shown after the model; empty when there are none to show. */
-  optionsLabel: string
-  accessibleName: string
-  tooltipLabel: string
-  disabled: boolean
-  disabledReason: string | null
-  dispatched: boolean
-  triggerRef: React.Ref<HTMLButtonElement>
-  onKeyDown: React.KeyboardEventHandler<HTMLButtonElement>
-}): React.JSX.Element {
-  const t = useTranslate()
-  return (
-    <Tooltip>
-      <TooltipTrigger asChild>
-        <PopoverTrigger asChild>
-          <Button
-            ref={triggerRef}
-            type="button"
-            variant="ghost"
-            size="xs"
-            aria-label={props.accessibleName}
-            aria-disabled={props.disabled || undefined}
-            className="max-w-64"
-            onClick={(event) => {
-              if (props.disabled) {
-                event.preventDefault()
-              }
-            }}
-            onKeyDown={(event) => {
-              if (props.disabled) {
-                if (event.key === 'Enter' || event.key === ' ' || event.key === 'ArrowDown') {
-                  event.preventDefault()
-                }
-                return
-              }
-              props.onKeyDown(event)
-            }}
-          >
-            <span data-composer-label className="flex min-w-0 items-center gap-1">
-              <span className="truncate text-chat-foreground">{props.modelLabel}</span>
-              {props.optionsLabel ? <span className="shrink-0">{props.optionsLabel}</span> : null}
-              <ChevronDown className="size-3" />
-            </span>
-            <SlidersHorizontal data-composer-compact-icon className="hidden size-3.5" />
-          </Button>
-        </PopoverTrigger>
-      </TooltipTrigger>
-      <TooltipContent side="top" sideOffset={4}>
-        <div className="space-y-0.5">
-          <div className="line-clamp-2 max-w-64 break-words">{props.tooltipLabel}</div>
-          {props.disabledReason ? <div>{props.disabledReason}</div> : null}
-          {props.dispatched ? (
-            <div>
-              {t(
-                'components.native-chat.composer.sentNotConfirmed',
-                'Sent to the agent — not confirmed'
-              )}
-            </div>
-          ) : null}
-        </div>
-      </TooltipContent>
-    </Tooltip>
-  )
-}
-
-function SessionOptionPopover(props: {
+export function SessionOptionPopover(props: {
   presetScope?: string
   onApplyPreset: (preset: NativeChatModelPreset) => Promise<void>
   demandModelCatalog?: () => void
@@ -190,7 +72,9 @@ function SessionOptionPopover(props: {
 }): React.JSX.Element {
   const t = useTranslate()
   const { model, options, pendingIds, demandModelCatalog, harnessSwitch } = props
-  const { favorites, add, rename, remove } = useNativeChatModelPresets(props.presetScope)
+  const { favorites, favoriteForSlot, add, rename, remove } = useNativeChatModelPresets(
+    props.presetScope
+  )
   const currentPreset = currentNativeChatModelPreset([model, ...options])
   const [, refreshFavorites] = useState(0)
   const [applyingPreset, setApplyingPreset] = useState(false)
@@ -241,6 +125,30 @@ function SessionOptionPopover(props: {
       () => props.onApplyPreset(preset)
     )
   }
+  useNativeChatModelShortcuts({
+    enabled: Boolean(props.presetScope && !harnessSwitch),
+    rootRef,
+    contentRef,
+    open: () => {
+      if (canOpen) {
+        setOpen(true)
+      }
+    },
+    apply: (slot) => {
+      const preset = favoriteForSlot(slot)
+      if (!preset) {
+        toast.info(
+          t(
+            'components.native-chat.modelPresets.unconfiguredSlot',
+            'Preset {{slot}} has no model assigned',
+            { slot }
+          )
+        )
+        return
+      }
+      applyPreset(preset)
+    }
+  })
   const modelTitle = t('components.native-chat.composer.model', 'Model')
   const liveModelLabel = nativeChatModelPillLabel(model, say)
   const effort = options.find((option) => option.id === 'effort')
@@ -375,7 +283,6 @@ function SessionOptionPopover(props: {
         )}
         <PopoverContent
           ref={contentRef}
-          // Why end: the pill's label changes under an open picker; only its right edge stays put.
           align="end"
           side="top"
           collisionPadding={8}
@@ -441,91 +348,25 @@ function SessionOptionPopover(props: {
               />
             ) : null
           ) : (
-            <>
-              {model.kind.type === 'select' && !model.action ? (
-                <NativeChatModelCombobox
-                  choices={model.kind.choices}
-                  currentValue={model.fallbackModel ?? model.kind.currentValue}
-                  readOnly={!model.settable}
-                  readOnlyReason={modelReason}
-                  busy={pendingIds.has(model.id)}
-                  onSelect={(value) => set(model, value)}
-                  favorites={favorites}
-                  currentPreset={currentPreset}
-                  onSelectFavorite={applyPreset}
-                  cliUpdate={props.cliUpdate}
-                />
-              ) : (
-                <NativeChatSessionOptionWriteGroup
-                  busy={pendingIds.has(model.id)}
-                  className="flex flex-col p-1"
-                >
-                  {modelReason && !model.settable ? (
-                    <div className="px-2 py-1 text-xs text-muted-foreground">{modelReason}</div>
-                  ) : null}
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    size="xs"
-                    disabled={!model.settable}
-                    className="w-full justify-start"
-                    onClick={() => act(model)}
-                  >
-                    {nativeChatSessionOptionActionLabel(model, say)}
-                  </Button>
-                </NativeChatSessionOptionWriteGroup>
-              )}
-              <NativeChatSessionOptionRows
-                options={options}
-                shownReason={model.settable ? null : modelReason}
-                pendingIds={pendingIds}
-                onSet={set}
-                onAction={act}
-              />
-              {props.presetScope ? (
-                <NativeChatModelPresets
-                  favorites={favorites}
-                  currentPreset={currentPreset}
-                  busy={applyingPreset || pendingIds.size > 0 || !canOpen}
-                  onAdd={(name) => {
-                    if (currentPreset && !add(currentPreset, name)) {
-                      toast.error(
-                        t(
-                          'components.native-chat.modelPresets.saveFailed',
-                          'Could not save model preset'
-                        )
-                      )
-                    } else if (currentPreset) {
-                      refreshFavorites((value) => value + 1)
-                    }
-                  }}
-                  onRename={(id, name) => {
-                    if (!rename(id, name)) {
-                      toast.error(
-                        t(
-                          'components.native-chat.modelPresets.saveFailed',
-                          'Could not save model preset'
-                        )
-                      )
-                    } else {
-                      refreshFavorites((value) => value + 1)
-                    }
-                  }}
-                  onRemove={(id) => {
-                    if (!remove(id)) {
-                      toast.error(
-                        t(
-                          'components.native-chat.modelPresets.saveFailed',
-                          'Could not save model preset'
-                        )
-                      )
-                    } else {
-                      refreshFavorites((value) => value + 1)
-                    }
-                  }}
-                />
-              ) : null}
-            </>
+            <NativeChatModelOptionsPanel
+              model={model}
+              modelReason={modelReason}
+              options={options}
+              pendingIds={pendingIds}
+              onSet={set}
+              onAction={act}
+              favorites={favorites}
+              currentPreset={currentPreset}
+              cliUpdate={props.cliUpdate}
+              presetScope={props.presetScope}
+              applyingPreset={applyingPreset}
+              canOpen={canOpen}
+              add={add}
+              rename={rename}
+              remove={remove}
+              refreshFavorites={refreshFavorites}
+              onSelectFavorite={applyPreset}
+            />
           )}
         </PopoverContent>
       </Popover>
@@ -533,73 +374,4 @@ function SessionOptionPopover(props: {
   )
 }
 
-function NativeChatSessionOptionPickersInner({
-  surface,
-  snapshot,
-  isWorking,
-  presetScope,
-  pickerRequest,
-  focusComposer,
-  harnessSwitch,
-  defaultOpen
-}: NativeChatSessionOptionPickersProps): React.JSX.Element | null {
-  useUiLanguageRevision()
-  // Kept with the chat tab: a view released while a pick is being set returns still showing it pending.
-  const [pending, setPending] = useNativeChatViewGuard('session-option-picks', NO_PENDING_PICKS)
-  // Consume requests even without a usable picker so composer remounts cannot reopen them.
-  useEffect(() => pickerRequest?.consume(), [pickerRequest])
-  const reportedModel = snapshot.find((descriptor) => descriptor.category === 'model')
-  if (!surface || !reportedModel) {
-    return null
-  }
-  const model = withPendingValue(reportedModel, pending.get(reportedModel.id) ?? null)
-  const options = sortNativeChatSessionOptions(snapshot)
-    .filter((descriptor) => descriptor.id !== 'interactionMode')
-    .map((descriptor) => withPendingValue(descriptor, pending.get(descriptor.id) ?? null))
-
-  const markPending = (id: string) => (pick: PendingPick | null) => {
-    setPending((current) => {
-      const next = new Map(current)
-      if (pick === null) {
-        next.delete(id)
-      } else {
-        next.set(id, pick)
-      }
-      // Back at the empty default, the kept entry is deleted.
-      return next.size === 0 ? NO_PENDING_PICKS : next
-    })
-  }
-
-  return (
-    <div className="flex min-w-0 items-center text-chat-foreground-faint">
-      <SessionOptionPopover
-        presetScope={presetScope}
-        onApplyPreset={(preset) => applyNativeChatModelPreset(surface, preset, isWorking)}
-        demandModelCatalog={surface.demandModelCatalog}
-        cliUpdate={surface.cliUpdate}
-        model={model}
-        options={options}
-        isWorking={isWorking}
-        pendingIds={new Set(pending.keys())}
-        request={pickerRequest ?? null}
-        harnessSwitch={harnessSwitch}
-        defaultOpen={defaultOpen}
-        onSet={(descriptor, value) =>
-          runSessionOptionSurfaceCall(
-            { id: descriptor.id, value },
-            markPending(descriptor.id),
-            () => surface.setOption(descriptor.id, value)
-          )
-        }
-        onAction={(descriptor) =>
-          runSessionOptionSurfaceCall({ id: descriptor.id }, markPending(descriptor.id), () =>
-            surface.invokeAction(descriptor.id)
-          )
-        }
-        focusComposer={focusComposer}
-      />
-    </div>
-  )
-}
-
-export const NativeChatSessionOptionPickers = memo(NativeChatSessionOptionPickersInner)
+export { NativeChatSessionOptionPickers } from './NativeChatSessionOptionPickersInner'

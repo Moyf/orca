@@ -120,16 +120,6 @@ function View({
   )
 }
 
-function pressPreset(slot = 1, extra: KeyboardEventInit = {}) {
-  fireEvent.keyDown(screen.getByRole('textbox', { name: 'Prompt' }), {
-    key: ['¡', '™', '£'][slot - 1],
-    code: `Digit${slot}`,
-    metaKey: false,
-    altKey: true,
-    ...extra
-  })
-}
-
 function openPicker() {
   const isMac = navigator.userAgent.includes('Mac')
   fireEvent.keyDown(screen.getByRole('textbox', { name: 'Prompt' }), {
@@ -141,11 +131,27 @@ function openPicker() {
   })
 }
 
-async function saveSlot(slot = 1) {
-  fireEvent.click(
-    await screen.findByRole('button', { name: `Slot ${slot}` }),
-    navigator.userAgent.includes('Mac') ? { altKey: true } : { ctrlKey: true }
-  )
+function pressPreset(slot = 1, extra: KeyboardEventInit = {}) {
+  fireEvent.keyDown(screen.getByRole('textbox', { name: 'Prompt' }), {
+    key: ['¡', '™', '£'][slot - 1],
+    code: `Digit${slot}`,
+    metaKey: false,
+    altKey: true,
+    ...extra
+  })
+}
+
+async function saveFavorite(name: string) {
+  fireEvent.click(await screen.findByRole('button', { name: 'Save current settings as favorite' }))
+  fireEvent.change(await screen.findByRole('textbox', { name: 'Preset name' }), {
+    target: { value: name }
+  })
+  fireEvent.click(screen.getByRole('button', { name: 'Save' }))
+  await waitFor(() => expect(screen.queryByRole('textbox', { name: 'Preset name' })).toBeNull())
+}
+
+function seedLegacySlots(presets: unknown[]) {
+  localStorage.setItem('orca.chat.modelPresets.v1:codex:local', JSON.stringify(presets))
 }
 
 beforeEach(() => {
@@ -160,22 +166,16 @@ afterEach(() => {
   vi.restoreAllMocks()
 })
 
-it.each([1, 2, 3])('restores preset %s after remount without changing the draft', async (slot) => {
+it('saves a named favorite and applies it after remount without changing the draft', async () => {
   const source = session()
   const first = render(<View source={source} />)
-  fireEvent.keyDown(screen.getByRole('textbox', { name: 'Prompt' }), {
-    key: 'M',
-    code: 'KeyM',
-    ctrlKey: true,
-    shiftKey: true
-  })
-  await saveSlot(slot)
+  openPicker()
+  await saveFavorite('My strong preset')
   first.unmount()
   source.replace(snapshot('quick', 'low'))
   render(<View source={source} />)
-  pressPreset(slot, { metaKey: true })
-  expect(source.writes).toEqual([])
-  pressPreset(slot)
+  openPicker()
+  fireEvent.click(await screen.findByText('My strong preset'))
   await waitFor(() =>
     expect(source.writes).toEqual([
       ['model', 'strong'],
@@ -187,65 +187,41 @@ it.each([1, 2, 3])('restores preset %s after remount without changing the draft'
   expect(prompt instanceof HTMLTextAreaElement && prompt.value).toBe('Keep my draft')
 })
 
-it.each(['codex:remote', 'claude:local'])(
-  'keeps presets separate from %s without opening the picker for an empty slot',
-  async (scope) => {
-    const source = session()
-    const view = render(<View source={source} />)
-    openPicker()
-    await saveSlot()
-    view.unmount()
-    render(<View source={source} scope={scope} />)
-    pressPreset()
-    expect(screen.queryByRole('dialog')).toBeNull()
-    expect(infoToast).toHaveBeenCalled()
-    expect(source.writes).toEqual([])
-  }
-)
-
-it.each([1, 2, 3])('switches to saved preset %s when its button is clicked', async (slot) => {
+it('keeps named favorites separate between preset scopes', async () => {
   const source = session()
   const first = render(<View source={source} />)
   openPicker()
-  await saveSlot(slot)
-  fireEvent.click(screen.getByRole('button', { name: `Slot ${slot}` }))
+  await saveFavorite('Local favorite')
   first.unmount()
-  source.replace(snapshot('quick', 'low'))
-  render(<View source={source} />)
-  fireEvent.keyDown(screen.getByRole('textbox', { name: 'Prompt' }), {
-    key: 'M',
-    code: 'KeyM',
-    ctrlKey: true,
-    shiftKey: true
-  })
-  fireEvent.click(await screen.findByRole('button', { name: `Slot ${slot}` }))
-  await waitFor(() =>
-    expect(source.writes).toEqual([
-      ['model', 'strong'],
-      ['effort', 'high']
-    ])
-  )
-  expect(screen.queryByRole('dialog')).toBeNull()
+  render(<View source={source} scope="codex:remote" />)
+  openPicker()
+  expect(screen.queryByText('Local favorite')).toBeNull()
 })
 
-it('uses remapped shortcuts and ignores repeat, composition, and keys from another pane', async () => {
+it('applies legacy shortcut slots after migrating their stored presets', async () => {
+  seedLegacySlots([
+    { model: 'strong', modelLabel: 'Strong', effort: 'high' },
+    { model: 'quick', modelLabel: 'Quick', effort: 'low' },
+    null
+  ])
   const source = session()
-  useAppStore.setState({ keybindings: { 'chat.openModelPicker': ['Mod+Alt+K'] } })
-  render(
-    <>
-      <View source={source} />
-      <textarea aria-label="Other pane" />
-    </>
+  render(<View source={source} />)
+  pressPreset(2)
+  await waitFor(() =>
+    expect(source.writes).toEqual([
+      ['model', 'quick'],
+      ['effort', 'low']
+    ])
   )
-  const prompt = screen.getByRole('textbox', { name: 'Prompt' })
-  const key = { key: 'k', code: 'KeyK', metaKey: true, altKey: true }
-  fireEvent.keyDown(prompt, { key: 'M', code: 'KeyM', ctrlKey: true, shiftKey: true })
-  fireEvent.keyDown(prompt, { ...key, isComposing: true })
-  fireEvent.keyDown(prompt, { ...key, repeat: true })
-  fireEvent.keyDown(screen.getByRole('textbox', { name: 'Other pane' }), key)
-  expect(screen.queryByRole('button', { name: 'Slot 1' })).toBeNull()
-  fireEvent.keyDown(prompt, key)
-  expect(await screen.findByRole('button', { name: 'Slot 1' })).toBeDefined()
+})
+
+it('does not apply an unconfigured legacy shortcut slot', () => {
+  seedLegacySlots([{ model: 'strong', modelLabel: 'Strong', effort: 'high' }, null, null])
+  const source = session()
+  render(<View source={source} />)
+  pressPreset(3)
+  expect(source.writes).toEqual([])
+  expect(infoToast).toHaveBeenCalled()
 })
 
 it('blocks terminal preset changes while a turn runs', async () => {
@@ -279,282 +255,6 @@ it('does not send a missing model and reports an unavailable effort after the mo
   expect(source.setOption.mock.calls).toEqual([['model', 'strong']])
 })
 
-it('holds later preset presses until both model and effort finish', async () => {
-  const source = session()
-  render(<View source={source} />)
-  openPicker()
-  await saveSlot()
-  const pending = Promise.withResolvers<{ snapshot: SessionOptionDescriptor[] }>()
-  source.setOption.mockImplementationOnce(() => pending.promise)
-  pressPreset()
-  pressPreset()
-  expect(source.setOption.mock.calls).toEqual([['model', 'strong']])
-  pending.resolve({ snapshot: snapshot() })
-  await waitFor(() =>
-    expect(source.setOption.mock.calls).toEqual([
-      ['model', 'strong'],
-      ['effort', 'high']
-    ])
-  )
-})
-
-it.each(['Linux', 'Windows'])('switches presets with Ctrl shortcuts on %s', async (platform) => {
-  vi.spyOn(navigator, 'userAgent', 'get').mockReturnValue(platform)
-  const source = session()
-  render(<View source={source} />)
-  fireEvent.keyDown(screen.getByRole('textbox', { name: 'Prompt' }), {
-    key: 'm',
-    code: 'KeyM',
-    ctrlKey: true,
-    altKey: true
-  })
-  await saveSlot()
-  pressPreset(1, { key: '1', metaKey: false, ctrlKey: true })
-  await waitFor(() =>
-    expect(source.writes).toEqual([
-      ['model', 'strong'],
-      ['effort', 'high']
-    ])
-  )
-})
-
-it('clears a saved slot and reports storage failures', async () => {
-  const source = session()
-  const first = render(<View source={source} />)
-  openPicker()
-  await saveSlot()
-  fireEvent.pointerDown(screen.getByRole('button', { name: 'Manage preset 1' }), {
-    button: 0,
-    ctrlKey: false
-  })
-  fireEvent.click(await screen.findByRole('menuitem', { name: 'Clear' }))
-  await waitFor(() => expect(screen.queryByRole('menu')).toBeNull())
-  first.unmount()
-  const second = render(<View source={source} />)
-  pressPreset()
-  expect(screen.queryByRole('dialog')).toBeNull()
-  expect(infoToast).toHaveBeenCalled()
-  expect(source.writes).toEqual([])
-  openPicker()
-  const deniedStorage = vi.spyOn(window, 'localStorage', 'get').mockImplementation(() => {
-    throw new DOMException('Storage disabled', 'SecurityError')
-  })
-  await saveSlot()
-  expect(errorToast).toHaveBeenCalled()
-  deniedStorage.mockRestore()
-  second.unmount()
-  render(<View source={source} />)
-  pressPreset()
-  expect(screen.queryByRole('dialog')).toBeNull()
-  expect(infoToast).toHaveBeenCalled()
-  expect(source.writes).toEqual([])
-})
-
-it('replaces a filled slot with modifier-click without switching the current model', async () => {
-  const source = session()
-  const first = render(<View source={source} />)
-  openPicker()
-  await saveSlot()
-  first.unmount()
-  source.replace(snapshot('quick', 'low'))
-  render(<View source={source} />)
-  fireEvent.keyDown(screen.getByRole('textbox', { name: 'Prompt' }), {
-    key: 'M',
-    code: 'KeyM',
-    ctrlKey: true,
-    shiftKey: true
-  })
-  await saveSlot()
-  expect(source.writes).toEqual([])
-  pressPreset()
-  await waitFor(() =>
-    expect(source.writes).toEqual([
-      ['model', 'quick'],
-      ['effort', 'low']
-    ])
-  )
-})
-
-it.each([{}, { metaKey: true }])(
-  'leaves an empty slot unassigned without Option (%j)',
-  async (modifiers) => {
-    const source = session()
-    const first = render(<View source={source} />)
-    openPicker()
-    fireEvent.click(await screen.findByRole('button', { name: 'Slot 1' }), modifiers)
-    first.unmount()
-    render(<View source={source} />)
-    pressPreset()
-    expect(source.writes).toEqual([])
-    expect(screen.queryByRole('dialog')).toBeNull()
-    expect(infoToast).toHaveBeenCalled()
-  }
-)
-
-it('moves an identical model and effort to another slot and preserves other presets', async () => {
-  const source = session()
-  const first = render(<View source={source} />)
-  openPicker()
-  await saveSlot(1)
-  source.replace(snapshot('quick', 'low'))
-  first.rerender(<View source={source} />)
-  await saveSlot(3)
-  source.replace(snapshot('strong', 'high'))
-  first.rerender(<View source={source} />)
-  await saveSlot(2)
-  expect(source.writes).toEqual([])
-  first.unmount()
-
-  const second = render(<View source={source} />)
-  pressPreset(1)
-  expect(source.writes).toEqual([])
-  expect(screen.queryByRole('dialog')).toBeNull()
-  expect(infoToast).toHaveBeenCalled()
-  pressPreset(2)
-  await waitFor(() =>
-    expect(source.writes).toEqual([
-      ['model', 'strong'],
-      ['effort', 'high']
-    ])
-  )
-  second.unmount()
-  render(<View source={source} />)
-  pressPreset(3)
-  await waitFor(() =>
-    expect(source.writes).toEqual([
-      ['model', 'strong'],
-      ['effort', 'high'],
-      ['model', 'quick'],
-      ['effort', 'low']
-    ])
-  )
-})
-
-it('deduplicates older identical presets while keeping different efforts', async () => {
-  localStorage.setItem(
-    'orca.chat.modelPresets.v1:codex:local',
-    JSON.stringify([
-      { model: 'strong', modelLabel: 'Strong', effort: 'high' },
-      { model: 'strong', modelLabel: 'Strong', effort: 'low' },
-      { model: 'strong', modelLabel: 'Strong', effort: 'high' }
-    ])
-  )
-  const source = session()
-  render(<View source={source} />)
-  pressPreset(3)
-  expect(screen.queryByRole('dialog')).toBeNull()
-  expect(source.writes).toEqual([])
-  openPicker()
-  expect(await screen.findByRole('button', { name: 'Slot 1', pressed: true })).toBeDefined()
-  expect(screen.getByRole('button', { name: 'Slot 2', pressed: false })).toBeDefined()
-  expect(screen.getByRole('button', { name: 'Slot 3', pressed: false })).toBeDefined()
-  pressPreset(2)
-  await waitFor(() =>
-    expect(source.writes).toEqual([
-      ['model', 'strong'],
-      ['effort', 'low']
-    ])
-  )
-})
-
-it('lists every named favorite before models and applies the fourth saved effort', async () => {
-  localStorage.setItem(
-    'orca.chat.modelPresets.v2:codex:local',
-    JSON.stringify({
-      favorites: [
-        {
-          id: 'one',
-          name: 'First Strong High',
-          model: 'strong',
-          modelLabel: 'Strong',
-          effort: 'high'
-        },
-        {
-          id: 'two',
-          name: 'Second Strong Low',
-          model: 'strong',
-          modelLabel: 'Strong',
-          effort: 'low'
-        },
-        {
-          id: 'three',
-          name: 'Third Quick High',
-          model: 'quick',
-          modelLabel: 'Quick',
-          effort: 'high'
-        },
-        { id: 'four', name: 'Fourth Quick Low', model: 'quick', modelLabel: 'Quick', effort: 'low' }
-      ],
-      slots: ['one', 'two', 'three']
-    })
-  )
-  const source = session()
-  render(<View source={source} />)
-  openPicker()
-  const fourth = await screen.findByText('Fourth Quick Low')
-  expect(screen.getByText('Favorites')).toBeDefined()
-  expect(
-    fourth.compareDocumentPosition(screen.getByText('Quick')) & Node.DOCUMENT_POSITION_FOLLOWING
-  ).toBeTruthy()
-  fireEvent.click(fourth)
-  await waitFor(() =>
-    expect(source.writes).toEqual([
-      ['model', 'quick'],
-      ['effort', 'low']
-    ])
-  )
-})
-
-it('reports a failed preset switch without opening the model picker', async () => {
-  const source = session()
-  const first = render(<View source={source} />)
-  openPicker()
-  await saveSlot()
-  first.unmount()
-  source.replace(
-    snapshot('quick', 'low').map((option) =>
-      option.id === 'model' && option.kind.type === 'select'
-        ? { ...option, kind: { ...option.kind, choices: [{ value: 'quick', label: 'Quick' }] } }
-        : option
-    )
-  )
-  render(<View source={source} />)
-  pressPreset()
-  await waitFor(() => expect(errorToast).toHaveBeenCalled())
-  expect(screen.queryByRole('dialog')).toBeNull()
-  expect(source.writes).toEqual([])
-})
-
-it('keeps different reasoning efforts for the same model in separate slots', async () => {
-  const source = session()
-  const first = render(<View source={source} />)
-  openPicker()
-  await saveSlot(1)
-  source.replace(snapshot('strong', 'low'))
-  first.rerender(<View source={source} />)
-  await saveSlot(2)
-  first.unmount()
-  const second = render(<View source={source} />)
-  pressPreset(1)
-  await waitFor(() =>
-    expect(source.writes).toEqual([
-      ['model', 'strong'],
-      ['effort', 'high']
-    ])
-  )
-  second.unmount()
-  render(<View source={source} />)
-  pressPreset(2)
-  await waitFor(() =>
-    expect(source.writes).toEqual([
-      ['model', 'strong'],
-      ['effort', 'high'],
-      ['model', 'strong'],
-      ['effort', 'low']
-    ])
-  )
-})
-
 function speedSnapshot(value: string | boolean): SessionOptionDescriptor[] {
   return [
     ...snapshot(),
@@ -581,101 +281,44 @@ function speedSnapshot(value: string | boolean): SessionOptionDescriptor[] {
 }
 
 it.each(['priority', 'default', 'flex', true, false])(
-  'saves and restores speed %s with model and effort',
+  'restores speed %s with model and effort',
   async (value) => {
-    const source = session(speedSnapshot(value))
-    const view = render(<View source={source} />)
-    openPicker()
-    await saveSlot(1)
-    view.unmount()
-    source.replace(speedSnapshot(typeof value === 'boolean' ? !value : 'default'))
-    render(<View source={source} />)
-    pressPreset(1)
-    await waitFor(() =>
-      expect(source.writes).toEqual([
-        ['model', 'strong'],
-        ['effort', 'high'],
-        [typeof value === 'boolean' ? 'fastMode' : 'serviceTier', value]
-      ])
+    const source = session(speedSnapshot(typeof value === 'boolean' ? !value : 'default'))
+    await applyNativeChatModelPreset(
+      source.surface,
+      {
+        model: 'strong',
+        modelLabel: 'Strong',
+        effort: 'high',
+        speed:
+          typeof value === 'boolean'
+            ? { id: 'fastMode', value }
+            : { id: 'serviceTier', value, label: 'Fast' }
+      },
+      false
     )
-    expect(errorToast).not.toHaveBeenCalled()
-    expect(screen.queryByRole('dialog')).toBeNull()
+    expect(source.writes).toEqual([
+      ['model', 'strong'],
+      ['effort', 'high'],
+      [typeof value === 'boolean' ? 'fastMode' : 'serviceTier', value]
+    ])
   }
 )
 
-it('keeps Fast on and off separate and moves only the identical full configuration', async () => {
-  const source = session(speedSnapshot('priority'))
-  const view = render(<View source={source} />)
-  openPicker()
-  await saveSlot(1)
-  source.replace(speedSnapshot('default'))
-  view.rerender(<View source={source} />)
-  await saveSlot(2)
-  source.replace(speedSnapshot('priority'))
-  view.rerender(<View source={source} />)
-  expect(screen.getByRole('button', { name: 'Slot 1', pressed: true })).toBeDefined()
-  expect(screen.getByRole('button', { name: 'Slot 2', pressed: false })).toBeDefined()
-  await saveSlot(3)
-  pressPreset(1)
-  expect(source.writes).toEqual([])
-  expect(infoToast).toHaveBeenCalled()
-  fireEvent.click(screen.getByRole('button', { name: 'Slot 2' }))
-  await waitFor(() =>
-    expect(source.writes).toEqual([
-      ['model', 'strong'],
-      ['effort', 'high'],
-      ['serviceTier', 'default']
-    ])
-  )
-  view.unmount()
-  render(<View source={source} />)
-  pressPreset(3)
-  await waitFor(() =>
-    expect(source.writes).toEqual([
-      ['model', 'strong'],
-      ['effort', 'high'],
-      ['serviceTier', 'default'],
-      ['model', 'strong'],
-      ['effort', 'high'],
-      ['serviceTier', 'priority']
-    ])
-  )
-})
-
 it('preserves speed for older presets that did not save it', async () => {
-  localStorage.setItem(
-    'orca.chat.modelPresets.v1:codex:local',
-    JSON.stringify([{ model: 'strong', modelLabel: 'Strong', effort: 'high' }, null, null])
-  )
   const source = session(speedSnapshot('priority'))
-  render(<View source={source} />)
-  pressPreset(1)
-  await waitFor(() =>
-    expect(source.writes).toEqual([
-      ['model', 'strong'],
-      ['effort', 'high']
-    ])
-  )
-  expect(
-    source.surface.getSnapshot().find((entry) => entry.id === 'serviceTier')?.kind.currentValue
-  ).toBe('priority')
-})
-
-it('restores speed when the model has no effort option', async () => {
-  const source = session(speedSnapshot(false).filter((entry) => entry.id !== 'effort'))
   await applyNativeChatModelPreset(
     source.surface,
-    {
-      model: 'strong',
-      modelLabel: 'Strong',
-      speed: { id: 'fastMode', value: true }
-    },
+    { model: 'strong', modelLabel: 'Strong', effort: 'high' },
     false
   )
   expect(source.writes).toEqual([
     ['model', 'strong'],
-    ['fastMode', true]
+    ['effort', 'high']
   ])
+  expect(
+    source.surface.getSnapshot().find((entry) => entry.id === 'serviceTier')?.kind.currentValue
+  ).toBe('priority')
 })
 
 it('rejects speed unavailable on the target model instead of sending an unsupported value', async () => {

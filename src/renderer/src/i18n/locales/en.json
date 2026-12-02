@@ -8702,7 +8702,8 @@
           "3c4d5e6f7a": "Manage host…",
           "6e7f8a9b0c": "Remove host…",
           "repair": "Re-pair…",
-          "appearance": "Appearance…"
+          "appearance": "Appearance…",
+          "rename": "Identity…"
         },
         "LinearAgentSkillSetupPrompt": {
           "modalTitle": "Enable Linear ticket access",
@@ -9183,6 +9184,23 @@
           "monogram": "Initial",
           "reset": "Reset to automatic",
           "done": "Done"
+        },
+        "HostAppearanceDialog": {
+          "title": "Host appearance",
+          "description": "This identity is stored on this computer for this host. Connection settings stay unchanged.",
+          "displayName": "Display name",
+          "icon": "Icon",
+          "display": "Display",
+          "iconOnlyHint": "The host name remains available to screen readers and on hover.",
+          "reset": "Reset to default",
+          "cancel": "Cancel",
+          "save": "Save",
+          "mode": {
+            "default": "Default",
+            "icon-label": "Icon and name",
+            "name-only": "Name only",
+            "icon-only": "Icon only"
+          }
         }
       },
       "shared": {
@@ -21983,30 +22001,6 @@
         "setWhenSessionStarts": "Set when the session starts.",
         "availableAfterSessionStarts": "Available after the session starts.",
         "optionUpdateFailed": "Could not update option",
-        "modelPresets": {
-          "slot": "Preset {{slot}}",
-          "saveSlot": "Save current settings as preset {{slot}}",
-          "clearSlot": "Clear preset {{slot}}",
-          "saveFailed": "Could not save model preset",
-          "modelUnavailable": "This preset model is unavailable in the current session.",
-          "effortUnavailable": "The model changed, but its saved effort is unavailable. Choose an effort in the model picker.",
-          "speedUnavailable": "The model changed, but its saved speed is unavailable. Choose a speed in the model picker.",
-          "title": "Quick presets",
-          "applySlot": "Use preset {{slot}}",
-          "save": "Use current settings",
-          "rename": "Rename",
-          "renameTitle": "Rename preset",
-          "name": "Preset name",
-          "clear": "Clear",
-          "editHintMac": "Hold Option and click to save",
-          "editHintCtrl": "Hold Ctrl and click to save",
-          "empty": "Not configured",
-          "unconfiguredSlot": "Preset {{slot}} has no model assigned",
-          "assignTitle": "Set preset",
-          "fastOn": "Fast on",
-          "fastOff": "Fast off",
-          "ctrl": "Ctrl"
-        },
         "optionValue": {
           "none": "None",
           "off": "Off",
@@ -32111,8 +32105,13 @@
       "cancel": "Cancel",
       "create": "Create"
     },
-    "card": { "moreLabels": "More labels: {{names}}" },
-    "menu": { "labels": "Labels", "newLabel": "New label…" },
+    "card": {
+      "moreLabels": "More labels: {{names}}"
+    },
+    "menu": {
+      "labels": "Labels",
+      "newLabel": "New label…"
+    },
     "settings": {
       "title": "Workspace labels",
       "description": "Labels are shared across projects on this device. Deleting a label removes it from every workspace.",
