@@ -31282,7 +31282,8 @@
     },
     "menu": {
       "labels": "标签",
-      "newLabel": "新建标签…"
+      "newLabel": "新建标签…",
+      "manage": "管理标签…"
     },
     "settings": {
       "title": "工作区标签",

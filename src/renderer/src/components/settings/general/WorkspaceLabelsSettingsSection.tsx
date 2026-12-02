@@ -123,7 +123,7 @@ export function WorkspaceLabelsSettingsSection(): React.JSX.Element {
   const addLabel = useAppStore((state) => state.addWorkspaceLabel)
   const [creating, setCreating] = useState(false)
   return (
-    <>
+    <div data-settings-section="workspace-labels" className="scroll-mt-6">
       <SettingsGroup
         title={t('workspaceLabels.settings.title', 'Workspace labels')}
         description={t(
@@ -162,6 +162,6 @@ export function WorkspaceLabelsSettingsSection(): React.JSX.Element {
           }}
         />
       ) : null}
-    </>
+    </div>
   )
 }

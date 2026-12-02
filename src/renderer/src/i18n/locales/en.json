@@ -32110,7 +32110,8 @@
     },
     "menu": {
       "labels": "Labels",
-      "newLabel": "New label…"
+      "newLabel": "New label…",
+      "manage": "Manage labels…"
     },
     "settings": {
       "title": "Workspace labels",
