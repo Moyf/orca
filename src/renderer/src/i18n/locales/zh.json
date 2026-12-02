@@ -25635,5 +25635,38 @@
     "includeRecentLogsRedacted": "包含近期日志（已脱敏）",
     "details": "详情",
     "sending": "正在发送…"
+  },
+  "workspaceLabels": {
+    "dialog": {
+      "nameTaken": "已存在同名标签。",
+      "nameTooLong": "请使用不超过 {{max}} 个字符的名称。",
+      "title": "新建标签",
+      "description": "创建标签并将其添加到此工作区。",
+      "name": "名称",
+      "color": "颜色",
+      "useColor": "使用 {{value0}} 标签颜色",
+      "cancel": "取消",
+      "create": "创建"
+    },
+    "card": {
+      "moreLabels": "更多标签：{{names}}"
+    },
+    "menu": {
+      "labels": "标签",
+      "newLabel": "新建标签…",
+      "manage": "管理标签…"
+    },
+    "settings": {
+      "title": "工作区标签",
+      "description": "标签会在此设备上的项目之间共享。删除标签会将其从每个工作区中移除。",
+      "empty": "请从某个工作区的“移动到状态”菜单创建标签。",
+      "create": "新建标签",
+      "createDescription": "创建一个可在每个项目中使用的标签。",
+      "name": "标签名称",
+      "save": "保存",
+      "rename": "重命名 {{name}}",
+      "delete": "删除 {{name}}"
+    },
+    "updateRemoteRuntime": "更新远程运行时以使用标签"
   }
 }

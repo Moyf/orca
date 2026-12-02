@@ -6,7 +6,8 @@ import {
   DropdownMenuSubContent,
   DropdownMenuSubTrigger
 } from '@/components/ui/dropdown-menu'
-import { Plus, Tag } from 'lucide-react'
+import { Plus, Settings, Tag } from 'lucide-react'
+import { useAppStore } from '@/store/index'
 import { useTranslate } from '@/i18n/use-translate'
 import type { WorkspaceLabel } from '../../../../../shared/workspace/labels/workspace-labels'
 
@@ -45,6 +46,20 @@ export function WorktreeLabelMenuItems(props: {
         <DropdownMenuItem onSelect={props.onNewLabel}>
           <Plus className="size-3.5" />
           {t('workspaceLabels.menu.newLabel', 'New label…')}
+        </DropdownMenuItem>
+        <DropdownMenuItem
+          onSelect={() => {
+            const state = useAppStore.getState()
+            state.openSettingsTarget({
+              pane: 'general',
+              repoId: null,
+              sectionId: 'workspace-labels'
+            })
+            state.openSettingsPage()
+          }}
+        >
+          <Settings className="size-3.5" />
+          {t('workspaceLabels.menu.manage', 'Manage labels…')}
         </DropdownMenuItem>
       </DropdownMenuSubContent>
     </DropdownMenuSub>
