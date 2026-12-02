@@ -38,11 +38,9 @@ import { NativeChatHarnessSwitcherPopover } from './NativeChatHarnessSwitcherPop
 import type { NativeChatHarnessSwitchControl } from '../structured/use-native-chat-harness-switch'
 import { useNativeChatViewGuard } from '../../../pane/ownership/native-chat-view-memory'
 import { NativeChatModelPresets } from './NativeChatModelPresets'
-import { useNativeChatModelShortcuts } from './use-native-chat-model-shortcuts'
 import {
   applyNativeChatModelPreset,
   currentNativeChatModelPreset,
-  sameNativeChatModelPreset,
   useNativeChatModelPresets,
   type NativeChatModelFavorite,
   type NativeChatModelPreset
@@ -192,9 +190,7 @@ function SessionOptionPopover(props: {
 }): React.JSX.Element {
   const t = useTranslate()
   const { model, options, pendingIds, demandModelCatalog, harnessSwitch } = props
-  const { favorites, favoriteForSlot, saveSlot, add, rename, remove } = useNativeChatModelPresets(
-    props.presetScope
-  )
+  const { favorites, add, rename, remove } = useNativeChatModelPresets(props.presetScope)
   const currentPreset = currentNativeChatModelPreset([model, ...options])
   const [, refreshFavorites] = useState(0)
   const [applyingPreset, setApplyingPreset] = useState(false)
@@ -245,30 +241,6 @@ function SessionOptionPopover(props: {
       () => props.onApplyPreset(preset)
     )
   }
-  useNativeChatModelShortcuts({
-    enabled: Boolean(props.presetScope),
-    rootRef,
-    contentRef,
-    open: () => {
-      if (canOpen) {
-        setOpen(true)
-      }
-    },
-    apply: (slot) => {
-      const preset = favoriteForSlot(slot)
-      if (!preset) {
-        toast.info(
-          t(
-            'components.native-chat.modelPresets.unconfiguredSlot',
-            'Preset {{slot}} has no model assigned',
-            { slot }
-          )
-        )
-        return
-      }
-      applyPreset(preset)
-    }
-  })
   const modelTitle = t('components.native-chat.composer.model', 'Model')
   const liveModelLabel = nativeChatModelPillLabel(model, say)
   const effort = options.find((option) => option.id === 'effort')
@@ -513,34 +485,8 @@ function SessionOptionPopover(props: {
               {props.presetScope ? (
                 <NativeChatModelPresets
                   favorites={favorites}
-                  slots={[favoriteForSlot(1), favoriteForSlot(2), favoriteForSlot(3)]}
-                  slotFavorite={favoriteForSlot}
                   currentPreset={currentPreset}
                   busy={applyingPreset || pendingIds.size > 0 || !canOpen}
-                  onApplySlot={(slot) => {
-                    const preset = favoriteForSlot(slot)
-                    if (preset && !sameNativeChatModelPreset(preset, currentPreset)) {
-                      applyPreset(preset)
-                    }
-                  }}
-                  onSaveSlot={(slot) => {
-                    const existingName = favoriteForSlot(slot)?.name
-                    const preset = currentPreset
-                      ? existingName
-                        ? { ...currentPreset, name: existingName }
-                        : currentPreset
-                      : null
-                    if (preset && !saveSlot(slot, preset)) {
-                      toast.error(
-                        t(
-                          'components.native-chat.modelPresets.saveFailed',
-                          'Could not save model preset'
-                        )
-                      )
-                    } else if (preset) {
-                      refreshFavorites((value) => value + 1)
-                    }
-                  }}
                   onAdd={(name) => {
                     if (currentPreset && !add(currentPreset, name)) {
                       toast.error(
