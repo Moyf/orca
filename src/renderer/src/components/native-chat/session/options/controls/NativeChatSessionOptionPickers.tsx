@@ -1,11 +1,7 @@
-/* oxlint-disable max-lines -- Preset application must stay with the live picker snapshot it validates. */
 import { memo, useEffect, useRef, useState } from 'react'
-import { ChevronDown, SlidersHorizontal } from 'lucide-react'
 import { Button } from '@/components/ui/button'
-import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
-import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
-import { translate } from '@/i18n/i18n'
-import { useTranslate, type Translate } from '@/i18n/use-translate'
+import { Popover, PopoverContent } from '@/components/ui/popover'
+import { useTranslate } from '@/i18n/use-translate'
 import { useUiLanguageRevision } from '@/i18n/use-ui-language-revision'
 import { sortNativeChatSessionOptions } from '../../../../../../../shared/native-chat/input/session-options/native-chat-session-option-snapshot'
 import {
@@ -42,6 +38,12 @@ import {
   type NativeChatModelPreset
 } from './native-chat-model-presets'
 import { toast } from 'sonner'
+import {
+  PickerTrigger,
+  pillAccessibleName,
+  withPendingValue,
+  type PendingPick
+} from './NativeChatSessionOptionPickerTrigger'
 
 export type NativeChatSessionOptionPickersProps = {
   surface: SessionOptionsSurface | null
@@ -51,116 +53,6 @@ export type NativeChatSessionOptionPickersProps = {
   pickerRequest?: NativeChatOptionPickerRequest | null
   /** Where focus lands after a visit that changed something; see `useNativeChatPickerFocusReturn`. */
   focusComposer?: () => void
-}
-
-/** A descriptor write in flight; its value shows until it settles. */
-type PendingPick = { id: string; value?: SessionOptionValue }
-const NO_PENDING_PICKS: ReadonlyMap<string, PendingPick> = new Map()
-
-// Show pending picks in place while open; refusal restores the host snapshot.
-function withPendingValue(
-  descriptor: SessionOptionDescriptor,
-  pending: PendingPick | null
-): SessionOptionDescriptor {
-  if (pending?.id !== descriptor.id) {
-    return descriptor
-  }
-  const { kind } = descriptor
-  if (kind.type === 'select' && typeof pending.value === 'string') {
-    return {
-      ...descriptor,
-      valueSource: 'dispatched',
-      kind: { ...kind, currentValue: pending.value }
-    }
-  }
-  if (kind.type === 'boolean' && typeof pending.value === 'boolean') {
-    return {
-      ...descriptor,
-      valueSource: 'dispatched',
-      kind: { ...kind, currentValue: pending.value }
-    }
-  }
-  return descriptor
-}
-
-// Keep visible value text inside the accessible name for voice control (WCAG 2.5.3).
-function pillAccessibleName(title: string, value: string, t: Translate = translate): string {
-  return value === title
-    ? title
-    : t('components.native-chat.composer.pillAccessibleName', '{{value0}} {{value1}}', {
-        value0: title,
-        value1: value
-      })
-}
-
-function PickerTrigger({
-  triggerRef,
-  ...props
-}: {
-  modelLabel: string
-  /** The options' values, shown after the model; empty when there are none to show. */
-  optionsLabel: string
-  accessibleName: string
-  tooltipLabel: string
-  disabled: boolean
-  disabledReason: string | null
-  dispatched: boolean
-  triggerRef: React.Ref<HTMLButtonElement>
-  onKeyDown: React.KeyboardEventHandler<HTMLButtonElement>
-}): React.JSX.Element {
-  const t = useTranslate()
-  return (
-    <Tooltip>
-      <TooltipTrigger asChild>
-        <PopoverTrigger asChild>
-          <Button
-            ref={triggerRef}
-            type="button"
-            variant="ghost"
-            size="xs"
-            aria-label={props.accessibleName}
-            aria-disabled={props.disabled || undefined}
-            className="max-w-64"
-            onClick={(event) => {
-              if (props.disabled) {
-                event.preventDefault()
-              }
-            }}
-            onKeyDown={(event) => {
-              if (props.disabled) {
-                if (event.key === 'Enter' || event.key === ' ' || event.key === 'ArrowDown') {
-                  event.preventDefault()
-                }
-                return
-              }
-              props.onKeyDown(event)
-            }}
-          >
-            <span data-composer-label className="flex min-w-0 items-center gap-1">
-              <span className="truncate text-chat-foreground">{props.modelLabel}</span>
-              {props.optionsLabel ? <span className="shrink-0">{props.optionsLabel}</span> : null}
-              <ChevronDown className="size-3" />
-            </span>
-            <SlidersHorizontal data-composer-compact-icon className="hidden size-3.5" />
-          </Button>
-        </PopoverTrigger>
-      </TooltipTrigger>
-      <TooltipContent side="top" sideOffset={4}>
-        <div className="space-y-0.5">
-          <div className="line-clamp-2 max-w-64 break-words">{props.tooltipLabel}</div>
-          {props.disabledReason ? <div>{props.disabledReason}</div> : null}
-          {props.dispatched ? (
-            <div>
-              {t(
-                'components.native-chat.composer.sentNotConfirmed',
-                'Sent to the agent — not confirmed'
-              )}
-            </div>
-          ) : null}
-        </div>
-      </TooltipContent>
-    </Tooltip>
-  )
 }
 
 function SessionOptionPopover(props: {
@@ -338,7 +230,6 @@ function SessionOptionPopover(props: {
         />
         <PopoverContent
           ref={contentRef}
-          // Why end: the pill's label changes under an open picker; only its right edge stays put.
           align="end"
           side="top"
           collisionPadding={8}
@@ -473,7 +364,7 @@ function NativeChatSessionOptionPickersInner({
 }: NativeChatSessionOptionPickersProps): React.JSX.Element | null {
   useUiLanguageRevision()
   // Kept with the chat tab: a view released while a pick is being set returns still showing it pending.
-  const [pending, setPending] = useNativeChatViewGuard('session-option-picks', NO_PENDING_PICKS)
+  const [pending, setPending] = useNativeChatViewGuard('session-option-picks', new Map())
   // Consume requests even without a usable picker so composer remounts cannot reopen them.
   useEffect(() => pickerRequest?.consume(), [pickerRequest])
   const reportedModel = snapshot.find((descriptor) => descriptor.category === 'model')
@@ -494,7 +385,7 @@ function NativeChatSessionOptionPickersInner({
         next.set(id, pick)
       }
       // Back at the empty default, the kept entry is deleted.
-      return next.size === 0 ? NO_PENDING_PICKS : next
+      return next.size === 0 ? new Map() : next
     })
   }
 
