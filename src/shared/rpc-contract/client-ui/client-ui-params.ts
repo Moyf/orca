@@ -44,8 +44,6 @@ export const WorktreeCardProperties = lazyZodSchema(() =>
   z.array(WorktreeCardPropertyParam).transform((value) => normalizeWorktreeCardProperties(value))
 )
 
-// Plugin panels are open-ended `plugin:<publisher>.<id>/<panel>` keys, so the
-// schema validates their shape rather than enumerating them.
 export const RightSidebarTabParam = lazyZodSchema(() =>
   z.custom<StaticRightSidebarTab | `plugin:${string}`>(
     (value) =>
@@ -192,6 +190,7 @@ export const UiUpdateFields = lazyZodSchema(() =>
       showAgentModels: z.boolean().optional(),
       agentActivityDisplayMode: AgentActivityDisplayMode.optional(),
       workspaceStatuses: z.array(WorkspaceStatusDefinition).optional(),
+      workspaceLabels: z.unknown().optional(),
       workspaceBoardOpacity: z.number().finite().optional(),
       workspaceBoardColumnWidth: z.number().finite().optional(),
       sidebarBotsHeight: z.number().finite().nullable().optional(),

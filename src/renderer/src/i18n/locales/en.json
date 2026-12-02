@@ -32039,5 +32039,52 @@
       "earlierSuffix": "(earlier note)",
       "fromSuffix": "(note from {{clock}})"
     }
+  },
+  "workspaceLabels": {
+    "dialog": {
+      "nameTaken": "A label with this name already exists.",
+      "nameTooLong": "Use {{max}} characters or fewer.",
+      "title": "New Label",
+      "description": "Create a label and add it to this workspace.",
+      "name": "Name",
+      "color": "Color",
+      "useColor": "Use {{value0}} label color",
+      "cancel": "Cancel",
+      "create": "Create"
+    },
+    "card": { "moreLabels": "More labels: {{names}}" },
+    "menu": { "labels": "Labels", "newLabel": "New label…" },
+    "settings": {
+      "title": "Workspace labels",
+      "description": "Labels are shared across projects on this device. Deleting a label removes it from every workspace.",
+      "empty": "Create a label from a workspace’s Move to Status menu.",
+      "create": "New label",
+      "createDescription": "Create a label that can be used in every project.",
+      "name": "Label name",
+      "save": "Save",
+      "rename": "Rename {{name}}",
+      "delete": "Delete {{name}}"
+    },
+    "updateRemoteRuntime": "Update the remote runtime to use labels"
+  },
+  "antigravity": {
+    "usage": {
+      "toast": {
+        "enabledTitle": "Antigravity usage enabled",
+        "enabledDescription": "Turn off anytime from the usage menu.",
+        "disabledTitle": "Antigravity usage turned off",
+        "disabledDescription": "Antigravity still works normally in Orca."
+      },
+      "disclaimer": {
+        "title": "Show Antigravity usage on this device?",
+        "body": "Checking Antigravity usage from outside apps isn't officially supported, so this is off by default. Turning it on saves this choice on this device and checks the agy account signed in here; remote hosts keep their own setting.",
+        "reassure": "Antigravity still works normally in Orca with this off.",
+        "cancel": "Cancel",
+        "confirm": "Turn on"
+      },
+      "submenuNote": "Not officially supported. Enabled at your discretion.",
+      "turnOff": "Turn off usage",
+      "turnOnAction": "Turn on…"
+    }
   }
 }
