@@ -1,3 +1,4 @@
+import { useNativeChatFavoriteDialogs } from './use-native-chat-favorite-dialogs'
 import { useEffect, useRef, useState } from 'react'
 import { Popover, PopoverContent } from '@/components/ui/popover'
 import { useTranslate } from '@/i18n/use-translate'
@@ -26,12 +27,7 @@ import { NativeChatHarnessSwitcherPopover } from './NativeChatHarnessSwitcherPop
 import type { NativeChatHarnessSwitchControl } from '../structured/use-native-chat-harness-switch'
 import { NativeChatModelOptionsPanel } from './NativeChatModelOptionsPanel'
 import { useNativeChatModelShortcuts } from './use-native-chat-model-shortcuts'
-import {
-  currentNativeChatModelPreset,
-  useNativeChatModelPresets,
-  type NativeChatModelFavorite,
-  type NativeChatModelPreset
-} from './native-chat-model-presets'
+import type { NativeChatModelFavorite, NativeChatModelPreset } from './native-chat-model-presets'
 import { toast } from 'sonner'
 import {
   NativeChatSessionOptionPickerTrigger,
@@ -72,11 +68,6 @@ export function SessionOptionPopover(props: {
 }): React.JSX.Element {
   const t = useTranslate()
   const { model, options, pendingIds, demandModelCatalog, harnessSwitch } = props
-  const { favorites, favoriteForSlot, add, rename, remove } = useNativeChatModelPresets(
-    props.presetScope
-  )
-  const currentPreset = currentNativeChatModelPreset([model, ...options])
-  const [, refreshFavorites] = useState(0)
   const [applyingPreset, setApplyingPreset] = useState(false)
   const applyingRef = useRef(false)
   const rootRef = useRef<HTMLDivElement>(null)
@@ -92,6 +83,15 @@ export function SessionOptionPopover(props: {
     )
   // Why here: this unmounts with the pill, so a picker that went away comes back closed.
   const [open, setOpen] = useState(Boolean(props.defaultOpen))
+  const { currentPreset, favorites, favoriteForSlot, openFavoriteDialog, dialog, manageButton } =
+    useNativeChatFavoriteDialogs(
+      props.presetScope,
+      model,
+      options,
+      () => setOpen(false),
+      () =>
+        rootRef.current?.querySelector<HTMLButtonElement>('button')?.focus({ preventScroll: true })
+    )
   const [seenRequest, setSeenRequest] = useState<NativeChatOptionPickerRequest | null>(null)
   // The option a slash command asked for, focused in place of the search by that opening only.
   const [requestedOptionId, setRequestedOptionId] = useState<string | null>(null)
@@ -236,13 +236,10 @@ export function SessionOptionPopover(props: {
       favorites={favorites}
       currentPreset={currentPreset}
       cliUpdate={props.cliUpdate}
-      presetScope={props.presetScope}
-      applyingPreset={applyingPreset}
-      canOpen={canOpen}
-      add={add}
-      rename={rename}
-      remove={remove}
-      refreshFavorites={refreshFavorites}
+      onCreateFavorite={
+        props.presetScope && !harnessSwitch?.switching ? openFavoriteDialog : undefined
+      }
+      manageFavorites={manageButton}
       onSelectFavorite={applyPreset}
     />
   )
@@ -340,7 +337,13 @@ export function SessionOptionPopover(props: {
             }
           }}
           onInteractOutside={focusReturn.onInteractOutside}
-          onCloseAutoFocus={focusReturn.onCloseAutoFocus}
+          onCloseAutoFocus={(event) => {
+            if (dialog) {
+              event.preventDefault()
+            } else {
+              focusReturn.onCloseAutoFocus(event)
+            }
+          }}
           // Close through a level tooltip’s first Escape; let Radix handle search Escape after IME.
           // Escape from a portaled child (the speed list) closes only that child.
           onKeyDown={(event) => {
@@ -368,6 +371,7 @@ export function SessionOptionPopover(props: {
           )}
         </PopoverContent>
       </Popover>
+      {dialog}
     </div>
   )
 }

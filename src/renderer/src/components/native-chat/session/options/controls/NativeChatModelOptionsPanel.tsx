@@ -6,16 +6,16 @@ import { useTranslate } from '@/i18n/use-translate'
 import type {
   SessionOptionDescriptor,
   SessionOptionsCliUpdate,
+  SessionOptionSelectChoice,
   SessionOptionValue
 } from '../../../../../../../shared/native-chat/input/native-chat-session-options'
 import { nativeChatSessionOptionActionLabel } from '../../../../../../../shared/native-chat/input/session-options/native-chat-session-option-labels'
 import { sayNativeChatSessionOptionTranslated as say } from './native-chat-session-option-labels-text'
 import { NativeChatModelCombobox } from './NativeChatModelCombobox'
-import { NativeChatModelPresets } from './NativeChatModelPresets'
+import type { ReactNode } from 'react'
 import { NativeChatSessionOptionRows } from './NativeChatSessionOptionRows'
 import { NativeChatSessionOptionWriteGroup } from './NativeChatSessionOptionWriteGroup'
 import type { NativeChatModelFavorite, NativeChatModelPreset } from './native-chat-model-presets'
-import { toast } from 'sonner'
 
 export function NativeChatModelOptionsPanel({
   harnessSwitch,
@@ -28,13 +28,8 @@ export function NativeChatModelOptionsPanel({
   favorites,
   currentPreset,
   cliUpdate,
-  presetScope,
-  applyingPreset,
-  canOpen,
-  add,
-  rename,
-  remove,
-  refreshFavorites,
+  onCreateFavorite,
+  manageFavorites,
   onSelectFavorite
 }: {
   harnessSwitch?: NativeChatHarnessSwitchControl | null
@@ -47,13 +42,8 @@ export function NativeChatModelOptionsPanel({
   favorites: readonly NativeChatModelFavorite[]
   currentPreset: NativeChatModelPreset | null
   cliUpdate?: SessionOptionsCliUpdate
-  presetScope?: string
-  applyingPreset: boolean
-  canOpen: boolean
-  add: (preset: NativeChatModelPreset, name: string) => boolean
-  rename: (id: string, name: string) => boolean
-  remove: (id: string) => boolean
-  refreshFavorites: (updater: (value: number) => number) => void
+  onCreateFavorite?: (choice: SessionOptionSelectChoice) => void
+  manageFavorites: ReactNode
   onSelectFavorite: (preset: NativeChatModelFavorite) => void
 }): React.JSX.Element {
   const t = useTranslate()
@@ -65,8 +55,6 @@ export function NativeChatModelOptionsPanel({
     ...inlineOptions.filter((row) => row.category === 'thought_level'),
     ...inlineOptions.filter((row) => row.category !== 'thought_level')
   ]
-  const saveFailed = () =>
-    toast.error(t('components.native-chat.modelPresets.saveFailed', 'Could not save model preset'))
   return (
     <>
       {model.kind.type === 'select' && !model.action ? (
@@ -87,6 +75,7 @@ export function NativeChatModelOptionsPanel({
           favorites={favorites}
           currentPreset={currentPreset}
           onSelectFavorite={onSelectFavorite}
+          onCreateFavorite={onCreateFavorite}
           cliUpdate={cliUpdate}
         />
       ) : (
@@ -133,36 +122,7 @@ export function NativeChatModelOptionsPanel({
           onAction={onAction}
         />
       ) : null}
-      {presetScope ? (
-        <NativeChatModelPresets
-          favorites={favorites}
-          currentPreset={currentPreset}
-          busy={
-            applyingPreset || pendingIds.size > 0 || !canOpen || Boolean(harnessSwitch?.switching)
-          }
-          onAdd={(name) => {
-            if (currentPreset && !add(currentPreset, name)) {
-              saveFailed()
-            } else if (currentPreset) {
-              refreshFavorites((value) => value + 1)
-            }
-          }}
-          onRename={(id, name) => {
-            if (!rename(id, name)) {
-              saveFailed()
-            } else {
-              refreshFavorites((value) => value + 1)
-            }
-          }}
-          onRemove={(id) => {
-            if (!remove(id)) {
-              saveFailed()
-            } else {
-              refreshFavorites((value) => value + 1)
-            }
-          }}
-        />
-      ) : null}
+      {manageFavorites}
     </>
   )
 }

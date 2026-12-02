@@ -70,20 +70,6 @@ export const picker = defineFixture({
   interact: async (frame) => {
     frame.querySelector<HTMLButtonElement>('button')?.click()
     await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()))
-    const slot = Array.from(document.querySelectorAll('button')).find(
-      (button) =>
-        button.getAttribute('aria-label') ===
-        translate('components.native-chat.modelPresets.slot', 'Slot {{slot}}', { slot: 1 })
-    )
-    if (slot?.getAttribute('aria-pressed') !== 'true') {
-      slot?.dispatchEvent(
-        new MouseEvent('click', {
-          bubbles: true,
-          altKey: navigator.userAgent.includes('Mac'),
-          ctrlKey: !navigator.userAgent.includes('Mac')
-        })
-      )
-    }
   }
 })
 
@@ -93,15 +79,13 @@ export const assigning = defineFixture({
   ...picker,
   interact: async (frame) => {
     await picker.interact?.(frame)
-    const isMac = navigator.userAgent.includes('Mac')
-    window.dispatchEvent(
-      new KeyboardEvent('keydown', {
-        key: isMac ? 'Alt' : 'Control',
-        code: isMac ? 'AltLeft' : 'ControlLeft',
-        altKey: isMac,
-        ctrlKey: !isMac,
-        bubbles: true
-      })
+    const label = translate(
+      'components.native-chat.modelPresets.createFromModel',
+      'Create favorite from {{model}}',
+      { model: 'Reasoning model' }
     )
+    Array.from(document.querySelectorAll('button'))
+      .find((button) => button.getAttribute('aria-label') === label)
+      ?.click()
   }
 })

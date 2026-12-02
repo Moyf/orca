@@ -20247,18 +20247,19 @@
         "effortUnavailable": "已切换模型，但此模型不支持收藏中的思考级别。请重新选择思考级别。",
         "speedUnavailable": "已切换模型，但此模型不支持收藏中的速度。请重新选择速度。",
         "favorites": "收藏",
-        "slot": "快捷位 {{slot}}",
-        "saveFavorite": "将当前模型设置添加到收藏",
-        "add": "添加收藏",
         "manageFavorites": "管理收藏",
         "manage": "管理",
         "saveFavoriteTitle": "添加收藏",
-        "renameTitle": "重命名收藏",
         "name": "收藏名称",
-        "renameFavorite": "重命名 {{name}}",
         "deleteFavorite": "删除 {{name}}",
         "unconfiguredSlot": "预设 {{slot}} 尚未指定模型",
-        "saveFailed": "无法保存模型预设"
+        "saveFailed": "无法保存模型预设",
+        "model": "模型",
+        "effort": "思考级别",
+        "keepEffort": "保留会话设置",
+        "editTitle": "编辑收藏",
+        "editFavorite": "编辑 {{name}}",
+        "createFromModel": "从 {{model}} 创建收藏"
       },
       "install": {
         "checking": "正在检查 {{agent}} 是否已在此主机上就绪…",
@@ -25100,6 +25101,7 @@
     "antigravityChatToCli": "聊天 → CLI"
   },
   "common": {
+    "save": "保存",
     "new": "新建",
     "search": "搜索",
     "retry": "重试",
