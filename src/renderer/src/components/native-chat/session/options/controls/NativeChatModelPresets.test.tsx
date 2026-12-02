@@ -457,6 +457,54 @@ it('deduplicates older identical presets while keeping different efforts', async
   )
 })
 
+it('lists every named favorite before models and applies the fourth saved effort', async () => {
+  localStorage.setItem(
+    'orca.chat.modelPresets.v2:codex:local',
+    JSON.stringify({
+      favorites: [
+        {
+          id: 'one',
+          name: 'First Strong High',
+          model: 'strong',
+          modelLabel: 'Strong',
+          effort: 'high'
+        },
+        {
+          id: 'two',
+          name: 'Second Strong Low',
+          model: 'strong',
+          modelLabel: 'Strong',
+          effort: 'low'
+        },
+        {
+          id: 'three',
+          name: 'Third Quick High',
+          model: 'quick',
+          modelLabel: 'Quick',
+          effort: 'high'
+        },
+        { id: 'four', name: 'Fourth Quick Low', model: 'quick', modelLabel: 'Quick', effort: 'low' }
+      ],
+      slots: ['one', 'two', 'three']
+    })
+  )
+  const source = session()
+  render(<View source={source} />)
+  openPicker()
+  const fourth = await screen.findByText('Fourth Quick Low')
+  expect(screen.getByText('Favorites')).toBeDefined()
+  expect(
+    fourth.compareDocumentPosition(screen.getByText('Quick')) & Node.DOCUMENT_POSITION_FOLLOWING
+  ).toBeTruthy()
+  fireEvent.click(fourth)
+  await waitFor(() =>
+    expect(source.writes).toEqual([
+      ['model', 'quick'],
+      ['effort', 'low']
+    ])
+  )
+})
+
 it('reports a failed preset switch without opening the model picker', async () => {
   const source = session()
   const first = render(<View source={source} />)

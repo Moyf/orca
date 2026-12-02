@@ -1,12 +1,14 @@
-import { useMemo, useSyncExternalStore } from 'react'
+import { useEffect, useState } from 'react'
 import { z } from 'zod'
 import { translate } from '@/i18n/i18n'
+import { createNonSecureContextUuid } from '../../../../../../../shared/identifiers/non-secure-context-uuid'
 import {
   sessionOptionDispatchUnconfirmed,
   type SessionOptionDescriptor,
   type SessionOptionsSurface
 } from '../../../../../../../shared/native-chat/input/native-chat-session-options'
 
+/* oxlint-disable max-lines */
 export const MODEL_PRESET_SLOTS = [1, 2, 3] as const
 export type ModelPresetSlot = (typeof MODEL_PRESET_SLOTS)[number]
 const schema = z.object({
@@ -23,6 +25,8 @@ const schema = z.object({
     .optional()
 })
 export type NativeChatModelPreset = z.infer<typeof schema>
+const favoriteSchema = schema.extend({ id: z.string().min(1) })
+export type NativeChatModelFavorite = z.infer<typeof favoriteSchema>
 export function nativeChatModelPresetName(
   preset: NativeChatModelPreset,
   _slot: ModelPresetSlot
@@ -42,9 +46,16 @@ export function sameNativeChatModelPreset(
     left.speed?.value === right.speed?.value
   )
 }
-const presetsSchema = z.array(schema.nullable()).length(3)
+const legacyPresetsSchema = z.array(schema.nullable()).length(3)
+const favoritesSchema = z.array(favoriteSchema)
+const favoriteStoreSchema = z.object({
+  favorites: favoritesSchema,
+  slots: z.array(z.string().nullable()).length(3)
+})
 const changedEvent = 'orca:model-presets-changed'
-const storageKey = (scope: string): string => `orca.chat.modelPresets.v1:${scope}`
+const favoriteListeners = new Set<() => void>()
+const storageKey = (scope: string): string => `orca.chat.modelPresets.v2:${scope}`
+const legacyStorageKey = (scope: string): string => `orca.chat.modelPresets.v1:${scope}`
 
 function readStored(scope: string): string | null {
   try {
@@ -54,55 +65,193 @@ function readStored(scope: string): string | null {
   }
 }
 
-function parseStored(raw: string | null): (NativeChatModelPreset | null)[] {
+type NativeChatModelFavorites = {
+  favorites: NativeChatModelFavorite[]
+  slots: (string | null)[]
+}
+
+function emptyFavorites(): NativeChatModelFavorites {
+  return { favorites: [], slots: [null, null, null] }
+}
+
+function parseFavorites(raw: string | null): NativeChatModelFavorites | null {
   try {
-    const parsed = presetsSchema.safeParse(raw ? JSON.parse(raw) : null)
-    if (!parsed.success) {
-      return [null, null, null]
-    }
-    return parsed.data.map((preset, index, presets) =>
-      presets.findIndex((candidate) => sameNativeChatModelPreset(candidate, preset)) === index
-        ? preset
-        : null
-    )
+    const parsed = favoriteStoreSchema.safeParse(raw ? JSON.parse(raw) : null)
+    return parsed.success ? parsed.data : null
   } catch {
-    return [null, null, null]
+    return null
+  }
+}
+
+function readFavorites(scope: string): NativeChatModelFavorites {
+  const stored = parseFavorites(readStored(scope))
+  if (stored) {
+    return stored
+  }
+  try {
+    const legacy = legacyPresetsSchema.safeParse(
+      JSON.parse(window.localStorage.getItem(legacyStorageKey(scope)) ?? 'null')
+    )
+    if (!legacy.success) {
+      return { favorites: [], slots: [null, null, null] }
+    }
+    const favorites: NativeChatModelFavorite[] = []
+    const slots = legacy.data.map((preset, index) => {
+      if (!preset) {
+        return null
+      }
+      const existing = favorites.find((candidate) => sameNativeChatModelPreset(candidate, preset))
+      if (existing) {
+        return null
+      }
+      const favorite = { ...preset, id: `legacy-slot-${index + 1}` }
+      favorites.push(favorite)
+      return favorite.id
+    })
+    return { favorites, slots }
+  } catch {
+    return { favorites: [], slots: [null, null, null] }
+  }
+}
+
+function favoriteId(): string {
+  return createNonSecureContextUuid()
+}
+
+function writeFavorites(scope: string, value: NativeChatModelFavorites): void {
+  window.localStorage.setItem(storageKey(scope), JSON.stringify(value))
+  for (const listener of favoriteListeners) {
+    listener()
   }
 }
 
 function subscribe(listener: () => void): () => void {
+  favoriteListeners.add(listener)
   window.addEventListener(changedEvent, listener)
   window.addEventListener('storage', listener)
   return () => {
+    favoriteListeners.delete(listener)
     window.removeEventListener(changedEvent, listener)
     window.removeEventListener('storage', listener)
   }
 }
 
 export function useNativeChatModelPresets(scope: string | undefined) {
-  const raw = useSyncExternalStore(subscribe, () => (scope ? readStored(scope) : null))
-  const presets = useMemo(() => parseStored(raw), [raw])
-  const save = (slot: ModelPresetSlot, preset: NativeChatModelPreset | null): boolean => {
+  const [stored, setStored] = useState<NativeChatModelFavorites>(() =>
+    scope ? readFavorites(scope) : emptyFavorites()
+  )
+  useEffect(() => {
+    const refresh = () => setStored(scope ? readFavorites(scope) : emptyFavorites())
+    refresh()
+    return subscribe(refresh)
+  }, [scope])
+  const current = favoriteStoreSchema.safeParse(stored)
+  const favoritesState = current.success
+    ? current.data
+    : scope
+      ? readFavorites(scope)
+      : emptyFavorites()
+  const slotFavorites = favoritesState.slots.map(
+    (id) => favoritesState.favorites.find((favorite) => favorite.id === id) ?? null
+  )
+  const saveSlot = (slot: ModelPresetSlot, preset: NativeChatModelPreset | null): boolean => {
     if (!scope) {
       return false
     }
     try {
-      const next = parseStored(readStored(scope)).map((entry) =>
-        sameNativeChatModelPreset(entry, preset) ? null : entry
+      const next = readFavorites(scope)
+      if (!preset) {
+        next.slots[slot - 1] = null
+        writeFavorites(scope, next)
+        setStored(next)
+        return true
+      }
+      const existing = next.favorites.find((favorite) =>
+        sameNativeChatModelPreset(favorite, preset)
       )
-      next[slot - 1] = preset
-      window.localStorage.setItem(storageKey(scope), JSON.stringify(next))
-      window.dispatchEvent(new Event(changedEvent))
+      const replacedId = next.slots[slot - 1]
+      const replaced = next.favorites.find((favorite) => favorite.id === replacedId)
+      const favorite = existing ?? {
+        ...preset,
+        id: favoriteId(),
+        ...(replaced?.name ? { name: replaced.name } : {})
+      }
+      if (!existing) {
+        next.favorites.push(favorite)
+      }
+      next.slots = next.slots.map((id) => (id === favorite.id ? null : id))
+      next.slots[slot - 1] = favorite.id
+      writeFavorites(scope, next)
+      setStored(next)
       return true
     } catch {
       return false
     }
   }
-  const rename = (slot: ModelPresetSlot, name: string): boolean => {
-    const preset = presets[slot - 1]
-    return preset ? save(slot, { ...preset, name }) : false
+  const add = (preset: NativeChatModelPreset, name: string): boolean => {
+    if (!scope) {
+      return false
+    }
+    try {
+      const next = readFavorites(scope)
+      next.favorites.push({ ...preset, id: favoriteId(), name })
+      writeFavorites(scope, next)
+      setStored(next)
+      return true
+    } catch {
+      return false
+    }
   }
-  return { presets, save, rename }
+  const rename = (id: string, name: string): boolean => {
+    if (!scope) {
+      return false
+    }
+    try {
+      const next = readFavorites(scope)
+      const favorite = next.favorites.find((entry) => entry.id === id)
+      if (!favorite) {
+        return false
+      }
+      favorite.name = name
+      writeFavorites(scope, next)
+      setStored(next)
+      return true
+    } catch {
+      return false
+    }
+  }
+  const remove = (id: string): boolean => {
+    if (!scope) {
+      return false
+    }
+    try {
+      const next = readFavorites(scope)
+      next.favorites = next.favorites.filter((favorite) => favorite.id !== id)
+      next.slots = next.slots.map((slot) => (slot === id ? null : slot))
+      writeFavorites(scope, next)
+      setStored(next)
+      return true
+    } catch {
+      return false
+    }
+  }
+  const favoriteForSlot = (slot: ModelPresetSlot): NativeChatModelFavorite | null => {
+    if (!scope) {
+      return null
+    }
+    const current = readFavorites(scope)
+    const id = current.slots[slot - 1]
+    return current.favorites.find((favorite) => favorite.id === id) ?? null
+  }
+  return {
+    favorites: favoritesState.favorites,
+    slotFavorites,
+    favoriteForSlot,
+    saveSlot,
+    add,
+    rename,
+    remove
+  }
 }
 
 export function currentNativeChatModelPreset(

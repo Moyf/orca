@@ -1,5 +1,6 @@
+/* oxlint-disable max-lines */
 import { useEffect, useId, useState } from 'react'
-import { Ellipsis, Option } from 'lucide-react'
+import { Ellipsis, Option, Pencil, Plus, Trash2 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import {
   DropdownMenu,
@@ -33,23 +34,31 @@ import {
   sameNativeChatModelPreset,
   nativeChatModelPresetName,
   type ModelPresetSlot,
+  type NativeChatModelFavorite,
   type NativeChatModelPreset
 } from './native-chat-model-presets'
 
 export function NativeChatModelPresets(props: {
-  presets: readonly (NativeChatModelPreset | null)[]
+  favorites: readonly NativeChatModelFavorite[]
+  slots: readonly (NativeChatModelFavorite | null)[]
+  slotFavorite: (slot: ModelPresetSlot) => NativeChatModelFavorite | null
   currentPreset: NativeChatModelPreset | null
   busy: boolean
-  onApply: (slot: ModelPresetSlot) => void
-  onSave: (slot: ModelPresetSlot) => void
-  onRename: (slot: ModelPresetSlot, name: string) => void
-  onClear: (slot: ModelPresetSlot) => void
+  onApplySlot: (slot: ModelPresetSlot) => void
+  onSaveSlot: (slot: ModelPresetSlot) => void
+  onAdd: (name: string) => void
+  onRename: (id: string, name: string) => void
+  onRemove: (id: string) => void
 }): React.JSX.Element {
   const t = useTranslate()
   const labelId = useId()
   const isMac = getShortcutPlatform() === 'darwin'
   const [assigning, setAssigning] = useState(false)
-  const [renaming, setRenaming] = useState<ModelPresetSlot | null>(null)
+  const [editing, setEditing] = useState<{ mode: 'add' } | { mode: 'rename'; id: string } | null>(
+    null
+  )
+  const [managing, setManaging] = useState(false)
+  const [managedSlot, setManagedSlot] = useState<ModelPresetSlot | null>(null)
   const [name, setName] = useState('')
   useEffect(() => {
     const update = (event: KeyboardEvent) => setAssigning(isMac ? event.altKey : event.ctrlKey)
@@ -86,7 +95,7 @@ export function NativeChatModelPresets(props: {
           )}
         </span>
         {MODEL_PRESET_SLOTS.map((slot) => {
-          const preset = props.presets[slot - 1]
+          const preset = props.slots[slot - 1]
           const presetName = preset ? nativeChatModelPresetName(preset, slot) : null
           const current = sameNativeChatModelPreset(preset, props.currentPreset)
           const effortLabel = preset?.effort
@@ -114,16 +123,19 @@ export function NativeChatModelPresets(props: {
                         onClick={(event) => {
                           if (isMac ? event.altKey : event.ctrlKey) {
                             if (props.currentPreset) {
-                              props.onSave(slot)
+                              props.onSaveSlot(slot)
                             }
                           } else if (!current) {
-                            props.onApply(slot)
+                            props.onApplySlot(slot)
                           }
                         }}
                       >
                         {slot}
                       </Toggle>
-                      <DropdownMenu>
+                      <DropdownMenu
+                        open={managedSlot === slot}
+                        onOpenChange={(open) => setManagedSlot(open ? slot : null)}
+                      >
                         <DropdownMenuTrigger asChild>
                           <Button
                             type="button"
@@ -142,22 +154,32 @@ export function NativeChatModelPresets(props: {
                         <DropdownMenuContent align="end" density="compact">
                           <DropdownMenuItem
                             disabled={props.busy || !props.currentPreset}
-                            onSelect={() => props.onSave(slot)}
+                            onSelect={() => props.onSaveSlot(slot)}
                           >
                             {t('components.native-chat.modelPresets.save', 'Use current settings')}
                           </DropdownMenuItem>
                           <DropdownMenuItem
-                            disabled={props.busy || !preset}
+                            disabled={props.busy || !props.slotFavorite(slot)}
                             onSelect={() => {
-                              setName(presetName ?? '')
-                              setRenaming(slot)
+                              const current = props.slotFavorite(slot)
+                              if (current) {
+                                setName(current.name ?? '')
+                                setManagedSlot(null)
+                                setEditing({ mode: 'rename', id: current.id })
+                              }
                             }}
                           >
                             {t('components.native-chat.modelPresets.rename', 'Rename')}
                           </DropdownMenuItem>
                           <DropdownMenuItem
-                            disabled={props.busy || !preset}
-                            onSelect={() => props.onClear(slot)}
+                            disabled={props.busy || !props.slotFavorite(slot)}
+                            onSelect={() => {
+                              const current = props.slotFavorite(slot)
+                              if (current) {
+                                setManagedSlot(null)
+                                props.onRemove(current.id)
+                              }
+                            }}
                           >
                             {t('components.native-chat.modelPresets.clear', 'Clear')}
                           </DropdownMenuItem>
@@ -220,7 +242,7 @@ export function NativeChatModelPresets(props: {
               <ContextMenuContent density="compact">
                 <ContextMenuItem
                   disabled={props.busy || !props.currentPreset}
-                  onSelect={() => props.onSave(slot)}
+                  onSelect={() => props.onSaveSlot(slot)}
                   aria-label={t(
                     'components.native-chat.modelPresets.saveSlot',
                     'Save current settings as preset {{slot}}',
@@ -230,17 +252,25 @@ export function NativeChatModelPresets(props: {
                   {t('components.native-chat.modelPresets.save', 'Use current settings')}
                 </ContextMenuItem>
                 <ContextMenuItem
-                  disabled={props.busy || !preset}
+                  disabled={props.busy || !props.slotFavorite(slot)}
                   onSelect={() => {
-                    setName(presetName ?? '')
-                    setRenaming(slot)
+                    const current = props.slotFavorite(slot)
+                    if (current) {
+                      setName(current.name ?? '')
+                      setEditing({ mode: 'rename', id: current.id })
+                    }
                   }}
                 >
                   {t('components.native-chat.modelPresets.rename', 'Rename')}
                 </ContextMenuItem>
                 <ContextMenuItem
-                  disabled={props.busy || !preset}
-                  onSelect={() => props.onClear(slot)}
+                  disabled={props.busy || !props.slotFavorite(slot)}
+                  onSelect={() => {
+                    const current = props.slotFavorite(slot)
+                    if (current) {
+                      props.onRemove(current.id)
+                    }
+                  }}
                   aria-label={t(
                     'components.native-chat.modelPresets.clearSlot',
                     'Clear preset {{slot}}',
@@ -253,12 +283,40 @@ export function NativeChatModelPresets(props: {
             </ContextMenu>
           )
         })}
+        <Button
+          type="button"
+          variant="ghost"
+          size="icon-xs"
+          disabled={props.busy || !props.currentPreset}
+          aria-label={t(
+            'components.native-chat.modelPresets.saveFavorite',
+            'Save current settings as favorite'
+          )}
+          onClick={() => {
+            setName('')
+            setEditing({ mode: 'add' })
+          }}
+        >
+          <Plus className="size-3.5" />
+        </Button>
+        <Button
+          type="button"
+          variant="ghost"
+          size="xs"
+          disabled={props.busy || props.favorites.length === 0}
+          aria-label={t('components.native-chat.modelPresets.manageFavorites', 'Manage favorites')}
+          onClick={() => setManaging(true)}
+        >
+          {t('components.native-chat.modelPresets.manage', 'Manage')}
+        </Button>
       </div>
-      <Dialog open={renaming !== null} onOpenChange={(open) => !open && setRenaming(null)}>
+      <Dialog open={editing !== null} onOpenChange={(open) => !open && setEditing(null)}>
         <DialogContent size="form" showCloseButton={false}>
           <DialogHeader>
             <DialogTitle>
-              {t('components.native-chat.modelPresets.renameTitle', 'Rename preset')}
+              {editing?.mode === 'add'
+                ? t('components.native-chat.modelPresets.saveFavoriteTitle', 'Save favorite')
+                : t('components.native-chat.modelPresets.renameTitle', 'Rename preset')}
             </DialogTitle>
           </DialogHeader>
           <Input
@@ -269,22 +327,90 @@ export function NativeChatModelPresets(props: {
             aria-label={t('components.native-chat.modelPresets.name', 'Preset name')}
           />
           <DialogFooter>
-            <Button type="button" variant="outline" onClick={() => setRenaming(null)}>
+            <Button type="button" variant="outline" onClick={() => setEditing(null)}>
               {t('common.cancel', 'Cancel')}
             </Button>
             <Button
               type="button"
               disabled={props.busy || !name.trim()}
               onClick={() => {
-                if (renaming) {
-                  props.onRename(renaming, name.trim())
-                  setRenaming(null)
+                if (editing?.mode === 'add') {
+                  props.onAdd(name.trim())
+                  setEditing(null)
+                } else if (editing?.mode === 'rename') {
+                  props.onRename(editing.id, name.trim())
+                  setEditing(null)
                 }
               }}
             >
               {t('common.save', 'Save')}
             </Button>
           </DialogFooter>
+        </DialogContent>
+      </Dialog>
+      <Dialog open={managing} onOpenChange={setManaging}>
+        <DialogContent size="form">
+          <DialogHeader>
+            <DialogTitle>
+              {t('components.native-chat.modelPresets.manageFavorites', 'Manage favorites')}
+            </DialogTitle>
+          </DialogHeader>
+          <div className="scrollbar-sleek max-h-72 space-y-1 overflow-y-auto">
+            {props.favorites.map((favorite) => {
+              const favoriteName = nativeChatModelPresetName(favorite, 1) ?? favorite.modelLabel
+              const effort = favorite.effort
+                ? nativeChatSessionChoiceLabel(
+                    { value: favorite.effort, label: favorite.effortLabel ?? favorite.effort },
+                    say,
+                    'effort'
+                  )
+                : null
+              return (
+                <div key={favorite.id} className="flex items-center gap-2 rounded-md px-2 py-1.5">
+                  <div className="min-w-0 flex-1">
+                    <div className="truncate text-sm">{favoriteName}</div>
+                    <div className="truncate text-xs text-muted-foreground">
+                      {favorite.modelLabel}
+                      {effort ? ` · ${effort}` : ''}
+                    </div>
+                  </div>
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="icon-xs"
+                    aria-label={t(
+                      'components.native-chat.modelPresets.renameFavorite',
+                      'Rename {{name}}',
+                      {
+                        name: favoriteName
+                      }
+                    )}
+                    onClick={() => {
+                      setName(favorite.name ?? '')
+                      setEditing({ mode: 'rename', id: favorite.id })
+                    }}
+                  >
+                    <Pencil className="size-3.5" />
+                  </Button>
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="icon-xs"
+                    aria-label={t(
+                      'components.native-chat.modelPresets.deleteFavorite',
+                      'Delete {{name}}',
+                      {
+                        name: favoriteName
+                      }
+                    )}
+                    onClick={() => props.onRemove(favorite.id)}
+                  >
+                    <Trash2 className="size-3.5" />
+                  </Button>
+                </div>
+              )
+            })}
+          </div>
         </DialogContent>
       </Dialog>
     </div>

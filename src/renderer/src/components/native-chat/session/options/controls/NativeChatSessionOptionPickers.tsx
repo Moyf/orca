@@ -37,8 +37,9 @@ import { useNativeChatModelShortcuts } from './use-native-chat-model-shortcuts'
 import {
   applyNativeChatModelPreset,
   currentNativeChatModelPreset,
+  sameNativeChatModelPreset,
   useNativeChatModelPresets,
-  type ModelPresetSlot,
+  type NativeChatModelFavorite,
   type NativeChatModelPreset
 } from './native-chat-model-presets'
 import { toast } from 'sonner'
@@ -180,8 +181,11 @@ function SessionOptionPopover(props: {
 }): React.JSX.Element {
   const t = useTranslate()
   const { model, options, pendingIds, demandModelCatalog } = props
-  const { presets, save, rename } = useNativeChatModelPresets(props.presetScope)
+  const { favorites, favoriteForSlot, saveSlot, add, rename, remove } = useNativeChatModelPresets(
+    props.presetScope
+  )
   const currentPreset = currentNativeChatModelPreset([model, ...options])
+  const [, refreshFavorites] = useState(0)
   const [applyingPreset, setApplyingPreset] = useState(false)
   const applyingRef = useRef(false)
   const rootRef = useRef<HTMLDivElement>(null)
@@ -213,21 +217,8 @@ function SessionOptionPopover(props: {
     wasOpen.current = open
   }, [open, demandModelCatalog])
   const focusReturn = useNativeChatPickerFocusReturn(props.focusComposer)
-  const applyPreset = (slot: ModelPresetSlot): void => {
+  const applyPreset = (preset: NativeChatModelFavorite): void => {
     if (!canOpen || applyingRef.current || pendingIds.size > 0) {
-      return
-    }
-    const preset = presets[slot - 1]
-    if (!preset) {
-      toast.info(
-        t(
-          'components.native-chat.modelPresets.unconfiguredSlot',
-          'Preset {{slot}} has no model assigned',
-          {
-            slot
-          }
-        )
-      )
       return
     }
     focusReturn.notePick()
@@ -250,7 +241,20 @@ function SessionOptionPopover(props: {
         setOpen(true)
       }
     },
-    apply: applyPreset
+    apply: (slot) => {
+      const preset = favoriteForSlot(slot)
+      if (!preset) {
+        toast.info(
+          t(
+            'components.native-chat.modelPresets.unconfiguredSlot',
+            'Preset {{slot}} has no model assigned',
+            { slot }
+          )
+        )
+        return
+      }
+      applyPreset(preset)
+    }
   })
   const modelTitle = t('components.native-chat.composer.model', 'Model')
   const modelLabel = nativeChatModelPillLabel(model, say)
@@ -379,6 +383,9 @@ function SessionOptionPopover(props: {
               readOnlyReason={modelReason}
               busy={pendingIds.has(model.id)}
               onSelect={(value) => set(model, value)}
+              favorites={favorites}
+              currentPreset={currentPreset}
+              onSelectFavorite={applyPreset}
               cliUpdate={props.cliUpdate}
             />
           ) : (
@@ -410,44 +417,69 @@ function SessionOptionPopover(props: {
           />
           {props.presetScope ? (
             <NativeChatModelPresets
-              presets={presets}
+              favorites={favorites}
+              slots={[favoriteForSlot(1), favoriteForSlot(2), favoriteForSlot(3)]}
+              slotFavorite={favoriteForSlot}
               currentPreset={currentPreset}
               busy={applyingPreset || pendingIds.size > 0 || !canOpen}
-              onApply={applyPreset}
-              onSave={(slot) => {
-                const existingName = presets[slot - 1]?.name
+              onApplySlot={(slot) => {
+                const preset = favoriteForSlot(slot)
+                if (preset && !sameNativeChatModelPreset(preset, currentPreset)) {
+                  applyPreset(preset)
+                }
+              }}
+              onSaveSlot={(slot) => {
+                const existingName = favoriteForSlot(slot)?.name
                 const preset = currentPreset
                   ? existingName
                     ? { ...currentPreset, name: existingName }
                     : currentPreset
                   : null
-                if (preset && !save(slot, preset)) {
+                if (preset && !saveSlot(slot, preset)) {
                   toast.error(
                     t(
                       'components.native-chat.modelPresets.saveFailed',
                       'Could not save model preset'
                     )
                   )
+                } else if (preset) {
+                  refreshFavorites((value) => value + 1)
                 }
               }}
-              onClear={(slot) => {
-                if (!save(slot, null)) {
+              onAdd={(name) => {
+                if (currentPreset && !add(currentPreset, name)) {
                   toast.error(
                     t(
                       'components.native-chat.modelPresets.saveFailed',
                       'Could not save model preset'
                     )
                   )
+                } else if (currentPreset) {
+                  refreshFavorites((value) => value + 1)
                 }
               }}
-              onRename={(slot, name) => {
-                if (!rename(slot, name)) {
+              onRename={(id, name) => {
+                if (!rename(id, name)) {
                   toast.error(
                     t(
                       'components.native-chat.modelPresets.saveFailed',
                       'Could not save model preset'
                     )
                   )
+                } else {
+                  refreshFavorites((value) => value + 1)
+                }
+              }}
+              onRemove={(id) => {
+                if (!remove(id)) {
+                  toast.error(
+                    t(
+                      'components.native-chat.modelPresets.saveFailed',
+                      'Could not save model preset'
+                    )
+                  )
+                } else {
+                  refreshFavorites((value) => value + 1)
                 }
               }}
             />
