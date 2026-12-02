@@ -104,7 +104,7 @@ export function NativeChatModelCombobox({
     const label = nativeChatSessionChoiceLabel(choice, say)
     const current = choice.value === currentValue
     return (
-      <div className="group/model flex items-center" key={choice.value}>
+      <div className="group/model relative flex items-center" key={choice.value}>
         <CommandItem
           className="peer min-w-0 flex-1"
           value={choice.value}
@@ -123,15 +123,21 @@ export function NativeChatModelCombobox({
             description={nativeChatModelDescription(choice.value, choice.description, t)}
           />
           {/* Reserve the check slot so selecting a model cannot rewrap its label. */}
-          <span className="ml-auto flex size-3.5 shrink-0 items-center justify-center">
+          <span
+            className={
+              onCreateFavorite
+                ? 'ml-auto flex w-11 shrink-0 justify-end'
+                : 'ml-auto flex w-3.5 shrink-0 justify-end'
+            }
+          >
             {current ? <Check className="size-3.5 text-muted-foreground" /> : null}
           </span>
         </CommandItem>
         {onCreateFavorite ? (
-          <span className="mr-1 hidden shrink-0 peer-data-[slot=command-item]:inline-flex pointer-fine:opacity-0 group-hover/model:opacity-100 group-focus-within/model:opacity-100 peer-data-[selected=true]:opacity-100">
+          <span className="absolute right-7 top-1/2 hidden -translate-y-1/2 text-muted-foreground peer-data-[slot=command-item]:inline-flex pointer-fine:opacity-0 group-hover/model:opacity-100 group-focus-within/model:opacity-100 peer-data-[selected=true]:opacity-100">
             <Button
               type="button"
-              variant="ghost"
+              variant="ghost-inset"
               size="icon-xs"
               disabled={busy || readOnly}
               title={t(
