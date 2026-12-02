@@ -6,6 +6,14 @@ import type { GlobalSettings } from '../settings/global-settings-types'
 export type HostSettingOverrides = {
   displayLabel?: string
   defaultWorktreeLocation?: string
+  /** Sidebar identity color for this host; absent means "auto". */
+  markColor?: string
+  /** One-character override of the derived monogram. */
+  monogram?: string
+  /** Optional SVG glyph used by the sidebar host presentation. */
+  sidebarIcon?: string
+  /** `default` keeps the existing server glyph and label. */
+  sidebarDisplayMode?: string
 }
 
 // Share host override ?? client default across UI/registry/tests.
@@ -50,6 +58,10 @@ export function setHostSettingOverride(
     return clearHostSettingOverride(settings, hostId, key)
   }
   const current = settings?.hostSettingOverrides ?? {}
+  // Settings writes compare by identity, so a no-op keystroke must not allocate a new map.
+  if (current[hostId]?.[key] === normalized) {
+    return current
+  }
   return {
     ...current,
     [hostId]: { ...current[hostId], [key]: normalized }
@@ -74,6 +86,20 @@ export function clearHostSettingOverride(
   } else {
     next[hostId] = remaining
   }
+  return next
+}
+
+/** Drop every override for a removed host, so a reused id cannot inherit its appearance. */
+export function clearHostOverrides(
+  settings: HostSettingsSlice | null | undefined,
+  hostId: ExecutionHostId
+): Partial<Record<ExecutionHostId, HostSettingOverrides>> {
+  const current = settings?.hostSettingOverrides
+  if (!current?.[hostId]) {
+    return current ?? {}
+  }
+  const next = { ...current }
+  delete next[hostId]
   return next
 }
 
