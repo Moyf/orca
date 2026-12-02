@@ -130,7 +130,11 @@ export function NativeChatModelPresets(props: {
                     type="button"
                     variant="ghost"
                     size="icon-xs"
-                    aria-label={`Rename ${favoriteName}`}
+                    aria-label={t(
+                      'components.native-chat.modelPresets.renameFavorite',
+                      'Rename {{name}}',
+                      { name: favoriteName }
+                    )}
                     onClick={() => {
                       setName(favorite.name ?? '')
                       setEditing({ mode: 'rename', id: favorite.id })
@@ -142,7 +146,11 @@ export function NativeChatModelPresets(props: {
                     type="button"
                     variant="ghost"
                     size="icon-xs"
-                    aria-label={`Delete ${favoriteName}`}
+                    aria-label={t(
+                      'components.native-chat.modelPresets.deleteFavorite',
+                      'Delete {{name}}',
+                      { name: favoriteName }
+                    )}
                     onClick={() => props.onRemove(favorite.id)}
                   >
                     <Trash2 className="size-3.5" />
