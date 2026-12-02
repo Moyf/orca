@@ -4,7 +4,6 @@ import { getAppEnvironment } from '../../../../shared/app-lifecycle/app-environm
 import { isArtifactSharingEnabled } from '../../../../shared/artifacts/artifact-sharing-gate'
 import { isAgentSkillSharingEnabled } from '../../../../shared/skills/sharing/agent-skill-sharing-gate'
 import { applyPRBotAuthorOverride } from '../../../../shared/source-control/review-comments/pr-bot-author-overrides'
-import { TASK_PROVIDERS } from '../../../../shared/work-items/task-providers'
 import {
   applyTerminalQuickCommandMutation,
   type TerminalQuickCommandMutation
@@ -38,6 +37,7 @@ import {
   buildRuntimeClientSettingsPatch,
   projectHostNotificationSettings,
   projectRuntimeClientSettingsUpdateReply,
+  projectRuntimeTaskSourceSettings,
   type RuntimeClientSettings,
   type RuntimeClientSettingsUpdate,
   type RuntimeHostDisplayLabelOverrides
@@ -91,9 +91,7 @@ export class RuntimeClientSettingsController {
         settings.terminalScrollbackRows
       ),
       terminalWordSeparator: settings.terminalWordSeparator ?? TERMINAL_DEFAULT_WORD_SEPARATOR,
-      defaultTaskSource: settings.defaultTaskSource ?? 'github',
-      defaultTaskViewPreset: settings.defaultTaskViewPreset ?? 'issues',
-      visibleTaskProviders: settings.visibleTaskProviders ?? [...TASK_PROVIDERS],
+      ...projectRuntimeTaskSourceSettings(settings),
       defaultRepoSelection: settings.defaultRepoSelection ?? null,
       // Persisted settings can violate the paired client's string-array contract.
       defaultLinearTeamSelection: Array.isArray(settings.defaultLinearTeamSelection)
