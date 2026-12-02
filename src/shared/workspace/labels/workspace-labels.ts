@@ -1,12 +1,15 @@
 import { z } from 'zod'
 import { normalizeRepoBadgeColor } from '../../repository/appearance/repo-badge-color'
+import { lazyZodSchema } from '../../schema/lazy-zod-schema'
 
 export type WorkspaceLabel = { id: string; name: string; color: string }
 
 export const MAX_WORKSPACE_LABEL_NAME_LENGTH = 32
 
 /** Bounds a workspace's `labelIds` wherever another process sends them. */
-export const WorkspaceLabelIdsSchema = z.array(z.string().min(1).max(64)).max(50)
+export const WorkspaceLabelIdsSchema = lazyZodSchema(() =>
+  z.array(z.string().min(1).max(64)).max(50)
+)
 
 export type WorkspaceLabelNameError = 'empty' | 'too-long' | 'taken'
 
@@ -25,7 +28,9 @@ export function validateWorkspaceLabelName(
   return existing.some((label) => label.name.toLowerCase() === key) ? 'taken' : null
 }
 
-const LabelEntrySchema = z.object({ id: z.string().min(1), name: z.string(), color: z.string() })
+const LabelEntrySchema = lazyZodSchema(() =>
+  z.object({ id: z.string().min(1), name: z.string(), color: z.string() })
+)
 
 /** Drops invalid entries and later duplicates (by id, or by name ignoring case). */
 export function normalizeWorkspaceLabels(value: unknown): WorkspaceLabel[] {

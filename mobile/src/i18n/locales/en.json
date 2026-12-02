@@ -3496,7 +3496,6 @@
       "unconfirmed": "Orca couldn't confirm the chat opened. Check your tabs before trying again."
     },
     "currentSideChat": {
-      "open": "New side chat",
       "mark": "btw"
     }
   },

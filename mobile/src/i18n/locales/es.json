@@ -4277,7 +4277,6 @@
       "unconfirmed": "Orca no pudo confirmar que el chat se abrió. Revisa tus pestañas antes de volver a intentarlo."
     },
     "currentSideChat": {
-      "open": "Nuevo chat paralelo",
       "mark": "btw"
     }
   },

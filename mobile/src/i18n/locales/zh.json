@@ -4150,7 +4150,6 @@
       "unconfirmed": "Orca 无法确认聊天已打开。重试前请检查你的标签页。"
     },
     "currentSideChat": {
-      "open": "新建侧聊",
       "mark": "btw"
     }
   },

@@ -4157,7 +4157,6 @@
       "unconfirmed": "Orca konnte nicht bestätigen, dass der Chat geöffnet wurde. Prüfe deine Tabs, bevor du es erneut versuchst."
     },
     "currentSideChat": {
-      "open": "Neuer Nebenchat",
       "mark": "btw"
     }
   },

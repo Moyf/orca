@@ -8,7 +8,7 @@ import { isMacPlatform } from '../../pane/routing/native-chat-shortcut'
 const useSteerChordPreview = createNativeChatSteerChordPreviewHook({ useEffect, useState })
 
 /** Desktop's chord: Cmd+Enter on a Mac, Ctrl+Enter elsewhere. */
-export function useNativeChatSteerChordPreview(
+export function useSteerPreview(
   root: RefObject<HTMLElement | null>,
   sendState: {
     alternateSend?: NativeChatFollowUpBehavior
@@ -17,14 +17,14 @@ export function useNativeChatSteerChordPreview(
   },
   steerHead: (() => boolean) | undefined,
   send: (intent?: NativeChatComposerSendIntent) => void,
-  pickerOpen: boolean
+  picker: { mode: string }
 ) {
   return useSteerChordPreview(
     root,
     sendState,
     steerHead,
     () => send({ alternate: true }),
-    pickerOpen,
+    picker.mode !== 'none',
     isMacPlatform() ? 'Meta' : 'Control'
   )
 }

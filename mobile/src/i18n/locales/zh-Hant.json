@@ -4142,7 +4142,6 @@
       "unconfirmed": "Orca 無法確認聊天已開啟。再試一次前請檢查你的分頁。"
     },
     "currentSideChat": {
-      "open": "新增側聊",
       "mark": "btw"
     }
   },
