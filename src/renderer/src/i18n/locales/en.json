@@ -22042,7 +22042,9 @@
         "permissionAppliesNextMessage": "{{saved}} applies to your next message; currently using {{active}}",
         "modelAndEffort": "Model and effort",
         "modelsLoading": "Loading models…",
-        "signInForModels": "Sign in to see the models you can use."
+        "signInForModels": "Sign in to see the models you can use.",
+        "permissionReadOnly": "Read-only",
+        "permissionReadOnlyDescription": "Uses the agent’s read-only sandbox without approval escalation"
       },
       "tool": {
         "exitCode": "exit {{value0}}",
@@ -23526,6 +23528,11 @@
         "switchTo": "Switch to {{agent}}",
         "pendingNextTurn": "Switches to {{agent}} for your next message",
         "failed": "Could not switch agent"
+      },
+      "currentSideChat": {
+        "open": "New side chat",
+        "pane": "Group side chats in a separate pane",
+        "mark": "btw"
       }
     },
     "tab": {

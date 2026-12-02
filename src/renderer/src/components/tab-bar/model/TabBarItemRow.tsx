@@ -247,6 +247,7 @@ function TabBarItemRow({
         // A tab the user named does not show the generated name, so neither does its failure.
         namingFailure={effectiveItem.data.customLabel ? null : namingFailure}
         fork={fork}
+        sideChat={chatNaming.sideChat}
         closable={!isBotChat}
         sizing={isBotChat ? 'content' : 'terminal'}
         canPin={!ruledSideChat}

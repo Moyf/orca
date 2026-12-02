@@ -99,6 +99,12 @@ async function ensureSafeHiddenProbeCwdAsync(cwd: string): Promise<string> {
   return realCwd
 }
 
+export async function resolveHiddenProbeCwdAsync(options?: {
+  userDataPath?: string | null
+}): Promise<string> {
+  return ensureSafeHiddenProbeCwdAsync(targetHiddenProbeCwd(options))
+}
+
 /** Recreates a cached hidden probe folder after a spawn ENOENT if it vanished (e.g. tmpdir cleanup). */
 export async function recoverHiddenProbeCwd(
   cwd: string | undefined,
