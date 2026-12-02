@@ -13,6 +13,11 @@ on:
         required: false
         type: string
         default: ''
+      publish_release:
+        description: 'Publish artifacts to GitHub Releases'
+        required: false
+        type: boolean
+        default: true
   push:
     tags:
       - 'allfeats-v*'
@@ -183,6 +188,7 @@ jobs:
           if-no-files-found: error
 
   release:
+    if: github.event_name == 'push' || inputs.publish_release
     needs: [version, build-win, build-mac]
     runs-on: ubuntu-latest
     timeout-minutes: 15
