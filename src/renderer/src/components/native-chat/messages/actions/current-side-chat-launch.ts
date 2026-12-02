@@ -1,7 +1,12 @@
 import { isTuiAgent } from '../../../../../../shared/agent-launch/catalog/tui-agent-config'
 import { afterPendingEntityTabs } from '@/runtime/workspace-layout/intents/layout-owner-pending-tabs'
 import { useAppStore } from '@/store'
-import { launchNativeChatFork, nativeChatForkSurfaceAddress } from './native-chat-fork-launch'
+import {
+  launchNativeChatFork,
+  nativeChatForkSurfaceAddress,
+  type NativeChatForkOutcome,
+  type NativeChatSideChatRequest
+} from './native-chat-fork-launch'
 import {
   structuredAgentSessionOwnerForTab,
   structuredAgentSessionTargetForHost
@@ -134,15 +139,19 @@ export function groupCurrentSideChats(worktreeId: string): void {
   }
 }
 
-const pending = new Map<string, Promise<void>>()
+const pending = new Map<string, Promise<NativeChatForkOutcome | undefined>>()
 
-export function openCurrentSideChat(worktreeId: string, tabId: string): Promise<void> {
+export function openCurrentSideChat(
+  worktreeId: string,
+  tabId: string,
+  side?: NativeChatSideChatRequest
+): Promise<NativeChatForkOutcome | undefined> {
   const key = JSON.stringify([worktreeId, tabId])
   const existing = pending.get(key)
   if (existing) {
     return existing
   }
-  const opening = launchCurrentSideChat(worktreeId, tabId).finally(() => {
+  const opening = launchCurrentSideChat(worktreeId, tabId, side).finally(() => {
     if (pending.get(key) === opening) {
       pending.delete(key)
     }
@@ -151,7 +160,11 @@ export function openCurrentSideChat(worktreeId: string, tabId: string): Promise<
   return opening
 }
 
-async function launchCurrentSideChat(worktreeId: string, tabId: string): Promise<void> {
+async function launchCurrentSideChat(
+  worktreeId: string,
+  tabId: string,
+  side?: NativeChatSideChatRequest
+): Promise<NativeChatForkOutcome | undefined> {
   const state = useAppStore.getState()
   const tab = state.unifiedTabsByWorktree[worktreeId]?.find((entry) => entry.id === tabId)
   if (
@@ -159,19 +172,19 @@ async function launchCurrentSideChat(worktreeId: string, tabId: string): Promise
     !tab.agentSessionAgent ||
     !isTuiAgent(tab.agentSessionAgent)
   ) {
-    return
+    return undefined
   }
   const host = structuredAgentSessionOwnerForTab(state, tab)
   const target = structuredAgentSessionTargetForHost(host)
   if (!target) {
-    return
+    return undefined
   }
   const destination =
     state.settings?.nativeChatSideChatPane === true
       ? prepareSideChatPane(worktreeId, tabId)
       : undefined
   if (state.settings?.nativeChatSideChatPane === true && !destination) {
-    return
+    return undefined
   }
   try {
     const outcome = await launchNativeChatFork({
@@ -190,7 +203,8 @@ async function launchCurrentSideChat(worktreeId: string, tabId: string): Promise
       },
       surfaceAddress: destination
         ? { worktreeId, targetGroupId: destination.groupId, precedingTabIds: [] }
-        : nativeChatForkSurfaceAddress(worktreeId, tabId)
+        : nativeChatForkSurfaceAddress(worktreeId, tabId),
+      ...(side ? { side } : {})
     })
     if (outcome.chat && destination) {
       const childSessionId = outcome.chat.sessionId
@@ -205,6 +219,7 @@ async function launchCurrentSideChat(worktreeId: string, tabId: string): Promise
         }
       })
     }
+    return outcome
   } finally {
     if (
       destination?.created &&
