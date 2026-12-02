@@ -22,10 +22,12 @@ import {
 // Mounted only while open, so each open starts from an empty draft.
 export function NewWorkspaceLabelDialog({
   existing,
+  description,
   onOpenChange,
   onSubmit
 }: {
   existing: readonly WorkspaceLabel[]
+  description?: string
   onOpenChange: (open: boolean) => void
   // If the name gets taken meanwhile, `existing` updates and the dialog shows the error.
   onSubmit: (name: string, color: string) => void
@@ -66,10 +68,11 @@ export function NewWorkspaceLabelDialog({
         <DialogHeader>
           <DialogTitle>{t('workspaceLabels.dialog.title', 'New Label')}</DialogTitle>
           <DialogDescription>
-            {t(
-              'workspaceLabels.dialog.description',
-              'Create a label and add it to this workspace.'
-            )}
+            {description ??
+              t(
+                'workspaceLabels.dialog.description',
+                'Create a label and add it to this workspace.'
+              )}
           </DialogDescription>
         </DialogHeader>
         <form className="space-y-4" onSubmit={handleSubmit}>

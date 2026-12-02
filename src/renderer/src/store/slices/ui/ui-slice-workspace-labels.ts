@@ -8,9 +8,14 @@ import { createNonSecureContextUuid } from '../../../../../shared/identifiers/no
 export function createWorkspaceLabelActions(
   set: UISliceSet,
   get: UISliceGet
-): Pick<UISlice, 'workspaceLabels' | 'addWorkspaceLabel'> {
+): Pick<UISlice, 'workspaceLabels' | 'setWorkspaceLabels' | 'addWorkspaceLabel'> {
   return {
     workspaceLabels: [],
+    setWorkspaceLabels: (labels) => {
+      const normalized = normalizeWorkspaceLabels(labels)
+      window.api.ui.set({ workspaceLabels: normalized }).catch(console.error)
+      set({ workspaceLabels: normalized })
+    },
     addWorkspaceLabel: (name, color) => {
       const existing = get().workspaceLabels
       if (validateWorkspaceLabelName(name, existing) !== null) {
@@ -21,8 +26,7 @@ export function createWorkspaceLabelActions(
       if (normalized.length === existing.length) {
         return null
       }
-      window.api.ui.set({ workspaceLabels: normalized }).catch(console.error)
-      set({ workspaceLabels: normalized })
+      get().setWorkspaceLabels(normalized)
       return normalized.at(-1) ?? null
     }
   }
