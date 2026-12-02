@@ -37,7 +37,6 @@ import { useNativeChatModelShortcuts } from './use-native-chat-model-shortcuts'
 import {
   applyNativeChatModelPreset,
   currentNativeChatModelPreset,
-  sameNativeChatModelPreset,
   useNativeChatModelPresets,
   type NativeChatModelFavorite,
   type NativeChatModelPreset
@@ -181,7 +180,7 @@ function SessionOptionPopover(props: {
 }): React.JSX.Element {
   const t = useTranslate()
   const { model, options, pendingIds, demandModelCatalog } = props
-  const { favorites, favoriteForSlot, saveSlot, add, rename, remove } = useNativeChatModelPresets(
+  const { favorites, favoriteForSlot, add, rename, remove } = useNativeChatModelPresets(
     props.presetScope
   )
   const currentPreset = currentNativeChatModelPreset([model, ...options])
@@ -418,34 +417,8 @@ function SessionOptionPopover(props: {
           {props.presetScope ? (
             <NativeChatModelPresets
               favorites={favorites}
-              slots={[favoriteForSlot(1), favoriteForSlot(2), favoriteForSlot(3)]}
-              slotFavorite={favoriteForSlot}
               currentPreset={currentPreset}
               busy={applyingPreset || pendingIds.size > 0 || !canOpen}
-              onApplySlot={(slot) => {
-                const preset = favoriteForSlot(slot)
-                if (preset && !sameNativeChatModelPreset(preset, currentPreset)) {
-                  applyPreset(preset)
-                }
-              }}
-              onSaveSlot={(slot) => {
-                const existingName = favoriteForSlot(slot)?.name
-                const preset = currentPreset
-                  ? existingName
-                    ? { ...currentPreset, name: existingName }
-                    : currentPreset
-                  : null
-                if (preset && !saveSlot(slot, preset)) {
-                  toast.error(
-                    t(
-                      'components.native-chat.modelPresets.saveFailed',
-                      'Could not save model preset'
-                    )
-                  )
-                } else if (preset) {
-                  refreshFavorites((value) => value + 1)
-                }
-              }}
               onAdd={(name) => {
                 if (currentPreset && !add(currentPreset, name)) {
                   toast.error(
