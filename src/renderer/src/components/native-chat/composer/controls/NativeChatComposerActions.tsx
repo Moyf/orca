@@ -57,6 +57,7 @@ export type NativeChatComposerActionsProps = {
   onSteerPreview?: () => void
   onStop?: () => void
   sessionOptionsSurface: SessionOptionsSurface | null
+  modelPresetScope?: string
   sessionOptionsSnapshot: SessionOptionDescriptor[]
   sessionOptionsPickerRequest?: NativeChatOptionPickerRequest | null
   harnessSwitch?: NativeChatHarnessSwitchControl | null
@@ -94,6 +95,7 @@ export const NativeChatComposerActions = memo(function NativeChatComposerActions
   onSteerPreview,
   onStop,
   sessionOptionsSurface,
+  modelPresetScope,
   sessionOptionsSnapshot,
   sessionOptionsPickerRequest,
   harnessSwitch,
@@ -250,6 +252,7 @@ export const NativeChatComposerActions = memo(function NativeChatComposerActions
           surface={sessionOptionsSurface}
           snapshot={sessionOptionsSnapshot}
           isWorking={isWorking}
+          presetScope={modelPresetScope}
           pickerRequest={sessionOptionsPickerRequest}
           harnessSwitch={harnessSwitch}
           focusComposer={focusComposer}
