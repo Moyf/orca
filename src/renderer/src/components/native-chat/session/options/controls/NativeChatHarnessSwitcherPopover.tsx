@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react'
+import { type ReactNode, useMemo, useState } from 'react'
 import { Button } from '@/components/ui/button'
 import { useTranslate } from '@/i18n/use-translate'
 import { structuredAgentLabel } from '@/lib/agent-session/launch/structured-agent-session-launch-label'
@@ -20,34 +20,17 @@ import type {
   AgentPickerEntry
 } from '../../../../../../../shared/agent-launch/picker/agent-launch-picker'
 import { agentPickerEffectiveChoices } from '../../../../../../../shared/agent-launch/picker/agent-launch-picker-effective-choices'
-import type {
-  SessionOptionDescriptor,
-  SessionOptionsCliUpdate,
-  SessionOptionValue
-} from '../../../../../../../shared/native-chat/input/native-chat-session-options'
-import { nativeChatSessionOptionActionLabel } from '../../../../../../../shared/native-chat/input/session-options/native-chat-session-option-labels'
-import { sayNativeChatSessionOptionTranslated as say } from './native-chat-session-option-labels-text'
-import { NativeChatModelCombobox } from './NativeChatModelCombobox'
-import { NativeChatSessionOptionRows } from './NativeChatSessionOptionRows'
-import { NativeChatSessionOptionWriteGroup } from './NativeChatSessionOptionWriteGroup'
 import type { AgentSessionPendingProviderSwitchSummary } from '../../../../../../../shared/agent-session/agent-session-wire'
 import type { NativeChatHarnessSwitchControl } from '../structured/use-native-chat-harness-switch'
 import {
   buildHarnessSwitcherChatEntries,
-  isInlineHarnessOptionRow,
   pendingDraftForEntry,
   switchOptionsFromChoices
 } from './native-chat-harness-switcher-options'
 
 type NativeChatHarnessSwitcherPopoverProps = {
   harnessSwitch: NativeChatHarnessSwitchControl
-  model: SessionOptionDescriptor
-  modelReason: string | null
-  options: readonly SessionOptionDescriptor[]
-  pendingIds: ReadonlySet<string>
-  cliUpdate?: SessionOptionsCliUpdate
-  onSetOption: (descriptor: SessionOptionDescriptor, value: SessionOptionValue) => void
-  onAction: (descriptor: SessionOptionDescriptor) => void
+  activeModelPanel: ReactNode
   onClose: () => void
   onNotePick: () => void
 }
@@ -145,13 +128,7 @@ function HarnessSwitcherBody({
   harnessSwitch,
   paneAgent,
   onSelectPane,
-  model,
-  modelReason,
-  options,
-  pendingIds,
-  cliUpdate,
-  onSetOption,
-  onAction,
+  activeModelPanel,
   onClose,
   onNotePick
 }: NativeChatHarnessSwitcherPopoverProps & {
@@ -179,14 +156,6 @@ function HarnessSwitcherBody({
     ? (chatEntries.find((entry) => entry.agent === currentPaneAgent) ?? null)
     : null
   const showingLiveActive = currentPaneAgent === harnessSwitch.activeAgent
-  const inlineOptions = options.filter(isInlineHarnessOptionRow)
-  const extraOptions = options.filter((row) => !isInlineHarnessOptionRow(row))
-  const orderedInlineOptions = [
-    ...inlineOptions.filter((row) => row.category === 'thought_level'),
-    ...inlineOptions.filter((row) => row.category !== 'thought_level')
-  ]
-  const activeAgentLabel = structuredAgentLabel(harnessSwitch.activeAgent)
-
   // Clicking a tab browses that agent's models without committing until the user picks a model,
   // effort, Enter, or Switch — matching the launch picker.
   const handleSelectTab = (next: TuiAgent): void => {
@@ -221,65 +190,7 @@ function HarnessSwitcherBody({
         />
       ) : null}
       {showingLiveActive || !paneEntry ? (
-        <>
-          {model.kind.type === 'select' && !model.action ? (
-            <NativeChatModelCombobox
-              choices={model.kind.choices}
-              currentValue={model.fallbackModel ?? model.kind.currentValue}
-              readOnly={!model.settable}
-              readOnlyReason={modelReason}
-              busy={pendingIds.has(model.id) || harnessSwitch.switching}
-              onSelect={(value) => onSetOption(model, value)}
-              cliUpdate={cliUpdate}
-              placeholder={t('agentPicker.searchAgentModels', 'Search {{agent}} models…', {
-                agent: activeAgentLabel
-              })}
-            />
-          ) : (
-            <NativeChatSessionOptionWriteGroup
-              busy={pendingIds.has(model.id)}
-              className="flex flex-col p-1"
-            >
-              {modelReason && !model.settable ? (
-                <div className="px-2 py-1 text-xs text-muted-foreground">{modelReason}</div>
-              ) : null}
-              <Button
-                type="button"
-                variant="ghost"
-                size="xs"
-                disabled={!model.settable}
-                className="w-full justify-start"
-                onClick={() => onAction(model)}
-              >
-                {nativeChatSessionOptionActionLabel(model, say)}
-              </Button>
-            </NativeChatSessionOptionWriteGroup>
-          )}
-          {orderedInlineOptions.length > 0 ? (
-            <div className="flex min-h-9 min-w-0 shrink-0 items-center border-t border-border px-2.5 py-1.5">
-              <div className="min-w-0 flex-1">
-                <NativeChatSessionOptionRows
-                  options={orderedInlineOptions}
-                  shownReason={model.settable ? null : modelReason}
-                  pendingIds={pendingIds}
-                  divided={false}
-                  layout="inline"
-                  onSet={onSetOption}
-                  onAction={onAction}
-                />
-              </div>
-            </div>
-          ) : null}
-          {extraOptions.length > 0 ? (
-            <NativeChatSessionOptionRows
-              options={extraOptions}
-              shownReason={model.settable ? null : modelReason}
-              pendingIds={pendingIds}
-              onSet={onSetOption}
-              onAction={onAction}
-            />
-          ) : null}
-        </>
+        activeModelPanel
       ) : (
         <OtherAgentSetupPane
           key={paneEntry.agent}

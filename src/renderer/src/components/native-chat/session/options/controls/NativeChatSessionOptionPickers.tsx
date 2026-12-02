@@ -224,6 +224,28 @@ export function SessionOptionPopover(props: {
     props.onAction(descriptor)
   }
 
+  const activeModelPanel = (
+    <NativeChatModelOptionsPanel
+      harnessSwitch={harnessSwitch}
+      model={model}
+      modelReason={modelReason}
+      options={options}
+      pendingIds={pendingIds}
+      onSet={set}
+      onAction={act}
+      favorites={favorites}
+      currentPreset={currentPreset}
+      cliUpdate={props.cliUpdate}
+      presetScope={props.presetScope}
+      applyingPreset={applyingPreset}
+      canOpen={canOpen}
+      add={add}
+      rename={rename}
+      remove={remove}
+      refreshFavorites={refreshFavorites}
+      onSelectFavorite={applyPreset}
+    />
+  )
   return (
     <div ref={rootRef}>
       <Popover open={open} onOpenChange={(next) => setOpen(next && canOpen)}>
@@ -336,37 +358,13 @@ export function SessionOptionPopover(props: {
             open ? (
               <NativeChatHarnessSwitcherPopover
                 harnessSwitch={harnessSwitch}
-                model={model}
-                modelReason={modelReason}
-                options={options}
-                pendingIds={pendingIds}
-                cliUpdate={props.cliUpdate}
-                onSetOption={set}
-                onAction={act}
+                activeModelPanel={activeModelPanel}
                 onClose={() => setOpen(false)}
                 onNotePick={focusReturn.notePick}
               />
             ) : null
           ) : (
-            <NativeChatModelOptionsPanel
-              model={model}
-              modelReason={modelReason}
-              options={options}
-              pendingIds={pendingIds}
-              onSet={set}
-              onAction={act}
-              favorites={favorites}
-              currentPreset={currentPreset}
-              cliUpdate={props.cliUpdate}
-              presetScope={props.presetScope}
-              applyingPreset={applyingPreset}
-              canOpen={canOpen}
-              add={add}
-              rename={rename}
-              remove={remove}
-              refreshFavorites={refreshFavorites}
-              onSelectFavorite={applyPreset}
-            />
+            activeModelPanel
           )}
         </PopoverContent>
       </Popover>

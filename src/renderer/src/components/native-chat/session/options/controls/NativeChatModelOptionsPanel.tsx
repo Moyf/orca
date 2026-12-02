@@ -1,3 +1,6 @@
+import { structuredAgentLabel } from '@/lib/agent-session/launch/structured-agent-session-launch-label'
+import type { NativeChatHarnessSwitchControl } from '../structured/use-native-chat-harness-switch'
+import { isInlineHarnessOptionRow } from './native-chat-harness-switcher-options'
 import { Button } from '@/components/ui/button'
 import { useTranslate } from '@/i18n/use-translate'
 import type {
@@ -15,6 +18,7 @@ import type { NativeChatModelFavorite, NativeChatModelPreset } from './native-ch
 import { toast } from 'sonner'
 
 export function NativeChatModelOptionsPanel({
+  harnessSwitch,
   model,
   modelReason,
   options,
@@ -33,6 +37,7 @@ export function NativeChatModelOptionsPanel({
   refreshFavorites,
   onSelectFavorite
 }: {
+  harnessSwitch?: NativeChatHarnessSwitchControl | null
   model: SessionOptionDescriptor
   modelReason: string | null
   options: readonly SessionOptionDescriptor[]
@@ -52,6 +57,14 @@ export function NativeChatModelOptionsPanel({
   onSelectFavorite: (preset: NativeChatModelFavorite) => void
 }): React.JSX.Element {
   const t = useTranslate()
+  const inlineOptions = harnessSwitch ? options.filter(isInlineHarnessOptionRow) : []
+  const extraOptions = harnessSwitch
+    ? options.filter((row) => !isInlineHarnessOptionRow(row))
+    : options
+  const orderedInlineOptions = [
+    ...inlineOptions.filter((row) => row.category === 'thought_level'),
+    ...inlineOptions.filter((row) => row.category !== 'thought_level')
+  ]
   const saveFailed = () =>
     toast.error(t('components.native-chat.modelPresets.saveFailed', 'Could not save model preset'))
   return (
@@ -62,7 +75,14 @@ export function NativeChatModelOptionsPanel({
           currentValue={model.fallbackModel ?? model.kind.currentValue}
           readOnly={!model.settable}
           readOnlyReason={modelReason}
-          busy={pendingIds.has(model.id)}
+          busy={pendingIds.has(model.id) || Boolean(harnessSwitch?.switching)}
+          placeholder={
+            harnessSwitch
+              ? t('agentPicker.searchAgentModels', 'Search {{agent}} models…', {
+                  agent: structuredAgentLabel(harnessSwitch.activeAgent)
+                })
+              : undefined
+          }
           onSelect={(value) => onSet(model, value)}
           favorites={favorites}
           currentPreset={currentPreset}
@@ -89,18 +109,37 @@ export function NativeChatModelOptionsPanel({
           </Button>
         </NativeChatSessionOptionWriteGroup>
       )}
-      <NativeChatSessionOptionRows
-        options={options}
-        shownReason={model.settable ? null : modelReason}
-        pendingIds={pendingIds}
-        onSet={onSet}
-        onAction={onAction}
-      />
+      {orderedInlineOptions.length > 0 ? (
+        <div className="flex min-h-9 min-w-0 shrink-0 items-center border-t border-border px-2.5 py-1.5">
+          <div className="min-w-0 flex-1">
+            <NativeChatSessionOptionRows
+              options={orderedInlineOptions}
+              shownReason={model.settable ? null : modelReason}
+              pendingIds={pendingIds}
+              divided={false}
+              layout="inline"
+              onSet={onSet}
+              onAction={onAction}
+            />
+          </div>
+        </div>
+      ) : null}
+      {extraOptions.length > 0 ? (
+        <NativeChatSessionOptionRows
+          options={extraOptions}
+          shownReason={model.settable ? null : modelReason}
+          pendingIds={pendingIds}
+          onSet={onSet}
+          onAction={onAction}
+        />
+      ) : null}
       {presetScope ? (
         <NativeChatModelPresets
           favorites={favorites}
           currentPreset={currentPreset}
-          busy={applyingPreset || pendingIds.size > 0 || !canOpen}
+          busy={
+            applyingPreset || pendingIds.size > 0 || !canOpen || Boolean(harnessSwitch?.switching)
+          }
           onAdd={(name) => {
             if (currentPreset && !add(currentPreset, name)) {
               saveFailed()
