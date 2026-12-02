@@ -229,7 +229,14 @@ export function NativeChatModelCombobox({
         <CommandEmpty>
           {t('components.native-chat.composer.noModelsMatch', 'No models match your search.')}
         </CommandEmpty>
-        <NativeChatSessionOptionWriteGroup busy={busy}>
+        <NativeChatSessionOptionWriteGroup
+          busy={busy}
+          className={
+            listed.length || needsUpdate.length
+              ? '[&>[cmdk-group]:not([hidden])+[cmdk-group]]:border-t'
+              : undefined
+          }
+        >
           {availableFavorites.length > 0 ? (
             <CommandGroup heading={t('components.native-chat.modelPresets.favorites', 'Favorites')}>
               {availableFavorites.map(renderFavorite)}
