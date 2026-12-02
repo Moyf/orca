@@ -142,7 +142,7 @@ function pressPreset(slot = 1, extra: KeyboardEventInit = {}) {
 }
 
 async function saveFavorite(name: string) {
-  fireEvent.click(await screen.findByRole('button', { name: 'Save current settings as favorite' }))
+  fireEvent.click(await screen.findByRole('button', { name: 'Create favorite from Strong' }))
   fireEvent.change(await screen.findByRole('textbox', { name: 'Preset name' }), {
     target: { value: name }
   })

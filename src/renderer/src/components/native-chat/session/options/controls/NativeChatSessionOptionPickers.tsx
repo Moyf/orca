@@ -28,12 +28,10 @@ import { useNativeChatPickerFocusReturn } from '../../../composer/focus/native-c
 import { NativeChatSessionOptionRows } from './NativeChatSessionOptionRows'
 import { NativeChatSessionOptionWriteGroup } from './NativeChatSessionOptionWriteGroup'
 import { useNativeChatViewGuard } from '../../../pane/ownership/native-chat-view-memory'
-import { NativeChatModelPresets } from './NativeChatModelPresets'
+import { useNativeChatFavoriteDialogs } from './use-native-chat-favorite-dialogs'
 import { useNativeChatModelShortcuts } from './use-native-chat-model-shortcuts'
 import {
   applyNativeChatModelPreset,
-  currentNativeChatModelPreset,
-  useNativeChatModelPresets,
   type NativeChatModelFavorite,
   type NativeChatModelPreset
 } from './native-chat-model-presets'
@@ -72,11 +70,6 @@ function SessionOptionPopover(props: {
 }): React.JSX.Element {
   const t = useTranslate()
   const { model, options, pendingIds, demandModelCatalog } = props
-  const { favorites, favoriteForSlot, add, rename, remove } = useNativeChatModelPresets(
-    props.presetScope
-  )
-  const currentPreset = currentNativeChatModelPreset([model, ...options])
-  const [, refreshFavorites] = useState(0)
   const [applyingPreset, setApplyingPreset] = useState(false)
   const applyingRef = useRef(false)
   const rootRef = useRef<HTMLDivElement>(null)
@@ -90,6 +83,15 @@ function SessionOptionPopover(props: {
   )
   // Why here: this unmounts with the pill, so a picker that went away comes back closed.
   const [open, setOpen] = useState(false)
+  const { currentPreset, favorites, favoriteForSlot, openFavoriteDialog, dialog, manageButton } =
+    useNativeChatFavoriteDialogs(
+      props.presetScope,
+      model,
+      options,
+      () => setOpen(false),
+      () =>
+        rootRef.current?.querySelector<HTMLButtonElement>('button')?.focus({ preventScroll: true })
+    )
   const [seenRequest, setSeenRequest] = useState<NativeChatOptionPickerRequest | null>(null)
   // The option a slash command asked for, focused in place of the search by that opening only.
   const [requestedOptionId, setRequestedOptionId] = useState<string | null>(null)
@@ -251,7 +253,13 @@ function SessionOptionPopover(props: {
             }
           }}
           onInteractOutside={focusReturn.onInteractOutside}
-          onCloseAutoFocus={focusReturn.onCloseAutoFocus}
+          onCloseAutoFocus={(event) => {
+            if (dialog) {
+              event.preventDefault()
+            } else {
+              focusReturn.onCloseAutoFocus(event)
+            }
+          }}
           // Close through a level tooltip’s first Escape; let Radix handle search Escape after IME.
           // Escape from a portaled child (the speed list) closes only that child.
           onKeyDown={(event) => {
@@ -275,6 +283,7 @@ function SessionOptionPopover(props: {
               onSelect={(value) => set(model, value)}
               favorites={favorites}
               currentPreset={currentPreset}
+              onCreateFavorite={props.presetScope ? openFavoriteDialog : undefined}
               onSelectFavorite={applyPreset}
               cliUpdate={props.cliUpdate}
             />
@@ -305,51 +314,10 @@ function SessionOptionPopover(props: {
             onSet={set}
             onAction={act}
           />
-          {props.presetScope ? (
-            <NativeChatModelPresets
-              favorites={favorites}
-              currentPreset={currentPreset}
-              busy={applyingPreset || pendingIds.size > 0 || !canOpen}
-              onAdd={(name) => {
-                if (currentPreset && !add(currentPreset, name)) {
-                  toast.error(
-                    t(
-                      'components.native-chat.modelPresets.saveFailed',
-                      'Could not save model preset'
-                    )
-                  )
-                } else if (currentPreset) {
-                  refreshFavorites((value) => value + 1)
-                }
-              }}
-              onRename={(id, name) => {
-                if (!rename(id, name)) {
-                  toast.error(
-                    t(
-                      'components.native-chat.modelPresets.saveFailed',
-                      'Could not save model preset'
-                    )
-                  )
-                } else {
-                  refreshFavorites((value) => value + 1)
-                }
-              }}
-              onRemove={(id) => {
-                if (!remove(id)) {
-                  toast.error(
-                    t(
-                      'components.native-chat.modelPresets.saveFailed',
-                      'Could not save model preset'
-                    )
-                  )
-                } else {
-                  refreshFavorites((value) => value + 1)
-                }
-              }}
-            />
-          ) : null}
+          {manageButton}
         </PopoverContent>
       </Popover>
+      {dialog}
     </div>
   )
 }

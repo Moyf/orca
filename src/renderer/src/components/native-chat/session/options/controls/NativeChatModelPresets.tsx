@@ -1,166 +1,155 @@
 import { useState } from 'react'
-import { Pencil, Plus, Trash2 } from 'lucide-react'
+import { Pencil, Trash2 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
-import {
-  Dialog,
-  DialogContent,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle
-} from '@/components/ui/dialog'
-import { Input } from '@/components/ui/input'
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { useTranslate } from '@/i18n/use-translate'
-import { nativeChatSessionChoiceLabel } from '../../../../../../../shared/native-chat/input/session-options/native-chat-session-option-labels'
-import { sayNativeChatSessionOptionTranslated as say } from './native-chat-session-option-labels-text'
-import {
-  nativeChatModelPresetName,
-  type NativeChatModelFavorite,
-  type NativeChatModelPreset
-} from './native-chat-model-presets'
+import { toast } from 'sonner'
+import type {
+  SessionOptionDescriptor,
+  SessionOptionSelectChoice
+} from '../../../../../../../shared/native-chat/input/native-chat-session-options'
+import type { NativeChatModelFavorite, NativeChatModelPreset } from './native-chat-model-presets'
+import { NativeChatFavoriteEditor } from './NativeChatFavoriteEditor'
 
 export function NativeChatModelPresets(props: {
+  choice: SessionOptionSelectChoice | null
+  current: NativeChatModelPreset | null
+  model: SessionOptionDescriptor
+  options: readonly SessionOptionDescriptor[]
   favorites: readonly NativeChatModelFavorite[]
-  currentPreset: NativeChatModelPreset | null
-  busy: boolean
-  onAdd: (name: string) => void
-  onRename: (id: string, name: string) => void
-  onRemove: (id: string) => void
-}): React.JSX.Element {
+  add: (preset: NativeChatModelPreset, name: string) => boolean
+  update: (id: string, preset: NativeChatModelPreset, name: string) => boolean
+  remove: (id: string) => boolean
+  onClose: () => void
+  restoreFocus: () => void
+}) {
   const t = useTranslate()
-  const [editing, setEditing] = useState<{ mode: 'add' } | { mode: 'rename'; id: string } | null>(
-    null
-  )
-  const [managing, setManaging] = useState(false)
-  const [name, setName] = useState('')
-  const submit = () => {
-    const nextName = name.trim()
-    if (!nextName) {
-      return
+  const [selected, setSelected] = useState<NativeChatModelFavorite | null>(null)
+  const liveEffort = props.options.find((row) => row.id === 'effort')?.kind
+  const currentId = props.model.kind.type === 'select' ? props.model.kind.currentValue : undefined
+  const models =
+    props.model.kind.type === 'select'
+      ? props.model.kind.choices.map((choice) =>
+          choice.value === currentId && liveEffort?.type === 'select'
+            ? {
+                ...choice,
+                modelEffort: {
+                  choices: liveEffort.choices,
+                  defaultValue: choice.modelEffort?.defaultValue
+                }
+              }
+            : choice
+        )
+      : []
+  const initial =
+    selected ??
+    (props.choice
+      ? {
+          ...(props.current?.model === props.choice.value
+            ? props.current
+            : { effort: props.choice.modelEffort?.defaultValue }),
+          model: props.choice.value,
+          modelLabel: props.choice.label
+        }
+      : null)
+  const failed = () =>
+    toast.error(t('components.native-chat.modelPresets.saveFailed', 'Could not save model preset'))
+  const leaveEditor = () => {
+    if (selected) {
+      setSelected(null)
+    } else {
+      props.onClose()
     }
-    if (editing?.mode === 'add') {
-      props.onAdd(nextName)
-    }
-    if (editing?.mode === 'rename') {
-      props.onRename(editing.id, nextName)
-    }
-    setEditing(null)
   }
   return (
-    <div className="flex min-h-7 items-center justify-end gap-1 px-3 pb-1 text-xs text-muted-foreground">
-      <Button
-        type="button"
-        variant="ghost"
-        size="xs"
-        disabled={props.busy || !props.currentPreset}
-        aria-label={t(
-          'components.native-chat.modelPresets.saveFavorite',
-          'Save current settings as favorite'
-        )}
-        onClick={() => {
-          setName('')
-          setEditing({ mode: 'add' })
+    <Dialog
+      open
+      onOpenChange={(open) => {
+        if (!open) {
+          props.onClose()
+        }
+      }}
+    >
+      <DialogContent
+        size="form"
+        onCloseAutoFocus={(event) => {
+          event.preventDefault()
+          props.restoreFocus()
         }}
       >
-        <Plus className="size-3.5" />
-        {t('components.native-chat.modelPresets.add', 'Add favorite')}
-      </Button>
-      <Button
-        type="button"
-        variant="ghost"
-        size="xs"
-        disabled={props.busy || props.favorites.length === 0}
-        aria-label={t('components.native-chat.modelPresets.manageFavorites', 'Manage favorites')}
-        onClick={() => setManaging(true)}
-      >
-        {t('components.native-chat.modelPresets.manage', 'Manage')}
-      </Button>
-      <Dialog open={editing !== null} onOpenChange={(open) => !open && setEditing(null)}>
-        <DialogContent size="form" showCloseButton={false}>
-          <DialogHeader>
-            <DialogTitle>
-              {editing?.mode === 'add'
+        <DialogHeader>
+          <DialogTitle>
+            {selected
+              ? t('components.native-chat.modelPresets.editTitle', 'Edit favorite')
+              : initial
                 ? t('components.native-chat.modelPresets.saveFavoriteTitle', 'Save favorite')
-                : t('components.native-chat.modelPresets.renameTitle', 'Rename favorite')}
-            </DialogTitle>
-          </DialogHeader>
-          <Input
-            autoFocus
-            value={name}
-            maxLength={80}
-            onChange={(event) => setName(event.target.value)}
-            aria-label={t('components.native-chat.modelPresets.name', 'Preset name')}
+                : t('components.native-chat.modelPresets.manageFavorites', 'Manage favorites')}
+          </DialogTitle>
+        </DialogHeader>
+        {initial ? (
+          <NativeChatFavoriteEditor
+            key={selected?.id ?? initial.model}
+            initial={initial}
+            models={models}
+            onCancel={leaveEditor}
+            onSave={(preset, name) => {
+              const saved = selected
+                ? props.update(selected.id, preset, name)
+                : props.add(preset, name)
+              if (saved) {
+                leaveEditor()
+              } else {
+                failed()
+              }
+            }}
           />
-          <DialogFooter>
-            <Button type="button" variant="outline" onClick={() => setEditing(null)}>
-              {t('common.cancel', 'Cancel')}
-            </Button>
-            <Button type="button" disabled={props.busy || !name.trim()} onClick={submit}>
-              {t('common.save', 'Save')}
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
-      <Dialog open={managing} onOpenChange={setManaging}>
-        <DialogContent size="form">
-          <DialogHeader>
-            <DialogTitle>
-              {t('components.native-chat.modelPresets.manageFavorites', 'Manage favorites')}
-            </DialogTitle>
-          </DialogHeader>
+        ) : (
           <div className="scrollbar-sleek max-h-72 space-y-1 overflow-y-auto">
-            {props.favorites.map((favorite) => {
-              const favoriteName = nativeChatModelPresetName(favorite, 1) ?? favorite.modelLabel
-              const effort = favorite.effort
-                ? nativeChatSessionChoiceLabel(
-                    { value: favorite.effort, label: favorite.effortLabel ?? favorite.effort },
-                    say,
-                    'effort'
-                  )
-                : null
-              return (
-                <div key={favorite.id} className="flex items-center gap-2 rounded-md px-2 py-1.5">
-                  <div className="min-w-0 flex-1">
-                    <div className="truncate text-sm">{favoriteName}</div>
-                    <div className="truncate text-xs text-muted-foreground">
-                      {favorite.modelLabel}
-                      {effort ? ` · ${effort}` : ''}
-                    </div>
+            {props.favorites.map((favorite) => (
+              <div key={favorite.id} className="flex items-center gap-2 rounded-md px-2 py-1.5">
+                <div className="min-w-0 flex-1">
+                  <div className="truncate text-sm">{favorite.name ?? favorite.modelLabel}</div>
+                  <div className="truncate text-xs text-muted-foreground">
+                    {[favorite.modelLabel, favorite.effortLabel ?? favorite.effort]
+                      .filter(Boolean)
+                      .join(' · ')}
                   </div>
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    size="icon-xs"
-                    aria-label={t(
-                      'components.native-chat.modelPresets.renameFavorite',
-                      'Rename {{name}}',
-                      { name: favoriteName }
-                    )}
-                    onClick={() => {
-                      setName(favorite.name ?? '')
-                      setEditing({ mode: 'rename', id: favorite.id })
-                    }}
-                  >
-                    <Pencil className="size-3.5" />
-                  </Button>
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    size="icon-xs"
-                    aria-label={t(
-                      'components.native-chat.modelPresets.deleteFavorite',
-                      'Delete {{name}}',
-                      { name: favoriteName }
-                    )}
-                    onClick={() => props.onRemove(favorite.id)}
-                  >
-                    <Trash2 className="size-3.5" />
-                  </Button>
                 </div>
-              )
-            })}
+                <Button
+                  type="button"
+                  size="icon-xs"
+                  variant="ghost"
+                  aria-label={t(
+                    'components.native-chat.modelPresets.editFavorite',
+                    'Edit {{name}}',
+                    { name: favorite.name ?? favorite.modelLabel }
+                  )}
+                  onClick={() => setSelected(favorite)}
+                >
+                  <Pencil />
+                </Button>
+                <Button
+                  type="button"
+                  size="icon-xs"
+                  variant="ghost"
+                  aria-label={t(
+                    'components.native-chat.modelPresets.deleteFavorite',
+                    'Delete {{name}}',
+                    { name: favorite.name ?? favorite.modelLabel }
+                  )}
+                  onClick={() => {
+                    if (!props.remove(favorite.id)) {
+                      failed()
+                    }
+                  }}
+                >
+                  <Trash2 />
+                </Button>
+              </div>
+            ))}
           </div>
-        </DialogContent>
-      </Dialog>
-    </div>
+        )}
+      </DialogContent>
+    </Dialog>
   )
 }

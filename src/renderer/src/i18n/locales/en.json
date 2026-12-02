@@ -23442,18 +23442,19 @@
         "effortUnavailable": "The model changed, but its saved effort is unavailable. Choose an effort in the model picker.",
         "speedUnavailable": "The model changed, but its saved speed is unavailable. Choose a speed in the model picker.",
         "favorites": "Favorites",
-        "slot": "Slot {{slot}}",
-        "saveFavorite": "Save current settings as favorite",
-        "add": "Add favorite",
         "manageFavorites": "Manage favorites",
         "manage": "Manage",
         "saveFavoriteTitle": "Save favorite",
-        "renameTitle": "Rename favorite",
         "name": "Preset name",
-        "renameFavorite": "Rename {{name}}",
         "deleteFavorite": "Delete {{name}}",
         "unconfiguredSlot": "Preset {{slot}} has no model assigned",
-        "saveFailed": "Could not save model preset"
+        "saveFailed": "Could not save model preset",
+        "model": "Model",
+        "effort": "Thinking level",
+        "keepEffort": "Keep session setting",
+        "editTitle": "Edit favorite",
+        "editFavorite": "Edit {{name}}",
+        "createFromModel": "Create favorite from {{model}}"
       }
     },
     "tab": {

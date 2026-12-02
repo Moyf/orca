@@ -1,5 +1,5 @@
 import { useMemo, useRef, useState } from 'react'
-import { Check } from 'lucide-react'
+import { Check, Plus } from 'lucide-react'
 import {
   Command,
   CommandEmpty,
@@ -8,6 +8,7 @@ import {
   CommandItem,
   CommandList
 } from '@/components/ui/command'
+import { Button } from '@/components/ui/button'
 import { nativeChatModelDescription } from './native-chat-model-description'
 import { useTranslate } from '@/i18n/use-translate'
 import type {
@@ -40,6 +41,7 @@ type NativeChatModelComboboxProps = {
   busy: boolean
   /** Called for a model other than the current one; the list stays as it is. */
   onSelect: (value: string) => void
+  onCreateFavorite?: (model: SessionOptionSelectChoice) => void
   favorites?: readonly NativeChatModelFavorite[]
   currentPreset?: NativeChatModelPreset | null
   onSelectFavorite?: (favorite: NativeChatModelFavorite) => void
@@ -54,6 +56,7 @@ export function NativeChatModelCombobox({
   readOnlyReason,
   busy,
   onSelect,
+  onCreateFavorite,
   favorites = noFavorites,
   currentPreset,
   onSelectFavorite,
@@ -97,28 +100,58 @@ export function NativeChatModelCombobox({
     const label = nativeChatSessionChoiceLabel(choice, say)
     const current = choice.value === currentValue
     return (
-      <CommandItem
-        key={choice.value}
-        value={choice.value}
-        keywords={[label, choice.description ?? '']}
-        selection="palette"
-        disabled={readOnly}
-        aria-current={current || undefined}
-        onSelect={() => {
-          if (!current) {
-            onSelect(choice.value)
-          }
-        }}
-      >
-        <NativeChatSessionOptionChoiceBody
-          label={label}
-          description={nativeChatModelDescription(choice.value, choice.description, t)}
-        />
-        {/* Reserve the check slot so selecting a model cannot rewrap its label. */}
-        <span className="ml-auto flex size-3.5 shrink-0 items-center justify-center">
-          {current ? <Check className="size-3.5 text-muted-foreground" /> : null}
-        </span>
-      </CommandItem>
+      <div className="group/model flex items-center" key={choice.value}>
+        <CommandItem
+          className="peer min-w-0 flex-1"
+          value={choice.value}
+          keywords={[label, choice.description ?? '']}
+          selection="palette"
+          disabled={readOnly}
+          aria-current={current || undefined}
+          onSelect={() => {
+            if (!current) {
+              onSelect(choice.value)
+            }
+          }}
+        >
+          <NativeChatSessionOptionChoiceBody
+            label={label}
+            description={nativeChatModelDescription(choice.value, choice.description, t)}
+          />
+          {/* Reserve the check slot so selecting a model cannot rewrap its label. */}
+          <span className="ml-auto flex size-3.5 shrink-0 items-center justify-center">
+            {current ? <Check className="size-3.5 text-muted-foreground" /> : null}
+          </span>
+        </CommandItem>
+        {onCreateFavorite ? (
+          <span className="mr-1 hidden shrink-0 peer-data-[slot=command-item]:inline-flex pointer-fine:opacity-0 group-hover/model:opacity-100 group-focus-within/model:opacity-100 peer-data-[selected=true]:opacity-100">
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon-xs"
+              disabled={busy || readOnly}
+              title={t(
+                'components.native-chat.modelPresets.createFromModel',
+                'Create favorite from {{model}}',
+                { model: label }
+              )}
+              aria-label={t(
+                'components.native-chat.modelPresets.createFromModel',
+                'Create favorite from {{model}}',
+                { model: label }
+              )}
+              onKeyDown={(event) => {
+                if (event.key === 'Enter' || event.key === ' ') {
+                  event.stopPropagation()
+                }
+              }}
+              onClick={() => onCreateFavorite(choice)}
+            >
+              <Plus className="size-3.5" />
+            </Button>
+          </span>
+        ) : null}
+      </div>
     )
   }
   const availableFavorites = favorites.filter((favorite) =>

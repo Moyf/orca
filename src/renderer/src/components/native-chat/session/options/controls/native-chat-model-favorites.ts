@@ -138,17 +138,17 @@ export function useNativeChatModelPresets(scope: string | undefined) {
       return false
     }
   }
-  const rename = (id: string, name: string): boolean => {
+  const update = (id: string, preset: NativeChatModelPreset, name: string): boolean => {
     if (!scope) {
       return false
     }
     try {
       const next = readFavorites(scope)
-      const favorite = next.favorites.find((entry) => entry.id === id)
-      if (!favorite) {
+      const index = next.favorites.findIndex((entry) => entry.id === id)
+      if (index === -1) {
         return false
       }
-      favorite.name = name
+      next.favorites[index] = { ...preset, id, name }
       writeFavorites(scope, next)
       setStored(next)
       return true
@@ -171,5 +171,5 @@ export function useNativeChatModelPresets(scope: string | undefined) {
       return false
     }
   }
-  return { favorites: current.favorites, favoriteForSlot, add, rename, remove }
+  return { favorites: current.favorites, favoriteForSlot, add, update, remove }
 }
