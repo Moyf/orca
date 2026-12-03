@@ -8,7 +8,9 @@ import type {
 import { NativeChatModelPresets } from './NativeChatModelPresets'
 import {
   currentNativeChatModelPreset,
-  useNativeChatModelPresets
+  useNativeChatModelPresets,
+  type NativeChatModelFavorite,
+  type NativeChatModelPreset
 } from './native-chat-model-presets'
 
 export function useNativeChatFavoriteDialogs(
@@ -16,10 +18,18 @@ export function useNativeChatFavoriteDialogs(
   model: SessionOptionDescriptor,
   options: readonly SessionOptionDescriptor[],
   closePicker: () => void,
-  restoreFocus: () => void
+  restoreFocus: () => void,
+  /** Reuses the click-a-favorite apply path; only a newly saved favorite reaches it. */
+  applyNewFavorite?: (favorite: NativeChatModelFavorite) => void
 ) {
   const t = useTranslate()
-  const { favorites, favoriteForSlot, add, update, remove } = useNativeChatModelPresets(scope)
+  const {
+    favorites,
+    favoriteForSlot,
+    add: addFavorite,
+    update,
+    remove
+  } = useNativeChatModelPresets(scope)
   const currentPreset = currentNativeChatModelPreset([model, ...options])
   const [screen, setScreen] = useState<{
     scope: string
@@ -30,6 +40,14 @@ export function useNativeChatFavoriteDialogs(
       setScreen({ scope, choice })
       closePicker()
     }
+  }
+  // Saving a new favorite switches the session to it; edits and deletes never apply anything.
+  const add = (preset: NativeChatModelPreset, name: string): boolean => {
+    const favorite = addFavorite(preset, name)
+    if (favorite) {
+      applyNewFavorite?.(favorite)
+    }
+    return Boolean(favorite)
   }
   const manageButton =
     scope && favorites.length ? (

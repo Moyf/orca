@@ -124,18 +124,24 @@ export function useNativeChatModelPresets(scope: string | undefined) {
     const id = value.slots[slot - 1]
     return value.favorites.find((favorite) => favorite.id === id) ?? null
   }
-  const add = (preset: NativeChatModelPreset, name: string): boolean => {
+  // The saved favorite comes back so its creator can switch to it right away.
+  const add = (preset: NativeChatModelPreset, name: string): NativeChatModelFavorite | null => {
     if (!scope) {
-      return false
+      return null
     }
     try {
       const next = readFavorites(scope)
-      next.favorites.push({ ...preset, id: createNonSecureContextUuid(), name })
+      const favorite: NativeChatModelFavorite = {
+        ...preset,
+        id: createNonSecureContextUuid(),
+        name
+      }
+      next.favorites.push(favorite)
       writeFavorites(scope, next)
       setStored(next)
-      return true
+      return favorite
     } catch {
-      return false
+      return null
     }
   }
   const update = (id: string, preset: NativeChatModelPreset, name: string): boolean => {

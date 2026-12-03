@@ -83,6 +83,22 @@ function SessionOptionPopover(props: {
   )
   // Why here: this unmounts with the pill, so a picker that went away comes back closed.
   const [open, setOpen] = useState(false)
+  const focusReturn = useNativeChatPickerFocusReturn(props.focusComposer)
+  const applyPreset = (preset: NativeChatModelFavorite): void => {
+    if (!canOpen || applyingRef.current || pendingIds.size > 0) {
+      return
+    }
+    focusReturn.notePick()
+    setOpen(false)
+    runSessionOptionSurfaceCall(
+      true,
+      (pending) => {
+        applyingRef.current = Boolean(pending)
+        setApplyingPreset(Boolean(pending))
+      },
+      () => props.onApplyPreset(preset)
+    )
+  }
   const { currentPreset, favorites, favoriteForSlot, openFavoriteDialog, dialog, manageButton } =
     useNativeChatFavoriteDialogs(
       props.presetScope,
@@ -90,7 +106,8 @@ function SessionOptionPopover(props: {
       options,
       () => setOpen(false),
       () =>
-        rootRef.current?.querySelector<HTMLButtonElement>('button')?.focus({ preventScroll: true })
+        rootRef.current?.querySelector<HTMLButtonElement>('button')?.focus({ preventScroll: true }),
+      applyPreset
     )
   const [seenRequest, setSeenRequest] = useState<NativeChatOptionPickerRequest | null>(null)
   // The option a slash command asked for, focused in place of the search by that opening only.
@@ -109,22 +126,6 @@ function SessionOptionPopover(props: {
     }
     wasOpen.current = open
   }, [open, demandModelCatalog])
-  const focusReturn = useNativeChatPickerFocusReturn(props.focusComposer)
-  const applyPreset = (preset: NativeChatModelFavorite): void => {
-    if (!canOpen || applyingRef.current || pendingIds.size > 0) {
-      return
-    }
-    focusReturn.notePick()
-    setOpen(false)
-    runSessionOptionSurfaceCall(
-      true,
-      (pending) => {
-        applyingRef.current = Boolean(pending)
-        setApplyingPreset(Boolean(pending))
-      },
-      () => props.onApplyPreset(preset)
-    )
-  }
   useNativeChatModelShortcuts({
     enabled: Boolean(props.presetScope),
     rootRef,

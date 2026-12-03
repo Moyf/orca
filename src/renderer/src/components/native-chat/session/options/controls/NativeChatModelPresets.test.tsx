@@ -171,6 +171,14 @@ it('saves a named favorite and applies it after remount without changing the dra
   const first = render(<View source={source} />)
   openPicker()
   await saveFavorite('My strong preset')
+  // Saving now switches the session on its own; let that settle before testing the click path.
+  await waitFor(() =>
+    expect(source.writes).toEqual([
+      ['model', 'strong'],
+      ['effort', 'high']
+    ])
+  )
+  source.writes.length = 0
   first.unmount()
   source.replace(snapshot('quick', 'low'))
   render(<View source={source} />)
@@ -185,6 +193,52 @@ it('saves a named favorite and applies it after remount without changing the dra
   const prompt = screen.getByRole('textbox', { name: 'Prompt' })
   expect(screen.queryByRole('dialog')).toBeNull()
   expect(prompt instanceof HTMLTextAreaElement && prompt.value).toBe('Keep my draft')
+})
+
+it('switches the session to the favorite right after saving it', async () => {
+  const source = session()
+  const first = render(<View source={source} />)
+  openPicker()
+  await saveFavorite('My strong preset')
+  // The save itself applied the new favorite: model and effort both switch.
+  await waitFor(() =>
+    expect(source.writes).toEqual([
+      ['model', 'strong'],
+      ['effort', 'high']
+    ])
+  )
+  expect(screen.queryByRole('dialog')).toBeNull()
+  first.unmount()
+  render(<View source={source} />)
+  openPicker()
+  const row = await screen.findByText('My strong preset')
+  expect(row.closest('[cmdk-item]')?.getAttribute('aria-current')).toBe('true')
+})
+
+it('does not switch the session when saving an edit to a favorite', async () => {
+  const source = session()
+  render(<View source={source} />)
+  openPicker()
+  await saveFavorite('My strong preset')
+  await waitFor(() =>
+    expect(source.writes).toEqual([
+      ['model', 'strong'],
+      ['effort', 'high']
+    ])
+  )
+  openPicker()
+  fireEvent.click(await screen.findByRole('button', { name: 'Manage favorites' }))
+  fireEvent.click(await screen.findByRole('button', { name: 'Edit My strong preset' }))
+  fireEvent.change(await screen.findByRole('textbox', { name: 'Preset name' }), {
+    target: { value: 'Renamed preset' }
+  })
+  fireEvent.click(screen.getByRole('button', { name: 'Save' }))
+  await waitFor(() => expect(screen.queryByRole('textbox', { name: 'Preset name' })).toBeNull())
+  expect(screen.getByText('Renamed preset')).toBeTruthy()
+  expect(source.writes).toEqual([
+    ['model', 'strong'],
+    ['effort', 'high']
+  ])
 })
 
 it('keeps named favorites separate between preset scopes', async () => {
