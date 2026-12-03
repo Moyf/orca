@@ -23436,6 +23436,25 @@
         "sampleCall": "Sample call",
         "sampleNote": "Starts a real run",
         "send": "Send"
+      },
+      "modelPresets": {
+        "modelUnavailable": "This preset model is unavailable in the current session.",
+        "effortUnavailable": "The model changed, but its saved effort is unavailable. Choose an effort in the model picker.",
+        "speedUnavailable": "The model changed, but its saved speed is unavailable. Choose a speed in the model picker.",
+        "favorites": "Favorites",
+        "manageFavorites": "Manage favorites",
+        "manage": "Manage",
+        "saveFavoriteTitle": "Save favorite",
+        "name": "Preset name",
+        "deleteFavorite": "Delete {{name}}",
+        "unconfiguredSlot": "Preset {{slot}} has no model assigned",
+        "saveFailed": "Could not save model preset",
+        "model": "Model",
+        "effort": "Thinking level",
+        "keepEffort": "Keep session setting",
+        "editTitle": "Edit favorite",
+        "editFavorite": "Edit {{name}}",
+        "createFromModel": "Create favorite from {{model}}"
       }
     },
     "tab": {
@@ -25668,7 +25687,8 @@
     "unassigned": "Unassigned",
     "copy": "Copy",
     "delete": "Delete",
-    "close": "Close"
+    "close": "Close",
+    "save": "Save"
   },
   "terminal": {
     "recentImages": {
@@ -27136,6 +27156,10 @@
       "terminalSplitRight": "Split terminal right",
       "terminalSplitDown": "Split terminal down",
       "terminalSwitchInputSource": "Switch input source / language (native)",
+      "chatOpenModelPicker": "Open model picker",
+      "chatModelPreset1": "Use model preset 1",
+      "chatModelPreset2": "Use model preset 2",
+      "chatModelPreset3": "Use model preset 3",
       "newAgentTab": "New {{agent}} tab",
       "tabNewBrowserSplitRight": "New browser tab in right split",
       "eca3c9fdd7": "Select tab 1–9",
