@@ -2481,6 +2481,46 @@
         "configureServerUrlPrompt": "and enter your Gitea server URL below (or set",
         "configureServerUrlPromptSuffix": ") for private repositories."
       }
+    },
+    "moyFeatures": {
+      "integrations": {
+        "title": "Jira and Linear visibility",
+        "description": "Hide unused integrations across settings, Tasks, and workspace menus."
+      },
+      "modelFavorites": {
+        "title": "Model favorites",
+        "description": "Save and edit named model and reasoning presets at the top of the model picker."
+      },
+      "sideChat": {
+        "title": "Side Chat during a Codex reply",
+        "description": "Open an independent Side Chat or use /btw while Codex is still replying, including during its first turn."
+      },
+      "hostAppearance": {
+        "title": "Sidebar host appearance",
+        "description": "Customize each host’s alias, color, icon, and how they appear in the sidebar."
+      },
+      "workspaceLabels": {
+        "title": "Shared workspace labels",
+        "description": "Apply labels across projects and jump from a workspace menu to manage names and colors."
+      },
+      "botFolders": {
+        "title": "Bot folders",
+        "description": "Organize bots and group chats in nested sidebar folders."
+      },
+      "chatMarkdown": {
+        "title": "Chat Markdown and typography",
+        "description": "Render ==highlight== in chat and customize chat text through theme tokens."
+      },
+      "title": "Moy's feats",
+      "description": "Features added by AllFeats. PR statuses checked on {{date}}.",
+      "status": {
+        "draft": "Draft",
+        "open": "Open",
+        "merged": "Merged",
+        "closed": "Closed"
+      },
+      "local": "Local",
+      "pr": "PR"
     }
   },
   "menu": {
@@ -8696,7 +8736,6 @@
           "7f1a2b3c4d": "{{value0}} is reachable",
           "4f2c8a9b10": "Host actions for {{value0}}",
           "6b7c8d9e10": "Host actions",
-          "8d1e2f3a4b": "Rename…",
           "59b553e2aa": "Disconnect",
           "2d3e4f5a6b": "Check connection",
           "3c4d5e6f7a": "Manage host…",
@@ -32245,25 +32284,5 @@
       "delete": "Delete {{name}}"
     },
     "updateRemoteRuntime": "Update the remote runtime to use labels"
-  },
-  "antigravity": {
-    "usage": {
-      "toast": {
-        "enabledTitle": "Antigravity usage enabled",
-        "enabledDescription": "Turn off anytime from the usage menu.",
-        "disabledTitle": "Antigravity usage turned off",
-        "disabledDescription": "Antigravity still works normally in Orca."
-      },
-      "disclaimer": {
-        "title": "Show Antigravity usage on this device?",
-        "body": "Checking Antigravity usage from outside apps isn't officially supported, so this is off by default. Turning it on saves this choice on this device and checks the agy account signed in here; remote hosts keep their own setting.",
-        "reassure": "Antigravity still works normally in Orca with this off.",
-        "cancel": "Cancel",
-        "confirm": "Turn on"
-      },
-      "submenuNote": "Not officially supported. Enabled at your discretion.",
-      "turnOff": "Turn off usage",
-      "turnOnAction": "Turn on…"
-    }
   }
 }

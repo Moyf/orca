@@ -96,26 +96,6 @@
       "wslTranscriptFsSlow": "WSL transcript files are temporarily unavailable because filesystem access is taking too long. Try again shortly or restart Orca if the issue continues."
     }
   },
-  "antigravity": {
-    "usage": {
-      "disclaimer": {
-        "body": "Checking Antigravity usage from outside apps isn't officially supported, so this is off by default. Turning it on saves this choice on this device and checks the agy account signed in here; remote hosts keep their own setting.",
-        "cancel": "Cancel",
-        "confirm": "Turn on",
-        "reassure": "Antigravity still works normally in Orca with this off.",
-        "title": "Show Antigravity usage on this device?"
-      },
-      "submenuNote": "Not officially supported. Enabled at your discretion.",
-      "toast": {
-        "disabledDescription": "Antigravity still works normally in Orca.",
-        "disabledTitle": "Antigravity usage turned off",
-        "enabledDescription": "Turn off anytime from the usage menu.",
-        "enabledTitle": "Antigravity usage enabled"
-      },
-      "turnOff": "Turn off usage",
-      "turnOnAction": "Turn on…"
-    }
-  },
   "auto": {
     "components": {
       "GitHubItemDialog": {
@@ -1019,9 +999,6 @@
         "HostSectionHeader": {
           "workspaceCount_one": "{{count}} workspace",
           "workspaceCount_other": "{{count}} workspaces"
-        },
-        "HostSectionHeaderMenu": {
-          "8d1e2f3a4b": "Rename…"
         },
         "ImportedWorktreesVisibilityLine": {
           "hiding_one": "Hiding {{count}} discovered worktree",

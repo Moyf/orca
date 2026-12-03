@@ -883,6 +883,46 @@
       "stepFailed": "Orca 无法完成此步骤",
       "finishFailed": "Orca 无法完成此操作"
     },
+    "moyFeatures": {
+      "botFolders": {
+        "description": "用嵌套的侧栏文件夹管理机器人和群聊。",
+        "title": "机器人文件夹"
+      },
+      "chatMarkdown": {
+        "description": "在聊天中渲染 ==高亮==，并通过主题变量自定义聊天文字。",
+        "title": "聊天 Markdown 和排版"
+      },
+      "description": "AllFeats 新增的功能。PR 状态核对于 {{date}}。",
+      "hostAppearance": {
+        "description": "分别设置各主机的名称、颜色、图标及侧栏显示方式。",
+        "title": "侧栏主机外观"
+      },
+      "integrations": {
+        "description": "在设置、任务页和工作区菜单中隐藏用不到的集成。",
+        "title": "Jira 和 Linear 显示开关"
+      },
+      "local": "本地",
+      "pr": "PR",
+      "modelFavorites": {
+        "description": "在模型选择器顶部保存、应用和编辑命名的模型与思考级别预设。",
+        "title": "模型收藏"
+      },
+      "sideChat": {
+        "description": "Codex 正在回复时可打开独立旁聊或使用 /btw，首轮回复也适用。",
+        "title": "Codex 回复期间的旁聊"
+      },
+      "status": {
+        "closed": "已关闭",
+        "draft": "草稿",
+        "merged": "已合并",
+        "open": "待合并"
+      },
+      "title": "Moy's feats",
+      "workspaceLabels": {
+        "description": "跨项目使用共享标签，可从工作区菜单跳转管理名称和颜色。",
+        "title": "共享工作区标签"
+      }
+    },
     "notifications": {
       "perfNotices": {
         "disk": {
@@ -7685,7 +7725,6 @@
           "7f1a2b3c4d": "{{value0}} 可访问",
           "4f2c8a9b10": "{{value0}} 的主机操作",
           "6b7c8d9e10": "主机操作",
-          "8d1e2f3a4b": "重命名…",
           "59b553e2aa": "断开连接",
           "2d3e4f5a6b": "检查连接",
           "3c4d5e6f7a": "管理主机…",

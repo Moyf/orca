@@ -34,6 +34,7 @@ import { GeneralSearchResults } from './GeneralSearchResults'
 import { getGeneralSubPageTitle, type GeneralSubPage } from './general-sub-pages'
 import { useOpenInMenuDraft } from './OpenInMenuSetting'
 import { WorkspaceLabelsSettingsSection } from './WorkspaceLabelsSettingsSection'
+import { MoyFeaturesSettingsSection } from './MoyFeaturesSettingsSection'
 
 export function getDesktopPlatformFromUserAgent(userAgent: string): 'darwin' | 'win32' | 'other' {
   if (userAgent.includes('Mac')) {
@@ -299,6 +300,7 @@ function GeneralRootSettings({
       {aboutMatches ? (
         <GeneralUpdateSettingsSection headerAction={<GeneralSupportStarAction />} />
       ) : null}
+      <MoyFeaturesSettingsSection query={query} />
     </>
   )
 }
