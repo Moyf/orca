@@ -1,7 +1,6 @@
 import type React from 'react'
 import { Pressable, StyleSheet, Text, View } from 'react-native'
 import { ChevronDown, ChevronRight } from 'lucide-react-native'
-import { botGroupRowLine } from '../../../src/shared/bots/bot-sidebar-entries'
 import {
   splitBotSearchText,
   type BotSearchRange
@@ -9,13 +8,18 @@ import {
 import type { Worktree, WorktreeRowView } from '../worktree/workspace-list/workspace-list-types'
 import { formatTimeAgo } from '../worktree/agent-lineage/agent-row-display'
 import {
+  mobileBotGroupLine,
   mobileBotRowLimitText,
   mobileBotRowLine,
   mobileBotRowLineText,
   mobileBotRowNeedsYou
 } from './mobile-bot-row-line'
 import { useMobileBotUsageLimitStop } from './use-mobile-bot-usage-limit-stop'
-import { feedback, spacing } from '../theme/mobile-theme'
+import { MotionView } from '../components/motion/css-transition'
+import { pressFeedbackStyle } from '../components/controls/press-feedback'
+import { useReduceMotion } from '../platform/accessibility/use-reduced-motion'
+import { triggerMediumImpact } from '../platform/haptics/haptics'
+import { spacing, type } from '../theme/mobile-theme'
 import { themedStyleSheet, useThemedStyles } from '../theme/themed-styles'
 import { AgentSpinner } from '../agents/presentation/AgentSpinner'
 import { intlLocaleFor } from '../i18n/ui-intl-locale'
@@ -30,8 +34,10 @@ import {
   MobileBotRowStatus,
   MobileBotUpNextCount
 } from './MobileBotRowBadges'
+import { MobileBotFoldButton, MobileBotGroupFoldButton } from './MobileBotFoldButton'
 import type { MobileBotGroupRowFacts } from './host-bot-row-facts'
 import { useMobileColors } from '../theme/use-mobile-color-scheme'
+import { mobileBotTreeInset } from './mobile-bot-tree-depth'
 
 /** The bot's home opens through the same workspace control as every other row. */
 export function MobileBotHomeRow({
@@ -138,13 +144,8 @@ export function MobileBotHomeRow({
           {/* Its live chats list under it unfolded, so only a folded bot, or one whose chats this host
               can't list, keeps a chevron; a down host's bot is its row alone. */}
           {!down && (view.lineageCollapsed || (!bot.listsChats && count > 0)) && onToggle ? (
-            <Pressable
-              onPress={(event) => {
-                event.stopPropagation()
-                onToggle()
-              }}
-              accessibilityRole="button"
-              accessibilityLabel={
+            <MobileBotFoldButton
+              label={
                 view.lineageCollapsed
                   ? t('bots.workspaces.show', 'Show {{name}}’s workspaces', {
                       name: item.displayName
@@ -153,9 +154,8 @@ export function MobileBotHomeRow({
                       name: item.displayName
                     })
               }
-              accessibilityState={{ expanded: !view.lineageCollapsed }}
-              aria-expanded={!view.lineageCollapsed}
-              style={styles.fold}
+              expanded={!view.lineageCollapsed}
+              onPress={onToggle}
             >
               {view.lineageCollapsed ? (
                 // The status of its most urgent live workspace, then how many it has in all.
@@ -165,10 +165,11 @@ export function MobileBotHomeRow({
                 </>
               ) : null}
               <Chevron size={14} color={colors.textMuted} />
-            </Pressable>
+            </MobileBotFoldButton>
           ) : null}
         </>
       }
+      treeDepth={view.botTreeDepth}
     />
   )
 }
@@ -179,6 +180,7 @@ export function MobileBotGroupRow({
   facts,
   isReadOnly,
   divider = false,
+  treeDepth = 0,
   onPress,
   onLongPress
 }: {
@@ -186,12 +188,17 @@ export function MobileBotGroupRow({
   facts: MobileBotGroupRowFacts
   isReadOnly: boolean
   divider?: boolean
+  treeDepth?: number
   onPress: () => void
   onLongPress?: () => void
 }) {
-  const t = useMobileTranslation()
   const now = useSharedNow(30_000)
-  const line = botGroupRowLine(facts.group, facts.members, t('bots.groups.you', 'You'))
+  const t = useMobileTranslation()
+  const line = mobileBotGroupLine(
+    facts.group,
+    facts.members.length + (facts.group.remoteMembers?.length ?? 0),
+    t
+  )
   return (
     <MobileBotRowView
       avatar={
@@ -206,9 +213,18 @@ export function MobileBotGroupRow({
       age={line.at === null ? null : formatTimeAgo(line.at, now, t)}
       active={item.isActive}
       divider={divider}
+      treeDepth={treeDepth}
       disabled={isReadOnly}
       onPress={onPress}
-      onLongPress={onLongPress}
+      onLongPress={
+        onLongPress
+          ? () => {
+              triggerMediumImpact()
+              onLongPress()
+            }
+          : undefined
+      }
+      titleTrailing={<MobileBotGroupFoldButton facts={facts} name={item.displayName} />}
     />
   )
 }
@@ -226,6 +242,7 @@ export function MobileBotRowView({
   active = false,
   dimmed = false,
   divider = false,
+  treeDepth = 0,
   disabled = false,
   onPress,
   onLongPress,
@@ -247,12 +264,15 @@ export function MobileBotRowView({
   /** A hairline above it, from its text's edge: the Bots list's rows draw their own, since a
    *  bot's chats and lines under it have none. */
   divider?: boolean
+  treeDepth?: number
   disabled?: boolean
   onPress: () => void
   onLongPress?: () => void
   titleTrailing?: React.ReactNode
 }) {
   const styles = useThemedStyles(stylesSheet)
+  const colors = useMobileColors()
+  const reduceMotion = useReduceMotion()
   const t = useMobileTranslation()
   return (
     <Pressable
@@ -264,41 +284,74 @@ export function MobileBotRowView({
       accessibilityLabel={[title, preview, unread ? t('bots.chats.unread', 'Unread') : '']
         .filter(Boolean)
         .join(', ')}
-      style={({ pressed }) => [
-        styles.row,
-        active && styles.active,
-        dimmed && styles.dimmed,
-        pressed && styles.pressed
-      ]}
+      style={active ? styles.active : undefined}
     >
-      {divider ? <View style={styles.divider} /> : null}
-      <View style={styles.avatar}>{avatar}</View>
-      <View style={styles.main}>
-        <View style={styles.titleRow}>
-          <Text numberOfLines={1} style={[styles.title, unread && styles.unread]}>
-            {title}
-          </Text>
-          {titleTrailing}
-        </View>
-        <View style={styles.activity}>
-          {previewLeading}
-          <Text
-            numberOfLines={1}
-            style={[styles.preview, unread && styles.previewUnread, asking && styles.previewAsking]}
-          >
-            {previewBold ? <BoldMatches text={preview} ranges={previewBold} /> : preview}
-          </Text>
-          {age ? <Text style={styles.age}>{age}</Text> : null}
-        </View>
-      </View>
+      {({ pressed }) => (
+        <MotionView
+          style={[
+            styles.row,
+            treeDepth > 0 ? { paddingLeft: mobileBotTreeInset(treeDepth) } : null,
+            pressFeedbackStyle('row', pressed, { fill: colors.translucentFill, reduceMotion })
+          ]}
+        >
+          {divider ? (
+            <View
+              style={[
+                styles.divider,
+                treeDepth > 0 ? { left: mobileBotTreeInset(treeDepth) + 32 + spacing.md } : null
+              ]}
+            />
+          ) : null}
+          <View style={styles.avatar}>{avatar}</View>
+          <View style={styles.main}>
+            <View style={styles.titleRow}>
+              <Text
+                numberOfLines={1}
+                style={[styles.title, unread && styles.unread, dimmed && styles.titleDimmed]}
+              >
+                {title}
+              </Text>
+              {titleTrailing}
+            </View>
+            <View style={styles.activity}>
+              {previewLeading}
+              <Text
+                numberOfLines={1}
+                style={[
+                  styles.preview,
+                  dimmed && styles.previewDimmed,
+                  asking && styles.previewAsking
+                ]}
+              >
+                {previewBold ? <BoldMatches text={preview} ranges={previewBold} /> : preview}
+              </Text>
+              {age ? <Text style={styles.age}>{age}</Text> : null}
+            </View>
+          </View>
+        </MotionView>
+      )}
     </Pressable>
   )
 }
 
-/** A search's matched words drawn bold within the line, keyed by where each starts. */
+const WORD_CHAR = /[\p{L}\p{N}]/u
+// Scripts written without spaces, where any character can start a word.
+const UNSPACED =
+  /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Hangul}\p{Script=Thai}]/u
+
+/** A search's matches that start a word, drawn bold within the line, keyed by where each starts;
+ *  a match inside a word stays plain, as half a word in bold reads as a typo. */
 function BoldMatches({ text, ranges }: { text: string; ranges: readonly BotSearchRange[] }) {
   const styles = useThemedStyles(stylesSheet)
-  const parts = splitBotSearchText(text, ranges)
+  const parts = splitBotSearchText(
+    text,
+    ranges.filter(
+      (range) =>
+        range.start === 0 ||
+        !WORD_CHAR.test(text.charAt(range.start - 1)) ||
+        UNSPACED.test(text.charAt(range.start))
+    )
+  )
   const starts = parts.map((_, at) =>
     parts.slice(0, at).reduce((length, part) => length + part.text.length, 0)
   )
@@ -334,29 +387,20 @@ const stylesSheet = themedStyleSheet((colors) => ({
     // The title's edge: the row's padding, the 32 pt picture and its gap.
     left: spacing.lg + 32 + spacing.md,
     height: StyleSheet.hairlineWidth,
-    backgroundColor: colors.borderSubtle
+    backgroundColor: colors.separator
   },
   main: { flex: 1, minWidth: 0 },
   titleRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs },
-  title: { flex: 1, fontSize: 15, color: colors.textPrimary, fontWeight: '500' },
-  unread: { fontWeight: '700' },
-  fold: {
-    minWidth: 44,
-    minHeight: 44,
-    marginVertical: -12,
-    flexDirection: 'row',
-    gap: spacing.xs,
-    alignItems: 'center',
-    justifyContent: 'flex-end'
-  },
-  count: { fontSize: 13, color: colors.textMuted },
-  activity: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, marginTop: 3 },
-  preview: { flex: 1, fontSize: 13, color: colors.textMuted },
-  previewUnread: { color: colors.textSecondary },
+  title: { ...type.rowTitle, flex: 1, fontWeight: '500', color: colors.textPrimary },
+  unread: { fontWeight: '600' },
+  // Paused or offline: greyer text at full opacity, the line naming the state.
+  titleDimmed: { color: colors.textSecondary },
+  count: { ...type.meta, color: colors.textMuted },
+  activity: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, marginTop: spacing.xxs },
+  preview: { ...type.rowSubtitle, flex: 1, color: colors.textSecondary },
+  previewDimmed: { color: colors.textMuted },
   previewAsking: { color: colors.agentQuestion },
   previewMatch: { fontWeight: '600', color: colors.textPrimary },
-  age: { fontSize: 11, color: colors.textMuted },
-  active: { backgroundColor: colors.bgPanel },
-  dimmed: { opacity: 0.6 },
-  pressed: { opacity: feedback.pressedOpacity }
+  age: { ...type.meta, color: colors.textMuted },
+  active: { backgroundColor: colors.bgPanel }
 }))

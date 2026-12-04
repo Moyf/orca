@@ -1,5 +1,7 @@
 import type { GitHistoryRefs } from '../git/history/git-history-types'
+import type { WorkspaceLabel } from '../workspace/labels/workspace-labels'
 import type { BotChatFold } from '../bots/bot-chat-tree'
+import type { BotItemActivityMark } from '../bots/bot-item-activity-marks'
 import type { JiraQuickFilterState } from '../jira/jira-quick-filters'
 import type { BrowserDevToolsDockLayout } from '../browser/devtools/browser-devtools-dock'
 import type { JiraSavedFilterState } from '../jira/jira-saved-filters'
@@ -117,6 +119,13 @@ export type PersistedUIState = {
   botSidebarFolders?: BotSidebarFolderState
   /** A bot chat's manual fold in Activity and the sidebar, by `botChatFoldKey`. Absent means none. */
   botChatFolds?: Record<string, BotChatFold>
+  /** Activity's per-item read/clear/unread marks on bots' Needs you items, keyed host\0bot\0uid; this device's own. */
+  botItemActivityMarks?: Record<string, BotItemActivityMark>
+  /**
+   * What this device has once sent its own Activity marks to (`activityMarkSeedKey`), so afterwards the host's
+   * absence of a mark means deleted, not never had. This device's own.
+   */
+  activityMarkSeeds?: string[]
   /** Agents-view: include child (orchestration-dispatched) agent threads. Absent means off. */
   agentsShowChildAgents?: boolean
   /** Agents-view compact thread rows. Absent means on. */
@@ -136,6 +145,7 @@ export type PersistedUIState = {
   showAgentModels?: boolean
   agentActivityDisplayMode?: AgentActivityDisplayMode
   workspaceStatuses?: WorkspaceStatusDefinition[]
+  workspaceLabels?: WorkspaceLabel[]
   workspaceBoardOpacity?: number
   workspaceBoardColumnWidth?: number
   /** Dragged cap on the sidebar Bots section in px; absent or null keeps the default 40% cap. */
@@ -156,8 +166,10 @@ export type PersistedUIState = {
   _kimiStatusBarDefaultAdded?: boolean
   /** One-shot migration flag for adding the default-on MiniMax status item. */
   _minimaxStatusBarDefaultAdded?: boolean
-  /** Retired with Antigravity usage; kept so older builds sharing the profile don't re-add the item. */
+  /** Legacy flag from before PR #50137 removed the item; kept for older builds sharing the profile. */
   _antigravityStatusBarDefaultAdded?: boolean
+  /** One-shot migration flag for restoring the default-on Antigravity status item after PR #50137 removed it. */
+  _antigravityStatusBarDefaultRestored?: boolean
   /** One-shot migration flag for adding the default-on Grok status item. */
   _grokStatusBarDefaultAdded?: boolean
   /** One-shot migration flag for adding the default-on Cursor status item. */
@@ -218,7 +230,7 @@ export type PersistedUIState = {
   usagePercentageDisplayChangeNoticeDismissed?: boolean
   /** One-time Compact notice; load decides eligibility before filling missing preferences. */
   statusBarCompactChangeNoticeDismissed?: boolean
-  /** User dismissed the Alpha notice at the top of Settings > Plugins. */
+  /** Retired Alpha banner dismissal; kept because a paired client from an older build may still send it. */
   pluginsAlphaNoticeDismissed?: boolean
   /** User-hidden empty-state usage CTA; permanently hides the "Connect AI accounts" prompt even if providers are later disconnected. */
   usageEmptyStateDismissed?: boolean

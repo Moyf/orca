@@ -27,9 +27,15 @@ import {
   TabletSmartphone
 } from 'lucide-react'
 import type { SettingsNavigationBuildOptions } from './settings-navigation-build-options'
+import { isTaskIntegrationVisible } from '../../../../../shared/work-items/task-providers'
 
 export function buildWorkflowSettingsSections(
-  { isWebClient, botsEnabled }: SettingsNavigationBuildOptions,
+  {
+    isWebClient,
+    botsEnabled,
+    floatingWorkspaceInSettings,
+    taskIntegrationVisibility
+  }: SettingsNavigationBuildOptions,
   terminalPaneSearchEntries: SettingsNavSection['searchEntries'],
   t: Translate = translate
 ): SettingsNavSection[] {
@@ -122,7 +128,7 @@ export function buildWorkflowSettingsSections(
       icon: GitBranch,
       // Git AI Author lives inside Git, so search metadata covers both surfaces.
       searchEntries: [
-        ...getGitPaneSearchEntries(),
+        ...getGitPaneSearchEntries(isTaskIntegrationVisible(taskIntegrationVisibility, 'jira')),
         ...getCommitMessageAiPaneSearchEntries(),
         ...getGitProviderApiBudgetSearchEntries()
       ],
@@ -132,11 +138,11 @@ export function buildWorkflowSettingsSections(
       id: 'tasks',
       title: t('auto.hooks.useSettingsNavigationMetadata.85f4fd7710', 'Task Sources'),
       description: t(
-        'auto.hooks.useSettingsNavigationMetadata.tasksDescription',
-        'Connect providers, install the Linear skill, and choose what appears in Tasks.'
+        'settings.tasks.providersDescription',
+        'Choose which issue trackers appear in Tasks.'
       ),
       icon: ListChecks,
-      searchEntries: getTasksPaneSearchEntries(),
+      searchEntries: getTasksPaneSearchEntries(taskIntegrationVisibility),
       group: 'workflows'
     },
     {
@@ -191,23 +197,23 @@ export function buildWorkflowSettingsSections(
           }
         ]
       : []),
-    {
-      id: 'floating-workspace',
-      title: t('auto.hooks.useSettingsNavigationMetadata.65b19f5bde', 'Floating Workspace'),
-      description: showDesktopOnlySettings
-        ? t(
-            'auto.hooks.useSettingsNavigationMetadata.2d0659f6f0',
-            'Global terminal, browser, and markdown tabs.'
-          )
-        : t(
-            'auto.hooks.useSettingsNavigationMetadata.floatingWorkspaceWebDescription',
-            'Global terminal and markdown tabs.'
-          ),
-      icon: PanelsTopLeft,
-      searchEntries: getFloatingWorkspaceSearchEntries({
-        includeBrowser: showDesktopOnlySettings
-      }),
-      group: 'workflows'
-    }
+    ...(floatingWorkspaceInSettings
+      ? [
+          {
+            id: 'floating-workspace',
+            title: t('auto.hooks.useSettingsNavigationMetadata.65b19f5bde', 'Floating Workspace'),
+            // Web settings never carry the cohort, so this section only exists on desktop.
+            description: t(
+              'auto.hooks.useSettingsNavigationMetadata.2d0659f6f0',
+              'Global terminal, browser, and markdown tabs.'
+            ),
+            icon: PanelsTopLeft,
+            searchEntries: getFloatingWorkspaceSearchEntries({
+              includeBrowser: showDesktopOnlySettings
+            }),
+            group: 'workflows' as const
+          }
+        ]
+      : [])
   ]
 }

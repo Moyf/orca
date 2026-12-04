@@ -12,6 +12,7 @@ import {
   ContextMenuItem
 } from '@/components/ui/context-menu'
 import { normalizeSearchFileMatchCount } from '../../../../../../shared/file-search/search-match-count'
+import { searchMatchLineParts } from '../../../../../../shared/file-search/search-match-line-parts'
 import type {
   SearchFileResult,
   SearchMatch
@@ -91,13 +92,6 @@ export function FileResultRow({
                   aria-expanded={!collapsed}
                   onClick={onToggleCollapse}
                 >
-                  <ChevronRight
-                    className={cn(
-                      'size-3 flex-shrink-0 text-muted-foreground transition-transform',
-                      !collapsed && 'rotate-90',
-                      'motion-reduce:transition-none'
-                    )}
-                  />
                   {React.createElement(FileTypeIcon, {
                     filePath: fileResult.relativePath,
                     className: 'size-3.5 flex-shrink-0 text-muted-foreground'
@@ -113,6 +107,13 @@ export function FileResultRow({
                   <span className="text-[10px] text-muted-foreground flex-shrink-0 bg-muted/80 rounded-full px-1.5">
                     {matchCount}
                   </span>
+                  <ChevronRight
+                    className={cn(
+                      'size-3 flex-shrink-0 text-muted-foreground transition-transform',
+                      !collapsed && 'rotate-90',
+                      'motion-reduce:transition-none'
+                    )}
+                  />
                 </Button>
               </TooltipTrigger>
             </ContextMenuTrigger>
@@ -145,34 +146,18 @@ export function MatchResultRow({
   onClick: () => void
 }): React.JSX.Element {
   const t = useTranslate()
-  const parts = useMemo(() => {
-    const content = match.lineContent
-    const col = (match.displayColumn ?? match.column) - 1
-    const len = match.displayMatchLength ?? match.matchLength
-
-    if (col >= 0 && col + len <= content.length) {
-      // Keep nearby context so long prefixes do not push the match out of view.
-      const BEFORE_MAX = 26
-      const rawBefore = content.slice(0, col).trimStart()
-      const before =
-        rawBefore.length > BEFORE_MAX
-          ? `…${rawBefore.slice(rawBefore.length - BEFORE_MAX)}`
-          : rawBefore
-      return {
-        before,
-        match: content.slice(col, col + len),
-        after: content.slice(col + len)
-      }
-    }
-
-    return { before: content, match: '', after: '' }
-  }, [
-    match.lineContent,
-    match.column,
-    match.matchLength,
-    match.displayColumn,
-    match.displayMatchLength
-  ])
+  const { lineContent, column, matchLength, displayColumn, displayMatchLength } = match
+  const parts = useMemo(
+    () =>
+      searchMatchLineParts({
+        lineContent,
+        column,
+        matchLength,
+        displayColumn,
+        displayMatchLength
+      }),
+    [lineContent, column, matchLength, displayColumn, displayMatchLength]
+  )
 
   return (
     <ContextMenu>

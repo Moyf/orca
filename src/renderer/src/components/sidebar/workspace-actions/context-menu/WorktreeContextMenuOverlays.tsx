@@ -2,6 +2,7 @@ import React from 'react'
 import { lazyWithRetry } from '@/app-shell/startup/lazy-with-retry'
 import { useLatchedOpen } from '@/app-shell/root-surfaces/use-latched-open'
 import { useTranslate } from '@/i18n/use-translate'
+import { NewWorkspaceLabelDialog } from '../../workspace-labels/NewWorkspaceLabelDialog'
 import type { WorktreeContextMenuModel } from './use-worktree-context-menu-model'
 
 const LazyProjectGroupNameDialog = lazyWithRetry(
@@ -48,6 +49,13 @@ export function WorktreeContextMenuOverlays({ model }: { model: WorktreeContextM
             onSubmit={model.handleSubmitNewProjectGroup}
           />
         </React.Suspense>
+      ) : null}
+      {model.newLabelDialogOpen ? (
+        <NewWorkspaceLabelDialog
+          existing={model.workspaceLabels}
+          onOpenChange={model.handleNewLabelDialogOpenChange}
+          onSubmit={model.handleSubmitNewWorkspaceLabel}
+        />
       ) : null}
       {model.parentPicker ? (
         <React.Suspense fallback={null}>

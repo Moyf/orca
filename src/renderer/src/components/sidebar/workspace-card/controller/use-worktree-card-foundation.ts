@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useMemo, useState } from 'react'
 
 import { DEFAULT_AGENT_ACTIVITY_DISPLAY_MODE } from '../../../../../../shared/agent-status/presentation/agent-activity-display-mode'
 import { getWorktreeCardDetails } from '../../../../../../shared/worktree/row-display/card-properties'
+import { isTaskIntegrationVisible } from '../../../../../../shared/work-items/task-providers'
 import {
   isRuntimeOwnedSshTargetId,
   parseExecutionHostId,
@@ -21,40 +22,64 @@ import {
   selectRuntimeAwareSshTargetLabel,
   selectRuntimeAwareSshTargetRemoved
 } from '@/store/slices/ssh/runtime-environment-ssh-selectors'
-import { EMPTY_WORKSPACE_PORTS, type WorktreeCardProps } from './worktree-card-model'
+import {
+  EMPTY_WORKSPACE_PORTS,
+  shouldBeginWorktreeRename,
+  type WorktreeCardProps
+} from './worktree-card-model'
 import { getDeleteStateForWorktreeHost } from '../../workspace-actions/deletion/worktree-delete-state-host-match'
 import { selectDrawsNewWorktreeCards } from '@/store/appearance/worktree-card-style'
+import { useHostMarkAppearances } from '../../host-mark/host-mark-appearances'
+
+// Non-hook helper so React Compiler does not treat `useAppStore.getState()` as a bare hook reference.
+const getAppStoreState = (): ReturnType<typeof useAppStore.getState> => useAppStore.getState()
 
 export function useWorktreeCardFoundation({
   worktree,
   repo,
-  compactLine = false
-}: Pick<WorktreeCardProps, 'worktree' | 'repo' | 'compactLine'>) {
-  const openModal = useAppStore((s) => s.openModal)
-  const openTaskPage = useAppStore((s) => s.openTaskPage)
-  const openAutomationsPage = useAppStore((s) => s.openAutomationsPage)
-  const setPendingAutomationRunNavigation = useAppStore((s) => s.setPendingAutomationRunNavigation)
-  const updateWorktreeMeta = useAppStore((s) => s.updateWorktreeMeta)
-  const setWorkspaceUnreadByUser = useAppStore((s) => s.setWorkspaceUnreadByUser)
-  const deleteFolderWorkspace = useAppStore((s) => s.deleteFolderWorkspace)
-  const setActiveWorktree = useAppStore((s) => s.setActiveWorktree)
-  const renamingWorktreeId = useAppStore((s) => s.renamingWorktreeId)
-  const setRenamingWorktreeId = useAppStore((s) => s.setRenamingWorktreeId)
-  const fetchHostedReviewForBranch = useAppStore((s) => s.fetchHostedReviewForBranch)
+  compactLine = false,
+  renameRowKey
+}: Pick<WorktreeCardProps, 'worktree' | 'repo' | 'compactLine'> & { renameRowKey?: string }) {
+  // Static store actions never trigger re-renders; read once without registering 12 per-card subscriptions.
+  const {
+    openModal,
+    openTaskPage,
+    openAutomationsPage,
+    setPendingAutomationRunNavigation,
+    updateWorktreeMeta,
+    setWorkspaceUnreadByUser,
+    deleteFolderWorkspace,
+    setActiveWorktree,
+    setRenamingWorktreeId,
+    fetchHostedReviewForBranch,
+    fetchIssue,
+    fetchLinearIssue
+  } = getAppStoreState()
+  const shouldBeginRename = useAppStore((s) =>
+    shouldBeginWorktreeRename(s.renamingWorktreeId, worktree.id, renameRowKey)
+  )
   const settings = useAppStore((s) => s.settings)
-  const fetchIssue = useAppStore((s) => s.fetchIssue)
-  const fetchLinearIssue = useAppStore((s) => s.fetchLinearIssue)
   const cardProps = useAppStore((s) => s.worktreeCardProperties)
   const agentActivityDisplayMode =
     useAppStore((s) => s.agentActivityDisplayMode) ?? DEFAULT_AGENT_ACTIVITY_DISPLAY_MODE
-  const projectGroups = useAppStore((s) => s.projectGroups)
+  const hasProjectGroups = useAppStore((s) => s.projectGroups.length > 0)
   // A one-line card is always the Compact card, which only the default style has.
   const drawsNewCards = useAppStore(selectDrawsNewWorktreeCards)
   const newCardStyle = drawsNewCards && !compactLine
   const compactWorktreeCards = compactLine || settings?.compactWorktreeCards === true
+  const jiraVisible = isTaskIntegrationVisible(settings, 'jira')
+  const linearVisible = isTaskIntegrationVisible(settings, 'linear')
   const cardDetails = useMemo(
-    () => getWorktreeCardDetails(cardProps, { compactWorktreeCards, newCardStyle }),
-    [cardProps, compactWorktreeCards, newCardStyle]
+    () =>
+      getWorktreeCardDetails(
+        cardProps.filter(
+          (property) =>
+            (property !== 'jira-issue' || jiraVisible) &&
+            (property !== 'linear-issue' || linearVisible)
+        ),
+        { compactWorktreeCards, newCardStyle }
+      ),
+    [cardProps, compactWorktreeCards, newCardStyle, jiraVisible, linearVisible]
   )
   const { compactCards } = cardDetails
   const handleEditIssue = useCallback(
@@ -159,11 +184,12 @@ export function useWorktreeCardFoundation({
   })
   const conflictOperation = useAppStore((s) => s.gitConflictOperationByWorktree[worktree.id])
   const remoteBranchConflict = useAppStore((s) => s.remoteBranchConflictByWorktreeId[worktree.id])
-  const workspacePorts = useAppStore(
-    (s) =>
-      getWorkspacePortsByWorktreeId(s.workspacePortScan?.result).get(worktree.id) ??
-      EMPTY_WORKSPACE_PORTS
-  )
+  const workspacePorts = useAppStore((s) => {
+    const scanResult = s.workspacePortScan?.result
+    return scanResult
+      ? (getWorkspacePortsByWorktreeId(scanResult).get(worktree.id) ?? EMPTY_WORKSPACE_PORTS)
+      : EMPTY_WORKSPACE_PORTS
+  })
 
   // Avoid per-card host-qualified scans; twins use direct SSH status for this status-only chip.
   const sshOwnerEnvironmentId = useAppStore((s) =>
@@ -205,6 +231,8 @@ export function useWorktreeCardFoundation({
   const runtimeHostLabel = runtimeHostId
     ? (getHostDisplayLabelOverrides(settings).get(runtimeHostId) ?? runtimeEnvironmentName)
     : null
+  const hostMarkAppearances = useHostMarkAppearances()
+  const hostMark = runtimeHostId ? hostMarkAppearances.get(runtimeHostId) : undefined
   // Missing runtime probe data means unknown, not disconnected.
   const isRuntimeDisconnected = useRuntimeHostDisconnected(runtimeOwnerEnvironmentId || null)
   const [titleRenaming, setTitleRenaming] = useState(false)
@@ -222,7 +250,7 @@ export function useWorktreeCardFoundation({
     setWorkspaceUnreadByUser,
     deleteFolderWorkspace,
     setActiveWorktree,
-    renamingWorktreeId,
+    shouldBeginRename,
     setRenamingWorktreeId,
     fetchHostedReviewForBranch,
     settings,
@@ -230,7 +258,7 @@ export function useWorktreeCardFoundation({
     fetchLinearIssue,
     cardProps,
     agentActivityDisplayMode,
-    projectGroups,
+    hasProjectGroups,
     newCardStyle,
     compactCards,
     cardDetails,
@@ -250,6 +278,7 @@ export function useWorktreeCardFoundation({
     parsedRepoHost,
     runtimeHostId,
     runtimeHostLabel,
+    hostMark,
     isRuntimeDisconnected,
     titleRenaming,
     setTitleRenaming,

@@ -25,7 +25,9 @@ export function isFolderWorkspaceIdForRepo(repo: Repo, worktreeId: string): bool
   const rootId = getFolderWorkspaceRootId(repo)
   return (
     worktreeId === rootId ||
-    worktreeId.startsWith(`${rootId}${FOLDER_WORKSPACE_INSTANCE_SEPARATOR}`)
+    (worktreeId.length > rootId.length &&
+      worktreeId.startsWith(rootId) &&
+      worktreeId.startsWith(FOLDER_WORKSPACE_INSTANCE_SEPARATOR, rootId.length))
   )
 }
 
@@ -73,6 +75,7 @@ export function mergeFolderWorkspace(repo: Repo, worktreeId: string, meta: Workt
     ...(meta.cliProvenance !== undefined ? { cliProvenance: meta.cliProvenance } : {}),
     ...(meta.priorWorktreeIds !== undefined ? { priorWorktreeIds: meta.priorWorktreeIds } : {}),
     workspaceStatus: meta.workspaceStatus ?? DEFAULT_WORKSPACE_STATUS_ID,
+    ...(meta.labelIds !== undefined ? { labelIds: meta.labelIds } : {}),
     diffComments: meta.diffComments,
     mobileDiffReview: meta.mobileDiffReview
   }

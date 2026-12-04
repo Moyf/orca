@@ -20,6 +20,7 @@ import {
 import { BotItemsLoading } from './items/BotItemsLoading'
 import { BotItemsReadFailed } from './items/BotItemsReadFailed'
 import { BotItemPane } from './items/BotItemPane'
+import { useBotItemOpenRequest } from './items/bot-item-open'
 import { botItemWalkReturnRow } from '../../../../shared/bots/bot-item-walk'
 import { useBotItemWalk } from './items/use-bot-item-walk'
 import { useBotItemBackFocus } from './items/use-bot-item-back-focus'
@@ -66,6 +67,7 @@ export function BotGroupItemsPanel({ group }: { group: BotGroup }): React.JSX.El
     setReturnTo(null)
     walk.open(uid)
   }
+  useBotItemOpenRequest(group, openItem)
   const back = (): void => {
     facePictures.retryFailed()
     const left = walk.close()
@@ -158,7 +160,7 @@ export function BotGroupItemsPanel({ group }: { group: BotGroup }): React.JSX.El
       <div className="flex flex-col items-center gap-2 px-6 py-12 text-center text-xs text-muted-foreground">
         <ListChecks className="size-5" />
         <b className="text-[13px] font-medium text-foreground">
-          {t('bots.groups.items.emptyTitle', 'No items from this group yet')}
+          {t('bots.groups.items.emptyTitle', 'No items from this group chat yet')}
         </b>
       </div>
     )

@@ -1,3 +1,4 @@
+import { groupCurrentSideChats } from '../../native-chat/messages/actions/current-side-chat-launch'
 import type { GlobalSettings } from '../../../../../shared/settings/global-settings-types'
 import { useTranslate } from '@/i18n/use-translate'
 import type { RuntimeClientTarget } from '../../../../../shared/remote-runtime/host-catalog/runtime-client-target'
@@ -58,6 +59,7 @@ export function ChatBehaviorSetting({
     ...(settings.nativeChatPermissionMode !== undefined
       ? [getChatPermissionSearchEntry(typedPermissions)]
       : []),
+    entries.sideChatPane,
     entries.resumeOnRestart,
     entries.idleStop,
     ...(hostContinuesUsageLimits ? [entries.autoContinueAfterUsageLimit] : []),
@@ -66,6 +68,7 @@ export function ChatBehaviorSetting({
     entries.markNewMessages,
     entries.linkPreviews,
     entries.composerSpellcheck,
+    entries.composerDetails,
     entries.promptSuggestions,
     entries.shellEnvironment
   ]
@@ -78,6 +81,7 @@ export function ChatBehaviorSetting({
   const markNewMessages = nativeChatMarksNewMessages(settings)
   const linkPreviewsEnabled = settings.nativeChatLinkPreviews !== false
   const composerSpellcheckEnabled = settings.nativeChatComposerSpellcheck !== false
+  const composerDetailsShown = settings.nativeChatComposerDetails === true
   const promptSuggestions = nativeChatShowsPromptSuggestions(settings)
   return (
     <SettingsGroup id="chat-behavior" title={getChatBehaviorTitle(t)}>
@@ -86,6 +90,25 @@ export function ChatBehaviorSetting({
         updateSettings={updateSettings}
         forceVisible={forceVisible}
       />
+      <SearchableSetting
+        {...entries.sideChatPane}
+        id={entries.sideChatPane.targetSectionId}
+        forceVisible={forceVisible}
+      >
+        <SettingsSwitchRow
+          label={entries.sideChatPane.title}
+          checked={settings.nativeChatSideChatPane === true}
+          onChange={() => {
+            const enabled = settings.nativeChatSideChatPane !== true
+            void Promise.resolve(updateSettings({ nativeChatSideChatPane: enabled })).then(() => {
+              const worktreeId = useAppStore.getState().activeWorktreeId
+              if (enabled && worktreeId) {
+                groupCurrentSideChats(worktreeId)
+              }
+            })
+          }}
+        />
+      </SearchableSetting>
       <SearchableSetting
         {...entries.resumeOnRestart}
         id={entries.resumeOnRestart.targetSectionId}
@@ -209,6 +232,18 @@ export function ChatBehaviorSetting({
           onChange={() =>
             updateSettings({ nativeChatComposerSpellcheck: !composerSpellcheckEnabled })
           }
+        />
+      </SearchableSetting>
+      <SearchableSetting
+        {...entries.composerDetails}
+        id={entries.composerDetails.targetSectionId}
+        forceVisible={forceVisible}
+        className="max-w-none"
+      >
+        <SettingsSwitchRow
+          label={entries.composerDetails.title}
+          checked={composerDetailsShown}
+          onChange={() => updateSettings({ nativeChatComposerDetails: !composerDetailsShown })}
         />
       </SearchableSetting>
       <SearchableSetting

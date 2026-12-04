@@ -7,7 +7,7 @@
     "newStyle": "options.style == 'new'",
     "folder": "ws.kind == 'folder'",
     "pinnedRepo": "place.inPinnedSection && repo != null && !place.showProjectName",
-    "inlineRepo": "repo != null && !place.hideRepoBadge && (!vars.folder || vars.classic) && !vars.pinnedRepo && !place.compactLine",
+    "inlineRepo": "repo != null && !place.hideRepoBadge && !vars.pinnedRepo && !place.compactLine",
     "lineRepo": "place.compactLine && repo != null && !vars.folder",
     "hostLabel": "options.show.host ? host.contextLabel : null",
     "hostBadge": "vars.hostLabel != null && (!vars.compact || place.showProjectName)",
@@ -33,7 +33,7 @@
     "hoverBranch": "vars.newStyle ? ws.identity : vars.compact && vars.branch ? ws.branch : null",
     "hoverTitle": "len(vars.title) > 0 && vars.title != vars.hoverBranch ? vars.title : null",
     "hoverDetails": "place.compactLine || ws.hasRenameError || (!vars.classic && (links.count > 0 || links.issue || links.linearIssue || links.jiraIssue || review != null || vars.hasComment || (options.show.automation && provenance.automation) || (options.show.cli && provenance.cli) || provenance.bot || ports.count > 0 || vars.hoverTitle != null || vars.hoverBranch != null))",
-    "singleLine": "!(vars.hasMetaRow || git.remoteBranchConflict != null || vars.inlineAgents || lineage.toggleable)"
+    "singleLine": "!(vars.hasMetaRow || len(ws.labelIds) > 0 || git.remoteBranchConflict != null || vars.inlineAgents || lineage.toggleable)"
   },
   "frame": {
     "singleLine": "=vars.singleLine",
@@ -249,6 +249,7 @@
             "children": [{ "el": "IdentityBlock" }]
           },
           { "el": "IdentityBlock", "when": "!vars.hoverDetails" },
+          { "el": "Labels", "when": "len(ws.labelIds) > 0" },
           { "el": "RemoteBranchConflict", "when": "git.remoteBranchConflict != null" },
           { "el": "DeleteFailed", "when": "ws.removalError != null && !ws.isDeleting" },
           { "el": "LinearSetupPrompt", "when": "place.isActive && links.linearIssue" },

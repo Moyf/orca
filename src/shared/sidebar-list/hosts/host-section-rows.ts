@@ -4,55 +4,16 @@ import {
   getRepoExecutionHostIdOrDefault,
   getWorktreeExecutionHostId,
   type ExecutionHostId,
-  type ExecutionHostKind,
   type ExecutionHostScope
 } from '../../execution-host/execution-host'
-import type {
-  ExecutionHostHealth,
-  ExecutionHostVmState
-} from '../../execution-host/execution-host-health'
-import type { RuntimeCompatVerdict } from '../../remote-runtime/protocol/protocol-compat'
-import type { RuntimeHostBlockedReason } from '../../remote-runtime/host-status/runtime-host-status'
-import type { SshConnectionStatus } from '../../remote-runtime/ssh/ssh-types'
 import type { Row } from '../row-types'
+import type { HostSectionOption, HostSectionRow } from './host-section-row-types'
 import { getFolderWorkspaceHostId } from './folder-workspace-host-id'
+import { getVisibleSidebarHostIds } from './host-filtering'
 import { countWorkspaceRows } from './host-section-workspace-count'
 import { localizeProjectHeader, localizeRowsToHost } from './project-header-localization'
 
-export type HostHeaderRow = {
-  type: 'host-header'
-  key: string
-  hostId: ExecutionHostId
-  kind: ExecutionHostKind
-  label: string
-  isDefaultLocalLabel?: boolean
-  detail: string
-  health: ExecutionHostHealth
-  // Keep skew direction to deep-link the appropriate client/server update guidance.
-  compatibility?: RuntimeCompatVerdict
-  // Why: a revoked pairing needs "Re-pair", not the update guidance a version block gets.
-  blockedReason?: RuntimeHostBlockedReason
-  // A VM-backed host's lifecycle explains suspended/waking/resume-failed without a transport fault.
-  vmState?: ExecutionHostVmState
-  connectionStatus?: SshConnectionStatus
-  collapsed: boolean
-  count: number
-}
-
-export type HostSectionRow = Row | HostHeaderRow
-
-export type HostSectionOption = {
-  id: ExecutionHostId
-  kind: ExecutionHostKind
-  label: string
-  isDefaultLocalLabel?: boolean
-  detail: string
-  health: ExecutionHostHealth
-  compatibility?: RuntimeCompatVerdict
-  blockedReason?: RuntimeHostBlockedReason
-  vmState?: ExecutionHostVmState
-  connectionStatus?: SshConnectionStatus
-}
+export type { HostHeaderRow, HostSectionOption, HostSectionRow } from './host-section-row-types'
 
 function getRowHostId(row: Row, defaultHostId: ExecutionHostId): ExecutionHostId | null {
   switch (row.type) {
@@ -132,9 +93,10 @@ export function addHostSectionRows(args: {
   // Projects remain primary in the default view; explicit host filters retain operational host headers.
   preferProjectGrouping?: boolean
 }): HostSectionRow[] {
-  const visibleHostIds =
-    args.visibleWorkspaceHostIds ??
-    (args.workspaceHostScope === ALL_EXECUTION_HOSTS_SCOPE ? null : [args.workspaceHostScope])
+  const visibleHostIds = getVisibleSidebarHostIds(
+    args.visibleWorkspaceHostIds,
+    args.workspaceHostScope
+  )
   if (
     args.preferProjectGrouping &&
     args.workspaceHostScope === ALL_EXECUTION_HOSTS_SCOPE &&
@@ -185,10 +147,20 @@ export function addHostSectionRows(args: {
     }
   }
 
+  // Why: path keys join worktree ids, so build them once per pending path and host, not per row.
+  const pendingPathByHostId = new Map<
+    ExecutionHostId,
+    { pending: readonly Row[]; rows: Extract<Row, { type: 'header' }>[]; keys: string[] }
+  >()
   const pushHostRow = (row: Row, rowHostId: ExecutionHostId): void => {
     const hostRows = rowsByHostId.get(rowHostId) ?? []
-    const localizedPendingRows = localizePendingRowsForHost(pendingRows, rowHostId)
-    const path = localizedPendingRows.map(getPendingRowKey)
+    let pendingPath = pendingPathByHostId.get(rowHostId)
+    if (pendingPath?.pending !== pendingRows) {
+      const rows = localizePendingRowsForHost(pendingRows, rowHostId)
+      pendingPath = { pending: pendingRows, rows, keys: rows.map(getPendingRowKey) }
+      pendingPathByHostId.set(rowHostId, pendingPath)
+    }
+    const { rows: localizedPendingRows, keys: path } = pendingPath
     const emitted = emittedPathByHostId.get(rowHostId) ?? []
     let shared = 0
     while (shared < path.length && path[shared] === emitted[shared]) {
@@ -283,6 +255,7 @@ export function addHostSectionRows(args: {
       hostId: host.id,
       kind: host.kind,
       label: host.label,
+      sidebarAppearance: host.sidebarAppearance,
       isDefaultLocalLabel: host.isDefaultLocalLabel,
       detail: host.detail,
       health: host.health,
@@ -290,6 +263,7 @@ export function addHostSectionRows(args: {
       ...(host.blockedReason ? { blockedReason: host.blockedReason } : {}),
       ...(host.vmState ? { vmState: host.vmState } : {}),
       connectionStatus: host.connectionStatus,
+      ...(host.mark ? { mark: host.mark } : {}),
       collapsed,
       count: countWorkspaceRows(hostRows)
     })

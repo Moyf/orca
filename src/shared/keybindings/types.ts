@@ -87,6 +87,10 @@ export type KeybindingActionId =
   | 'tab.openQuickCommandsMenu'
   | 'browser.find'
   | 'chat.find'
+  | 'chat.openModelPicker'
+  | 'chat.modelPreset1'
+  | 'chat.modelPreset2'
+  | 'chat.modelPreset3'
   | 'browser.back'
   | 'browser.forward'
   | 'browser.reload'
@@ -161,6 +165,10 @@ export type KeybindingFileSnapshot = {
   commonOverrides: KeybindingOverrides
   platformOverrides: Partial<Record<KeybindingPlatform, KeybindingOverrides>>
   diagnostics: KeybindingFileDiagnostic[]
+  /** Published with `overrides` so readers never pair this predicate with another map; absent = inactive. */
+  floatingWorkspaceShortcutsActive?: boolean
+  /** Increases with every publish from one source; readers drop a snapshot older than one they applied. */
+  generation?: number
 }
 
 export type PlatformBindings = {

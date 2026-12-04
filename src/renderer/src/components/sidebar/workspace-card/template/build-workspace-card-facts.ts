@@ -1,10 +1,12 @@
-import { getWorkspaceAttachments } from '../../../../../../shared/workspace-attachments/workspace-attachments'
+import { getReadonlyWorkspaceAttachments } from '../../../../../../shared/workspace-attachments/workspace-attachments'
 import type { WorktreeCardProperty } from '../../../../../../shared/ui-chrome/ui-chrome-types'
 import type {
   WorkspaceCardFacts,
   WorkspaceCardShowOptions
 } from '../../../../../../shared/workspace-cards/workspace-card-facts'
 import type { WorktreeCardController } from '../controller/use-worktree-card-controller'
+
+const EMPTY_LABEL_IDS: readonly string[] = []
 
 const showOptionsCache = new WeakMap<readonly WorktreeCardProperty[], WorkspaceCardShowOptions>()
 
@@ -59,7 +61,8 @@ export function buildWorkspaceCardFacts(card: WorktreeCardController): Workspace
         typeof worktree.firstAgentMessageRenameError === 'string' &&
         worktree.firstAgentMessageRenameError.length > 0,
       removalError: worktree.removalError || null,
-      comment: worktree.comment
+      comment: worktree.comment,
+      labelIds: worktree.labelIds ?? EMPTY_LABEL_IDS
     },
     repo: repo ? { id: repo.id, name: repo.displayName, ssh: Boolean(repo.connectionId) } : null,
     host: {
@@ -94,7 +97,7 @@ export function buildWorkspaceCardFacts(card: WorktreeCardController): Workspace
       pending: card.reviewChecks.pending
     },
     links: {
-      count: getWorkspaceAttachments(worktree).length,
+      count: getReadonlyWorkspaceAttachments(worktree).length,
       issue: Boolean(card.hoverIssue),
       linearIssue: Boolean(card.hoverLinearIssue),
       jiraIssue: Boolean(card.hoverJiraIssue)
@@ -133,6 +136,6 @@ export function buildWorkspaceCardFacts(card: WorktreeCardController): Workspace
       detailsRow: card.settings?.worktreeCardDetailsRow !== false,
       agentRows: card.agentActivityDisplayMode === 'compact' ? 'compact' : 'full'
     },
-    env: { projectGroups: card.projectGroups.length > 0 }
+    env: { projectGroups: card.hasProjectGroups }
   }
 }

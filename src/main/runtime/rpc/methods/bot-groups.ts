@@ -11,6 +11,7 @@ import {
 } from '../../../../shared/bots/bot-group'
 import { runtimeBotGroups } from '../../../bots/bot-group-runtime'
 import { defineMethod, type RpcContext } from '../core'
+import { removeDeletedBotGroupFromSidebar } from './bots-sidebar-folders'
 
 /** Rooms are run by their human owner, on the desktop or a paired device. */
 export function assertBotGroupOwner(context: Pick<RpcContext, 'caller'>): void {
@@ -69,6 +70,7 @@ export const BOT_GROUP_METHODS = [
     params: BotGroupReorder,
     handler: (params, context) => {
       assertBotGroupOwner(context)
+      context.runtime.bots.assertEnabled()
       const groups = runtimeBotGroups(context.runtime)
       groups.store.get(params.groupId)
       groups.store.setSidebarOrder(params.groupId, params.sidebarOrder)
@@ -82,6 +84,7 @@ export const BOT_GROUP_METHODS = [
     params: BotGroupRead,
     handler: async (params, context) => {
       assertBotGroupOwner(context)
+      context.runtime.bots.assertEnabled()
       return runtimeBotGroups(context.runtime).read(
         params.groupId,
         params.beforeSequence,
@@ -123,6 +126,7 @@ export const BOT_GROUP_METHODS = [
     params: BotGroupNewThread,
     handler: async (params, context) => {
       assertBotGroupOwner(context)
+      context.runtime.bots.assertEnabled()
       return runtimeBotGroups(context.runtime).newThread(params.groupId)
     }
   }),
@@ -132,6 +136,7 @@ export const BOT_GROUP_METHODS = [
     params: BotGroupRenameThread,
     handler: async (params, context) => {
       assertBotGroupOwner(context)
+      context.runtime.bots.assertEnabled()
       return { group: await runtimeBotGroups(context.runtime).renameThread(params) }
     }
   }),
@@ -142,6 +147,7 @@ export const BOT_GROUP_METHODS = [
     handler: async (params, context) => {
       assertBotGroupOwner(context)
       await runtimeBotGroups(context.runtime).delete(params.groupId)
+      removeDeletedBotGroupFromSidebar(context.runtime, params.groupId)
       return { deleted: true }
     }
   })

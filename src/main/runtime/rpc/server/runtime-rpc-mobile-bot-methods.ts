@@ -58,6 +58,7 @@ export const MOBILE_BOT_RPC_METHODS = [
   'bots.groups.send',
   'bots.groups.stop',
   'bots.groups.update',
+  'bots.groups.move',
   'bots.import.sources',
   'bots.items.owner.comment',
   'bots.items.owner.list',
@@ -71,6 +72,12 @@ export const MOBILE_BOT_RPC_METHODS = [
   'bots.linear.state',
   'bots.linear.unlink',
   'bots.list',
+  'bots.folders.create',
+  'bots.folders.delete',
+  'bots.folders.list',
+  'bots.folders.move',
+  'bots.folders.place',
+  'bots.folders.rename',
   'bots.lookAround.lookNow',
   'bots.lookAround.set',
   'bots.memory.edit',
@@ -129,7 +136,9 @@ export const MOBILE_BOT_RPC_METHODS = [
   'google.client.import',
   'google.default.set',
   'google.disconnect',
-  // Its page opens in Orca's browser on the host, whose own loopback takes the return; no paste-back.
+  // Pasted back only when nothing could show its page in Orca's browser (CONNECTOR_SIGN_IN_ON_PHONE_RUNTIME_CAPABILITY).
+  'google.finishSignIn',
+  // Its page opens in Orca's browser on the host, whose own loopback takes the return.
   'google.signIn.cancel',
   'google.signIn.start',
   'google.signIn.wait',

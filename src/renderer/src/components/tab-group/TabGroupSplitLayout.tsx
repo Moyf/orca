@@ -1,3 +1,4 @@
+import { CurrentSideChatPanePlacement } from './CurrentSideChatPanePlacement'
 import type { TabGroupLayoutNode } from '../../../../shared/workspace-layout/tab-groups/tab-types'
 import { TabGroupSplitNodeTree } from './TabGroupSplitNodeTree'
 import { WorkspaceTabDragLayer } from './WorkspaceTabDragLayer'
@@ -21,7 +22,7 @@ export default function TabGroupSplitLayout({
         /* Keep the 4px drag strip outside resize panes to align the 36px header; the wrapper owns the single sidebar seam. */
         <div
           ref={setDragRootNode}
-          className="workspace-sidebar-seam flex flex-col flex-1 min-w-0 min-h-0 overflow-hidden border-l border-border"
+          className="workspace-sidebar-seam flex flex-col flex-1 min-w-0 min-h-0 overflow-hidden border-l border-worktree-sidebar-border"
         >
           <div
             className="workspace-tab-drag-strip h-[4px] shrink-0 bg-tab-bar"
@@ -37,6 +38,7 @@ export default function TabGroupSplitLayout({
               hoveredTabInsertion={hoveredTabInsertion}
             />
           </div>
+          {isWorktreeActive ? <CurrentSideChatPanePlacement worktreeId={worktreeId} /> : null}
           {isWorktreeActive ? <BotHomeChat workspaceId={worktreeId} /> : null}
         </div>
       )}

@@ -5,7 +5,6 @@ export type CodexStructuredPermissionPolicy =
   | {
       approvalPolicy: 'never'
       sandbox: 'danger-full-access'
-      approvalsReviewer: CodexApprovalsReviewer
     }
   | {
       approvalPolicy: 'on-request'
@@ -13,15 +12,15 @@ export type CodexStructuredPermissionPolicy =
       approvalsReviewer: CodexApprovalsReviewer
     }
   | {
-      approvalPolicy: 'on-request'
+      approvalPolicy: 'on-request' | 'never'
       sandbox: 'read-only'
       approvalsReviewer: CodexApprovalsReviewer
     }
 
+// No reviewer: `never` asks no one, and an explicit one fails a managed reviewer requirement.
 const FULL_ACCESS_POLICY = {
   approvalPolicy: 'never',
-  sandbox: 'danger-full-access',
-  approvalsReviewer: 'user'
+  sandbox: 'danger-full-access'
 } as const
 
 // Explicit fields prevent inheriting permissive config or previous thread policies.
@@ -43,6 +42,9 @@ const AUTO_POLICY = {
 export function codexStructuredPermissionPolicy(
   mode: AgentChatPermissionMode
 ): CodexStructuredPermissionPolicy {
+  if (mode === 'read-only') {
+    return { approvalPolicy: 'never', sandbox: 'read-only', approvalsReviewer: 'user' }
+  }
   return mode === 'full-access' ? FULL_ACCESS_POLICY : mode === 'auto' ? AUTO_POLICY : ASK_POLICY
 }
 

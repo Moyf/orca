@@ -7,7 +7,9 @@ import type {
   MobileBotChatLineFacts,
   MobileBotChatPagingFacts,
   MobileBotChatRowFacts,
+  MobileBotFolderRowFacts,
   MobileBotGroupRowFacts,
+  MobileBotMemberRowFacts,
   MobileBotRowFacts
 } from '../../bots/host-bot-row-facts'
 
@@ -61,13 +63,21 @@ export type WorktreeRowView = WorktreeHostContextView & {
   botFacts?: MobileBotRowFacts
   /** Set on a group's hidden home row, which the Bots section draws as the room. */
   botGroupFacts?: MobileBotGroupRowFacts
+  /** A named Bot folder, drawn over its first visible descendant's row. */
+  botFolder?: MobileBotFolderRowFacts
+  /** A second room membership, drawn as a compact link to the bot. */
+  botMember?: MobileBotMemberRowFacts
+  /** Indentation inside the Bots tree, in addition to a bot's chats' own depth. */
+  botTreeDepth?: number
   botWorkspace?: true
   /** A bot or group row after the first in the Bots list, which draws its own divider above. */
   botDivider?: true
   /** A bot's chat row in the Bots list, drawn over its bot's home row. */
   botChat?: MobileBotChatRowFacts
-  /** A chat's worker paging row ("Show 8 more workers · Show fewer"), drawn over its bot's home row. */
+  /** A chat's worker paging row ("Show N more workers · Show fewer"), drawn over its bot's home row. */
   botChatPaging?: MobileBotChatPagingFacts
+  /** The Bots list's "Show {n} more" row after its first bots, drawn over the first bot's home row. */
+  botsShowMore?: { hidden: number }
   /** A bot worker's workspace under its chat, drawn as one line. */
   botChatLine?: MobileBotChatLineFacts
   /** Drawn faded, as a paused bot and its workspaces are. */

@@ -9,6 +9,10 @@ import { HostSectionHeaderMenu } from './HostSectionHeaderMenu'
 import { stopRepoHeaderMenuEvent } from './header-event-guards'
 import { getHostHeaderDetail } from './host-header-detail'
 import { getVmStateLabel, VmStateIcon } from '../../workspace-card/surface/WorktreeCardVmStateBadge'
+import type { HostMarkAppearance } from '../../../../../../shared/execution-host/appearance/host-mark-appearance'
+import { solidMarkColors } from '../../../../../../shared/appearance/mark-color'
+import { HostMark } from '../../host-mark/HostMark'
+import { HostSidebarIcon } from '../../host-lifecycle/HostSidebarIcon'
 
 function SectionMetricsBadge({ count }: { count: number }): React.JSX.Element {
   const t = useTranslate()
@@ -55,10 +59,12 @@ function HostHeaderHealthIcon({
 /** A VM host's server glyph with its lifecycle as a corner badge, like an avatar's status dot. */
 function VmHostIcon({
   state,
-  muted
+  muted,
+  mark
 }: {
   state: NonNullable<HostHeaderRow['vmState']>
   muted: boolean
+  mark?: HostMarkAppearance
 }): React.JSX.Element {
   const t = useTranslate()
   const label = getVmStateLabel(state, t)
@@ -66,14 +72,22 @@ function VmHostIcon({
     <Tooltip>
       <TooltipTrigger asChild>
         <span
-          className="relative inline-flex size-3.5 shrink-0"
+          // Why: the tile is wider than the glyph; a 14px wrapper puts the badge over its colon.
+          className={cn('relative inline-flex shrink-0', mark ? 'h-3.5 w-[19px]' : 'size-3.5')}
           data-host-header-vm-state={state}
           aria-label={label}
           role="img"
         >
-          <Server
-            className={cn('size-3.5', muted ? 'text-muted-foreground/80' : 'text-muted-foreground')}
-          />
+          {mark ? (
+            <HostMark mark={mark} />
+          ) : (
+            <Server
+              className={cn(
+                'size-3.5',
+                muted ? 'text-muted-foreground/80' : 'text-muted-foreground'
+              )}
+            />
+          )}
           {/* The ring in the sidebar color cuts the badge out of the glyph so it reads at 8px. */}
           <span className="absolute -right-1 -bottom-1 inline-flex size-2.5 items-center justify-center rounded-full bg-worktree-sidebar ring-1 ring-worktree-sidebar">
             <VmStateIcon state={state} sizeClassName="size-2" />
@@ -84,6 +98,35 @@ function VmHostIcon({
         {label}
       </TooltipContent>
     </Tooltip>
+  )
+}
+
+function SelectedHostIcon({
+  name,
+  mark
+}: {
+  name: React.ComponentProps<typeof HostSidebarIcon>['name']
+  mark?: HostMarkAppearance
+}): React.JSX.Element {
+  if (!mark) {
+    return <HostSidebarIcon name={name} className="size-3.5 text-muted-foreground" />
+  }
+  const light = solidMarkColors(mark.color, 'light')
+  const dark = solidMarkColors(mark.color, 'dark')
+  const colors: React.CSSProperties & Record<`--host-mark-${string}`, string> = {
+    '--host-mark-bg-light': light.background,
+    '--host-mark-bg-dark': dark.background,
+    '--host-mark-fg-light': light.foreground,
+    '--host-mark-fg-dark': dark.foreground
+  }
+  return (
+    <span
+      aria-hidden
+      className="inline-flex h-3.5 w-[19px] items-center justify-center rounded-[4px] bg-(--host-mark-bg-light) text-(--host-mark-fg-light) dark:bg-(--host-mark-bg-dark) dark:text-(--host-mark-fg-dark)"
+      style={colors}
+    >
+      <HostSidebarIcon name={name} className="size-3" />
+    </span>
   )
 }
 
@@ -104,6 +147,11 @@ export function HostSectionHeader({
   // A suspended VM is asleep on purpose: muted like disconnected, but never an error.
   const isSuspended = row.health === 'suspended'
   const detail = getHostHeaderDetail(row, t)
+  const appearance = row.sidebarAppearance
+  const iconOnly = appearance?.displayMode === 'icon-only'
+  const nameOnly = appearance?.displayMode === 'name-only'
+  const useSelectedIcon = appearance?.displayMode === 'icon-label' || iconOnly
+  const displayLabel = translateHostDisplayLabel(row)
   return (
     <div className="px-2 pt-1">
       {/* Why: outlined card + server glyph marks hosts as machines, not mere groups. */}
@@ -112,6 +160,7 @@ export function HostSectionHeader({
         tabIndex={0}
         data-host-header-drag-id={row.hostId}
         aria-expanded={!row.collapsed}
+        aria-label={iconOnly ? displayLabel : undefined}
         className={cn(
           'group/host-header flex h-8 w-full cursor-pointer items-center gap-2 rounded-md border px-2 text-left transition-all',
           onDragPointerDown && 'cursor-grab active:cursor-grabbing',
@@ -131,8 +180,22 @@ export function HostSectionHeader({
           }
         }}
       >
-        {row.vmState ? (
-          <VmHostIcon state={row.vmState} muted={isSuspended} />
+        {nameOnly ? null : useSelectedIcon && appearance ? (
+          <Tooltip>
+            <TooltipTrigger asChild>
+              <span className="inline-flex shrink-0 items-center justify-center">
+                <SelectedHostIcon name={appearance.icon} mark={row.mark} />
+              </span>
+            </TooltipTrigger>
+            <TooltipContent side="bottom" sideOffset={6}>
+              {displayLabel}
+            </TooltipContent>
+          </Tooltip>
+        ) : row.vmState ? (
+          <VmHostIcon state={row.vmState} muted={isSuspended} mark={row.mark} />
+        ) : row.mark ? (
+          // Why: keep the host's identity while offline; the muted row already says it is down.
+          <HostMark mark={row.mark} className={isDisconnected ? 'opacity-50' : undefined} />
         ) : isDisconnected ? (
           <ServerOff className="size-3.5 shrink-0 text-muted-foreground/80" />
         ) : (
@@ -141,14 +204,16 @@ export function HostSectionHeader({
         {row.vmState ? null : <HostHeaderHealthIcon health={row.health} />}
         {/* Why: badge hugs the label (like repo headers) instead of floating by the hover controls. */}
         <div className="flex min-w-0 flex-1 items-center gap-1.5">
-          <span
-            className={cn(
-              'min-w-0 truncate text-[12px] font-semibold leading-4',
-              isDisconnected || isSuspended ? 'text-muted-foreground' : 'text-foreground'
-            )}
-          >
-            {translateHostDisplayLabel(row)}
-          </span>
+          {!iconOnly ? (
+            <span
+              className={cn(
+                'min-w-0 truncate text-[12px] font-semibold leading-4',
+                isDisconnected || isSuspended ? 'text-muted-foreground' : 'text-foreground'
+              )}
+            >
+              {displayLabel}
+            </span>
+          ) : null}
           {detail ? (
             <span
               className={cn(

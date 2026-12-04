@@ -1,6 +1,6 @@
 import React, { useCallback, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { callBotRpc } from '@/lib/bot-hosts'
-import { useFloatingProjectGroupHeaderDrag } from '@/components/sidebar/worktree-list/drag/use-floating-project-group-header-drag'
+import { useProjectGroupHeaderDrag } from '@/components/sidebar/worktree-list/drag/project-group-header-drag'
 import { getProjectGroupHeaderDragBucketKey } from '@/components/sidebar/worktree-list/drag/project-group-header-drop'
 import { WorktreeSidebarDropIndicator } from '@/components/sidebar/worktree-list/drag/WorktreeSidebarDropIndicator'
 import { SidebarSectionHeader } from '@/components/sidebar/SidebarSectionHeader'
@@ -21,7 +21,8 @@ import { useBotGroupDelete } from './use-bot-group-delete'
 import { findBotGroupRoom, type BotGroup } from '../../../../shared/bots/bot-group'
 import { BotSidebarNewMenu } from './BotSidebarNewMenu'
 import { BotSidebarOptionsMenu } from './BotSidebarOptionsMenu'
-import { useBotSidebarArrangement } from './use-bot-sidebar-arrangement'
+import { getFolderWorkspaceHostIdentity } from '../../../../shared/folder-workspaces/folder-workspace-worktree'
+import { useBotHomeWorkers, useBotSidebarArrangement } from './use-bot-sidebar-arrangement'
 import { botErrorMessage } from './bot-presentation'
 
 import {
@@ -39,8 +40,10 @@ import { useBotsSidebarReveal } from './bots-sidebar-reveal'
 import { BotsRevealProvider } from './bots-sidebar-reveal-context'
 import { SidebarBotsEmptyState } from './SidebarBotsEmptyState'
 import { BotSidebarVirtualRows } from './BotSidebarVirtualRows'
+import { getBotSidebarGroupEndIndices } from '../../../../shared/bots/bot-sidebar-folder-rows'
 import { botSidebarVirtualScrollers } from './bot-sidebar-virtual-scroll'
 import { BotFolderDialogs, type BotFolderDialogState } from './BotFolderDialogs'
+import { summarizeBotSidebarFolders } from './bot-sidebar-folder-summary'
 import { BotGroupMoveDialog } from './BotGroupMoveDialog'
 import { getBotSidebarGroupFoldKey } from '../../../../shared/bots/bot-sidebar-group-parents'
 import { useBotSidebarFolderRows } from './use-bot-sidebar-folder-rows'
@@ -68,6 +71,7 @@ export function SidebarBotsSection({
   )
   const groups = useBotGroups()
   const folderWorkspaces = useBotHomeWorkspaces(bots, groups)
+  const botSidebarFolders = useAppStore((s) => s.botSidebarFolders)
   const activeRoomId = useAppStore(selectActiveBotGroupRoomId)
   const activeGroup = activeRoomId ? findBotGroupRoom(groups, activeRoomId)?.group : undefined
   const activeGroupId = activeGroup ? botSidebarEntryKey(activeGroup) : null
@@ -94,7 +98,20 @@ export function SidebarBotsSection({
     () => getHostKeyedBotSidebarEntries(bots, groups, folderWorkspaces),
     [bots, groups, folderWorkspaces]
   )
-  const entries = useBotSidebarArrangement(savedEntries)
+  // Compute home & worker statuses once and share across sorting and folded preview.
+  const savedHomes = useMemo(() => savedEntries.map((entry) => entry.home), [savedEntries])
+  const savedHomeWorkers = useBotHomeWorkers(savedHomes)
+  const homeWorkersByHostIdentity = useMemo(
+    () =>
+      new Map(
+        savedHomes.map((home, index) => [
+          getFolderWorkspaceHostIdentity(home),
+          savedHomeWorkers[index]!
+        ])
+      ),
+    [savedHomes, savedHomeWorkers]
+  )
+  const entries = useBotSidebarArrangement(savedEntries, savedHomeWorkers)
   const { treeRows, botIdsByBucket, dragItemById, memberKeysByGroup, groupsByMember, hasFolders } =
     useBotSidebarFolderRows(entries, groups)
   const membersByGroup = useMemo(() => {
@@ -118,6 +135,7 @@ export function SidebarBotsSection({
     [entries]
   )
   const hasEntries = savedEntries.length > 0
+  const cardHidden = useAppStore((s) => s.settings?.botsOnboardingCardHidden === true)
   // Folds even while empty, so the onboarding card can be put away. A fold landing mid-search
   // (another writer) still leaves the results showing until the search ends.
   const collapsed = savedCollapsed && !searchOpen
@@ -126,7 +144,20 @@ export function SidebarBotsSection({
     setNewMenuOpen(false)
   }
   const collapseAll = useBotCollapseAll(entries, savedEntries)
-  const facts = useBotPreviewFacts(rows)
+  const facts = useBotPreviewFacts(rows, homeWorkersByHostIdentity)
+  const factsByEntryKey = useMemo(
+    () => new Map(rows.map((row, index) => [botSidebarEntryKey(row.bot), facts[index]!])),
+    [rows, facts]
+  )
+  const folderSummaries = useMemo(
+    () =>
+      summarizeBotSidebarFolders(
+        botSidebarFolders.folders,
+        botSidebarFolders.placements,
+        factsByEntryKey
+      ),
+    [botSidebarFolders.folders, botSidebarFolders.placements, factsByEntryKey]
+  )
   const preview = summarizeBotPreview(facts)
   const commitOrder = useCallback(
     (id: string, sidebarOrder: number) => {
@@ -149,7 +180,9 @@ export function SidebarBotsSection({
     },
     [entries]
   )
-  const drag = useFloatingProjectGroupHeaderDrag({
+  const groupEndIndices = useMemo(() => getBotSidebarGroupEndIndices(treeRows), [treeRows])
+  // The virtual list lays out descendants separately, so keep branches in place until the drop.
+  const drag = useProjectGroupHeaderDrag({
     sidebarProjectGroupHeaderIdsByBucket: botIdsByBucket,
     projectGroupById: dragItemById,
     onCommitProjectGroupTabOrder: commitOrder,
@@ -272,17 +305,17 @@ export function SidebarBotsSection({
                 </div>
               )
             ) : treeRows.length === 0 ? (
-              collapsed ? null : (
+              collapsed || cardHidden ? null : (
                 <SidebarBotsEmptyState onNewBot={openNewBot} />
               )
             ) : collapsed ? null : (
               <>
                 <BotSidebarVirtualRows
                   entries={treeRows}
-                  listRef={listRef}
                   draggingId={drag.state.draggingGroupId}
                   revealId={pendingRenameKey ?? reveal.request?.target.entryKey}
-                  renderEntry={(row) => {
+                  groupEndIndices={draggable ? groupEndIndices : undefined}
+                  renderEntry={(row, _index, sectionBottom) => {
                     const entryDrag: BotSidebarEntryDrag | undefined =
                       draggable && row.kind === 'entry'
                         ? {
@@ -291,8 +324,7 @@ export function SidebarBotsSection({
                             }),
                             index: row.bucketIndex,
                             dragging: drag.state.draggingGroupId === row.id,
-                            settling: drag.state.draggingGroupId !== null,
-                            offset: drag.state.previewOffsetsById?.get(row.id) ?? 0,
+                            sectionBottom,
                             onPointerDown: (event) => drag.onHandlePointerDown(event, row.id)
                           }
                         : undefined
@@ -322,6 +354,7 @@ export function SidebarBotsSection({
                           setPendingRenameKey((current) => (current === id ? null : current))
                         }
                         canMoveBot={hasFolders || groupsByMember.has(row.id)}
+                        folderSummaries={folderSummaries}
                       />
                     )
                   }}

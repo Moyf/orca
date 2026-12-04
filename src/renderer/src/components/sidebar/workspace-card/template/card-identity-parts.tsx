@@ -35,7 +35,6 @@ import {
   WorktreeCardConflictBadge,
   WorktreeCardFolderPath
 } from '../metadata/worktree-card-meta-items'
-import { shouldBeginWorktreeRename } from '../controller/worktree-card-model'
 import { WorktreeHostContextBadge } from '../host/WorktreeHostContextBadge'
 import { WorktreeTitleInlineRename } from '../identity/WorktreeTitleInlineRename'
 import {
@@ -43,6 +42,7 @@ import {
   WorktreeCardTitleStatus
 } from '../surface/worktree-card-title-status'
 import { cardElement } from './card-template-compiler'
+import { WorktreeCardLabels } from '../../workspace-labels/WorktreeCardLabels'
 
 type Card = WorktreeCardController
 const part = cardElement<Card>
@@ -57,7 +57,7 @@ function CardTitle({
   props: Readonly<Record<string, unknown>>
   card: Card
 }): React.JSX.Element {
-  const { affiliateListMode, worktree } = card
+  const { affiliateListMode } = card
   // Bold and the unread dot are one signal: any unread the card speaks for, its own or a hidden one.
   const rolledUpUnread = useWorktreeCardRolledUpUnread()
   return (
@@ -71,10 +71,7 @@ function CardTitle({
       titleWrapper={props.tooltip === false ? withoutTitleTooltip : undefined}
       onEditingChange={affiliateListMode ? undefined : card.setTitleRenaming}
       onRename={card.handleRenameTitle}
-      beginEditing={
-        !affiliateListMode &&
-        shouldBeginWorktreeRename(card.renamingWorktreeId, worktree.id, card.renameRowKey)
-      }
+      beginEditing={!affiliateListMode && card.shouldBeginRename}
       onBeginEditingConsumed={
         affiliateListMode ? undefined : () => card.setRenamingWorktreeId(null)
       }
@@ -137,6 +134,7 @@ export const CARD_IDENTITY_PARTS = {
     <WorktreeCardRuntimeHostMark
       disconnected={card.isRuntimeDisconnected}
       hostLabel={card.runtimeHostLabel}
+      mark={card.hostMark}
     />
   )),
   RenameError: part([], (_props, _children, card) =>
@@ -183,6 +181,9 @@ export const CARD_IDENTITY_PARTS = {
     <CardHostBadge card={card} label={typeof props.label === 'string' ? props.label : ''} />
   )),
   Branch: part(['tooltip'], (props, _children, card) => sidebarLabel(card.branch, props.tooltip)),
+  Labels: part([], (_props, _children, { worktree }) =>
+    worktree.labelIds?.length ? <WorktreeCardLabels labelIds={worktree.labelIds} /> : null
+  ),
   IdentityLabel: part(['tooltip'], (props, _children, card) =>
     card.identityDisplay ? sidebarLabel(card.identityDisplay, props.tooltip) : null
   ),

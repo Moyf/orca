@@ -187,7 +187,7 @@ export function BotGroupPanelHeader({
           {(compact) =>
             members.length > 0
               ? line(compact)
-              : t('bots.groups.panel.noMembers', 'No bots in this group')
+              : t('bots.groups.panel.noMembers', 'No bots in this group chat')
           }
         </BotPanelHostLine>
       </div>

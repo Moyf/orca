@@ -59,6 +59,7 @@ export type AgentSessionAttachParams = {
     withAdmission: <T>(run: () => Promise<T>) => Promise<T>
     historyOrigin?: NativeCopyOrigin
   }
+  sideChat?: AgentSessionRecord['sideChat']
   options?: Readonly<Record<string, string>>
   /** Exclude tab placement from conversation identity/fingerprints. */
   surfaceTabId?: string
@@ -71,6 +72,7 @@ export type AgentSessionAttachParams = {
     /** Omit only for exact replay of an already-imported journal. */
     transcriptPath?: string
     source?: AdoptedTranscriptSource
+    historyOrigin?: NativeCopyOrigin
     /** The source conversation's title; derived, so not part of the attach fingerprint. */
     conversationName?: string
   }
@@ -206,6 +208,7 @@ export function reserveRequestFor(input: {
   fingerprint: string
   now: number
   models?: Parameters<AgentSessionRecordStore['reserveOwner']>[0]['models']
+  userConversationName?: string
 }): Parameters<AgentSessionRecordStore['reserveOwner']>[0] {
   const { params, authority } = input
   return {
@@ -213,6 +216,7 @@ export function reserveRequestFor(input: {
     location: params.location,
     provider: params.provider,
     accountHome: params.accountHome,
+    ...(params.sideChat ? { sideChat: params.sideChat } : {}),
     ...(params.options ? { options: params.options, models: input.models } : {}),
     ...(params.envelope.expectedRuntimeFence === null && params.surfaceTabId
       ? { surfaceTabId: params.surfaceTabId }
@@ -226,7 +230,9 @@ export function reserveRequestFor(input: {
           adoptedHandleLink: adoptedProviderHandleLink(params.adopt.providerHandle, input.now)
         }
       : {}),
-    conversationName: params.adopt?.conversationName,
+    ...(input.userConversationName === undefined
+      ? { conversationName: params.adopt?.conversationName }
+      : { conversationName: input.userConversationName, conversationNameSource: 'user' }),
     expectedFence: params.envelope.expectedRuntimeFence,
     spawnToken: authority.spawnToken,
     claimKeyId: authority.claimKeyId,

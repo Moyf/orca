@@ -1,10 +1,12 @@
 import { rowsBesideStreamedText } from '../../../../../../shared/agent-session/view/structured-agent-session-streamed-text-rows'
-import { useCallback, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useLayoutEffect, useMemo, useRef } from 'react'
+import { useNativeChatViewGuard } from '../../pane/ownership/native-chat-view-memory'
 import { useHostStructuredAgent } from '@/runtime/native-chat/agent-catalogs/use-host-structured-agent'
 import { useStructuredAgentSessionHostCapabilityState } from '@/runtime/native-chat/host-capabilities/structured-agent-session-host-capability'
 import {
   AGENT_SESSION_CREATE_FORK_RUNTIME_CAPABILITY,
-  AGENT_SESSION_CREATE_FORK_ORIGINAL_RUNTIME_CAPABILITY
+  AGENT_SESSION_CREATE_FORK_ORIGINAL_RUNTIME_CAPABILITY,
+  AGENT_SESSION_CREATE_CURRENT_FORK_RUNTIME_CAPABILITY
 } from '../../../../../../shared/agent-session/lifecycle/operations/agent-session-create-capabilities'
 import {
   agentSessionContextFloorSequence,
@@ -33,6 +35,7 @@ import {
   type NativeChatForkOutcome,
   type NativeChatSideChatRequest
 } from '@/components/native-chat/messages/actions/native-chat-fork-launch'
+import { openCurrentSideChat } from '@/components/native-chat/messages/actions/current-side-chat-launch'
 import type { NativeChatStructuredViewProps } from '@/components/native-chat/native-chat-view-types'
 import { beginNativeChatSideChatPlacement } from '@/components/native-chat/messages/actions/native-chat-side-chat-placement'
 import {
@@ -59,6 +62,8 @@ export type NativeChatForkSurface = NativeChatForkRowAction & {
   contextFloorSequence: number
   forkableItemIds: ReadonlySet<string>
   inheritedThroughSequence?: number
+  /** The provider can fork the currently running conversation without a settled reply. */
+  requestCurrent?: (side?: NativeChatSideChatRequest) => Promise<NativeChatForkOutcome | undefined>
   /** Handed to offered rows, so a change in which rows offer it re-renders only those rows. */
   rowAction: NativeChatForkRowAction
 }
@@ -87,6 +92,10 @@ export function useNativeChatFork(input: {
     input.target,
     AGENT_SESSION_CREATE_FORK_RUNTIME_CAPABILITY
   )
+  const currentForkHost = useStructuredAgentSessionHostCapabilityState(
+    input.target,
+    AGENT_SESSION_CREATE_CURRENT_FORK_RUNTIME_CAPABILITY
+  )
   const inheritedOriginalHost = useStructuredAgentSessionHostCapabilityState(
     input.target,
     AGENT_SESSION_CREATE_FORK_ORIGINAL_RUNTIME_CAPABILITY,
@@ -105,14 +114,18 @@ export function useNativeChatFork(input: {
   })
   // Reserved at the click, before any await, so a second click never starts a second fork.
   const inFlight = useRef(false)
-  const [pendingItemId, setPendingItemId] = useState<string | null>(null)
+  // Kept with the chat tab and its conversation: a view released mid-fork returns still waiting on it.
+  const [pendingItemId, setPendingItemId, readPending] = useNativeChatViewGuard<string | null>(
+    'fork-pending',
+    null
+  )
   const request = useCallback(
     (
       throughItemId: string,
       side?: NativeChatSideChatRequest
     ): Promise<NativeChatForkOutcome | undefined> => {
       const { agent, sessionId, tabId, target, worktreeId } = latest.current
-      if (inFlight.current || !worktreeId || !isTuiAgent(agent)) {
+      if (inFlight.current || readPending() !== null || !worktreeId || !isTuiAgent(agent)) {
         return Promise.resolve(undefined)
       }
       inFlight.current = true
@@ -147,7 +160,17 @@ export function useNativeChatFork(input: {
           setPendingItemId(null)
         })
     },
-    []
+    [readPending, setPendingItemId]
+  )
+  const requestCurrent = useCallback(
+    (side?: NativeChatSideChatRequest) => {
+      const { worktreeId, tabId } = latest.current
+      if (currentForkHost !== 'supported' || !registered?.capabilities.currentFork || !worktreeId) {
+        return Promise.resolve(undefined)
+      }
+      return openCurrentSideChat(worktreeId, tabId, side)
+    },
+    [currentForkHost, registered]
   )
   // The floor and inventory read no reply text, so they hold while a reply streams.
   const structure = rowsBesideStreamedText(input.items)
@@ -175,7 +198,7 @@ export function useNativeChatFork(input: {
     forkableRef.current = forkableItemIds
   }, [forkableItemIds])
   const forkLatest = useCallback((): NativeChatForkLatestOutcome => {
-    if (inFlight.current) {
+    if (inFlight.current || readPending() !== null) {
       return 'pending'
     }
     const { items, contextFloor, epoch } = latest.current
@@ -191,7 +214,7 @@ export function useNativeChatFork(input: {
     }
     request(throughItemId)
     return 'started'
-  }, [request])
+  }, [readPending, request])
   const supportKind = support.kind
   const fork = support.kind === 'known' ? support.fork : undefined
   const inheritedOriginal = support.kind === 'known' && support.inheritedOriginal === true
@@ -212,6 +235,10 @@ export function useNativeChatFork(input: {
             contextFloorSequence,
             forkableItemIds,
             inheritedThroughSequence,
+            requestCurrent:
+              currentForkHost === 'supported' && registered?.capabilities.currentFork
+                ? requestCurrent
+                : undefined,
             rowAction,
             forkLatest
           },
@@ -222,7 +249,10 @@ export function useNativeChatFork(input: {
       inheritedThroughSequence,
       input.agent,
       input.worktreeId,
+      currentForkHost,
+      registered?.capabilities.currentFork,
       rowAction,
+      requestCurrent,
       supportKind
     ]
   )

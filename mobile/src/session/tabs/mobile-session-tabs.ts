@@ -58,6 +58,7 @@ export type MobileSessionTab =
           | 'launchDraftCreatedAt'
           | 'terminalTheme'
           | 'unread'
+          | 'unreadAt'
           | 'isPinned'
         >
       > & {
@@ -74,6 +75,8 @@ export type MobileSessionTab =
       | 'isActive'
       | 'forked'
       | 'unread'
+      | 'sideChat'
+      | 'unreadAt'
       | 'isPinned'
     > & {
       chatStatus?: RuntimeMobileSessionAgentTabStatus & MirroredEvidenceReceipt
@@ -117,6 +120,11 @@ export type SessionTabsResult = Pick<
   | 'activeTabType'
   | 'navigationIntent'
 > &
-  Partial<Pick<RuntimeMobileSessionTabsResult, 'publicationEpoch'>> & {
+  Partial<
+    Pick<
+      RuntimeMobileSessionTabsResult,
+      'publicationEpoch' | 'agentSenderAssociations' | 'agentSenderAssociationsOmitted'
+    >
+  > & {
     tabs: MobileSessionTab[]
   }

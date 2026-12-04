@@ -3,6 +3,7 @@ import type { ProjectGroupingModel } from '../../../../../shared/sidebar-list/se
 import type { Repo } from '../../../../../shared/repository/repo-types'
 import type { Bot } from '../../../../../shared/bot-types'
 import type { OptInOnlyExperimentVisibility } from '../advanced/experimental-search'
+import type { TaskIntegrationVisibility } from '../../../../../shared/work-items/task-providers'
 
 export type SettingsNavigationBuildOptions = {
   isMac: boolean
@@ -17,10 +18,15 @@ export type SettingsNavigationBuildOptions = {
   managedBrowserCreationEnabled: boolean
   mobileEmulatorCreationEnabled: boolean
   showWorkspaceCardLayout: boolean
+  /** Frozen cohort: only profiles from before the new default keep the Floating Workspace section. */
+  floatingWorkspaceInSettings: boolean
+  /** From the keybinding snapshot, so Shortcuts search matches the listed rows. */
+  floatingWorkspaceShortcutsActive: boolean
   isDev: boolean
   /** Opt-in-only experiments stay searchable only while the user has them on. */
   optInOnlyExperiments: OptInOnlyExperimentVisibility
   isLinearConnected: boolean
+  taskIntegrationVisibility?: TaskIntegrationVisibility
   /** This computer or the default host serves `mcpServers.*`. */
   mcpServersAvailable?: boolean
   projectGroups?: readonly ProjectGroupSettingsEntry[]

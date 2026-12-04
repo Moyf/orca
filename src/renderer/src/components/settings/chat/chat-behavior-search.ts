@@ -10,6 +10,14 @@ export const getChatBehaviorTitle = (t: Translate = translate): string =>
   t('components.settings.nativeChat.behaviorTitle', 'Behavior')
 
 export const getChatBehaviorEntriesByKey = createLocalizedCatalog(() => ({
+  sideChatPane: {
+    targetSectionId: 'chat-side-chat-pane',
+    title: translate(
+      'components.native-chat.currentSideChat.pane',
+      'Group side chats in a separate pane'
+    ),
+    keywords: [translate('components.native-chat.currentSideChat.mark', 'btw')]
+  },
   resumeOnRestart: {
     targetSectionId: NATIVE_CHAT_RESUME_SETTING_SECTION_ID,
     title: translate(
@@ -144,6 +152,31 @@ export const getChatBehaviorEntriesByKey = createLocalizedCatalog(() => ({
       ...translateSearchKeyword(
         'components.settings.nativeChat.composerSpellcheckSearchAutocorrect',
         'autocorrect'
+      )
+    ]
+  },
+  composerDetails: {
+    targetSectionId: 'chat-composer-details',
+    title: translate(
+      'components.settings.nativeChat.displayFolderAndBranchDetailsTitle',
+      'Display folder and branch details'
+    ),
+    keywords: [
+      ...translateSearchKeyword(
+        'components.settings.nativeChat.composerDetailsSearchComposer',
+        'composer'
+      ),
+      ...translateSearchKeyword(
+        'components.settings.nativeChat.composerDetailsSearchRow',
+        'bottom row'
+      ),
+      ...translateSearchKeyword(
+        'components.settings.nativeChat.composerDetailsSearchBranch',
+        'branch'
+      ),
+      ...translateSearchKeyword(
+        'components.settings.nativeChat.composerDetailsSearchFolder',
+        'folder'
       )
     ]
   },

@@ -6,6 +6,14 @@ import type { GlobalSettings } from '../settings/global-settings-types'
 export type HostSettingOverrides = {
   displayLabel?: string
   defaultWorktreeLocation?: string
+  /** Sidebar identity color for this host; absent means "auto". */
+  markColor?: string
+  /** One-character override of the derived monogram. */
+  monogram?: string
+  /** Optional SVG glyph used by the sidebar host presentation. */
+  sidebarIcon?: string
+  /** `default` keeps the existing server glyph and label. */
+  sidebarDisplayMode?: string
 }
 
 // Share host override ?? client default across UI/registry/tests.
@@ -50,6 +58,10 @@ export function setHostSettingOverride(
     return clearHostSettingOverride(settings, hostId, key)
   }
   const current = settings?.hostSettingOverrides ?? {}
+  // Settings writes compare by identity, so a no-op keystroke must not allocate a new map.
+  if (current[hostId]?.[key] === normalized) {
+    return current
+  }
   return {
     ...current,
     [hostId]: { ...current[hostId], [key]: normalized }
@@ -77,16 +89,37 @@ export function clearHostSettingOverride(
   return next
 }
 
+/** Drop every override for a removed host, so a reused id cannot inherit its appearance. */
+export function clearHostOverrides(
+  settings: HostSettingsSlice | null | undefined,
+  hostId: ExecutionHostId
+): Partial<Record<ExecutionHostId, HostSettingOverrides>> {
+  const current = settings?.hostSettingOverrides
+  if (!current?.[hostId]) {
+    return current ?? {}
+  }
+  const next = { ...current }
+  delete next[hostId]
+  return next
+}
+
+const EMPTY_HOST_DISPLAY_LABEL_OVERRIDES: ReadonlyMap<ExecutionHostId, string> = new Map()
+
 /** Builds the `displayLabel` lookup map the host registry consumes. */
 export function getHostDisplayLabelOverrides(
   settings: HostSettingsSlice | null | undefined
 ): ReadonlyMap<ExecutionHostId, string> {
-  const result = new Map<ExecutionHostId, string>()
-  for (const [hostId, overrides] of Object.entries(settings?.hostSettingOverrides ?? {})) {
-    const label = normalize(overrides?.displayLabel)
+  const hostOverrides = settings?.hostSettingOverrides
+  if (!hostOverrides) {
+    return EMPTY_HOST_DISPLAY_LABEL_OVERRIDES
+  }
+  let result: Map<ExecutionHostId, string> | undefined
+  // Not Object.hasOwn: this module reaches the phone page's startup scripts, held to iOS 15.1.
+  for (const [hostId, override] of Object.entries(hostOverrides)) {
+    const label = normalize(override?.displayLabel)
     if (label) {
-      result.set(hostId as ExecutionHostId, label)
+      ;(result ??= new Map<ExecutionHostId, string>()).set(hostId as ExecutionHostId, label)
     }
   }
-  return result
+  return result ?? EMPTY_HOST_DISPLAY_LABEL_OVERRIDES
 }

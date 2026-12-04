@@ -6,7 +6,9 @@ import {
 } from '../../../../../shared/jira/jira-saved-filters'
 import { JiraSavedFilterMutationParam } from '../../../../../shared/rpc-contract/jira/jira-saved-filter-params'
 import {
+  mergePairedCollapsedGroups,
   omitPairingLocalUiFields,
+  sharedCollapsedGroups,
   type PairedUiState
 } from '../../../../../shared/remote-runtime/pairing/pairing-local-ui-fields'
 import type { PersistedUIState } from '../../../../../shared/orca-profiles/persisted-ui-state-types'
@@ -25,6 +27,7 @@ import {
   FeatureInteractionIdParam,
   UiUpdate
 } from '../../../../../shared/rpc-contract/client-ui/client-ui-params'
+import { UiSetWorkspaceNotificationMuted } from '../../../../../shared/rpc-contract/client-ui/client-ui-notification-mute-params'
 // Keep schema/PersistedUIState parity assertions in the typecheck graph so drift fails before reaching paired clients.
 
 import { TerminalQuickCommandsUpdate } from '../../../../../shared/rpc-contract/terminal/terminal-quick-command-params'
@@ -38,7 +41,10 @@ function uiForCaller(
   state: PersistedUIState,
   context: Pick<RpcContext, 'clientKind' | 'pairedDeviceParentId'>
 ): PairedUiState & Pick<PersistedUIState, 'hideWorkspacesFromOtherDevices'> {
-  const ui = omitPairingLocalUiFields(state)
+  const ui = {
+    ...omitPairingLocalUiFields(state),
+    collapsedGroups: sharedCollapsedGroups(state.collapsedGroups)
+  }
   // Presence tells the phone this host shares the filter; older hosts omit it, preserving the phone's local value.
   return isHostOwnPhone(context)
     ? { ...ui, hideWorkspacesFromOtherDevices: state.hideWorkspacesFromOtherDevices === true }
@@ -187,14 +193,39 @@ export const CLIENT_UI_METHODS = [
           ? { hideWorkspacesFromOtherDevices: params.hideWorkspacesFromOtherDevices }
           : {}
       // Why: the wire schema keeps workspaceHostScope a plain string for older clients; drop unknown scopes.
-      const { workspaceHostScope, ...uiUpdates } = omitPairingLocalUiFields(params)
+      const { workspaceHostScope, collapsedGroups, ...uiUpdates } = omitPairingLocalUiFields(params)
       // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: keys match PersistedUIState (ui-state-schema-parity-checks.ts); wider wire values such as host-id lists are not narrowed here.
       const updates = {
         ...uiUpdates,
+        ...(collapsedGroups && {
+          collapsedGroups: mergePairedCollapsedGroups(
+            context.runtime.getUIState().collapsedGroups,
+            collapsedGroups
+          )
+        }),
         ...(isWorkspaceHostScope(workspaceHostScope) ? { workspaceHostScope } : {}),
         ...ownPhoneFilter
       } as Partial<PersistedUIState>
       return { ui: uiForCaller(context.runtime.updateUIState(updates), context) }
+    }
+  }),
+  defineMethod({
+    name: 'ui.setWorkspaceNotificationMuted',
+    permission: 'workspace',
+    params: UiSetWorkspaceNotificationMuted,
+    handler: ({ worktreeId, muted }, context) => {
+      const next = { ...context.runtime.getUIState().notificationsMutedByWorktree }
+      if (muted) {
+        next[worktreeId] = true
+      } else {
+        delete next[worktreeId]
+      }
+      return {
+        ui: uiForCaller(
+          context.runtime.updateUIState({ notificationsMutedByWorktree: next }),
+          context
+        )
+      }
     }
   }),
   defineMethod({

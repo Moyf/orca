@@ -15,8 +15,10 @@ export type AgentSessionRecordIdentity = Pick<
   | 'options'
   | 'launchArgs'
   | 'launchDirectory'
+  | 'sideChat'
   | 'forkedFrom'
   | 'conversationName'
+  | 'conversationNameSource'
 >
 
 export function agentSessionRecordIdentityFields(
@@ -33,6 +35,7 @@ export function agentSessionRecordIdentityFields(
     location: identity.location,
     provider: identity.provider,
     accountHome: identity.accountHome,
+    ...(identity.sideChat ? { sideChat: identity.sideChat } : {}),
     ...(identity.forkedFrom ? { forkedFrom: identity.forkedFrom } : {}),
     ...(Object.keys(options).length > 0 ? { options } : {}),
     ...(permissionMode ? { permissionMode } : {}),
@@ -40,6 +43,9 @@ export function agentSessionRecordIdentityFields(
     // /clear retains its tab and launch directory.
     ...(identity.launchDirectory ? { launchDirectory: identity.launchDirectory } : {}),
     ...(conversationName ? { conversationName } : {}),
+    ...(conversationName && identity.conversationNameSource
+      ? { conversationNameSource: identity.conversationNameSource }
+      : {}),
     createdAt: now,
     updatedAt: now
   }

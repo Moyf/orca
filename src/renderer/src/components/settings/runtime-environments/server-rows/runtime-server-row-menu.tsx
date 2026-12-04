@@ -1,6 +1,8 @@
 import {
   ArrowUpCircle,
   Info,
+  Monitor,
+  Palette,
   RefreshCw,
   Server,
   ServerOff,
@@ -18,9 +20,11 @@ import { DropdownMenuItem, DropdownMenuSeparator } from '../../../ui/dropdown-me
 
 type RuntimeServerRowMenuProps = {
   showUpdate: boolean
+  updateDisabled?: boolean
   showConnect: boolean
   showDisconnect: boolean
   showMakeDefault: boolean
+  showMakeLocalDefault?: boolean
   /** null hides the item; otherwise whether the route is already linked. */
   sshAccessLinked: boolean | null
   detailsExpanded: boolean
@@ -33,17 +37,21 @@ type RuntimeServerRowMenuProps = {
   onConnect: () => void
   onDisconnect: () => void
   onMakeDefault: () => void
+  onMakeLocalDefault?: () => void
   onCheckForUpdates?: (options: UpdateCheckOptions) => void
   onSshAccess: () => void
   onToggleDetails: () => void
+  onAppearance: () => void
   onRemove: () => void
 }
 
 export function RuntimeServerRowMenuItems({
   showUpdate,
+  updateDisabled = false,
   showConnect,
   showDisconnect,
   showMakeDefault,
+  showMakeLocalDefault = false,
   sshAccessLinked,
   detailsExpanded,
   actionBusy,
@@ -54,16 +62,18 @@ export function RuntimeServerRowMenuItems({
   onConnect,
   onDisconnect,
   onMakeDefault,
+  onMakeLocalDefault,
   onCheckForUpdates,
   onSshAccess,
   onToggleDetails,
+  onAppearance,
   onRemove
 }: RuntimeServerRowMenuProps): React.JSX.Element {
   const t = useTranslate()
   return (
     <>
       {showUpdate ? (
-        <DropdownMenuItem onSelect={onUpdate}>
+        <DropdownMenuItem disabled={updateDisabled} onSelect={onUpdate}>
           <ArrowUpCircle />
           {t('auto.components.settings.serverList.updateMenu', 'Update…')}
         </DropdownMenuItem>
@@ -84,6 +94,15 @@ export function RuntimeServerRowMenuItems({
         <DropdownMenuItem disabled={isBusy} onSelect={onMakeDefault}>
           <Star />
           {t('auto.components.settings.serverList.makeDefault', 'Open new projects here')}
+        </DropdownMenuItem>
+      ) : null}
+      {showMakeLocalDefault ? (
+        <DropdownMenuItem disabled={isBusy} onSelect={onMakeLocalDefault}>
+          <Monitor />
+          {t(
+            'auto.components.settings.serverList.makeLocalDefault',
+            'Open new projects on this computer'
+          )}
         </DropdownMenuItem>
       ) : null}
       <DropdownMenuSeparator />
@@ -109,6 +128,10 @@ export function RuntimeServerRowMenuItems({
         {detailsExpanded
           ? t('auto.components.settings.serverList.hideDetails', 'Hide details')
           : t('auto.components.settings.serverList.details', 'Details')}
+      </DropdownMenuItem>
+      <DropdownMenuItem onSelect={onAppearance}>
+        <Palette />
+        {t('auto.components.settings.serverList.appearance', 'Appearance…')}
       </DropdownMenuItem>
       <DropdownMenuSeparator />
       {managedItems}

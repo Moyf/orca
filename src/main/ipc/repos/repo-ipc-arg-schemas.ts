@@ -12,8 +12,10 @@ import {
 import {
   FolderWorkspaceHookCreateShape,
   FolderWorkspaceDelete,
+  FolderWorkspaceSelector,
   assertFolderWorkspaceStartup
 } from '../../../shared/rpc-contract/workspaces/folder-workspace-params'
+import { WorkspaceLabelIdsSchema } from '../../../shared/workspace/labels/workspace-labels'
 
 export * from './project-group-ipc-arg-schemas'
 
@@ -76,6 +78,7 @@ export const FolderWorkspaceUpdateArgs = lazyZodSchema(() =>
         sortOrder: z.number().finite().optional(),
         manualOrder: z.number().finite().optional(),
         workspaceStatus: z.string().optional(),
+        labelIds: WorkspaceLabelIdsSchema.optional(),
         createdWithAgent: z.string().refine(isTuiAgent).optional(),
         pendingFirstAgentMessageRename: z.boolean().optional(),
         firstAgentMessageRenameError: z.string().nullable().optional(),
@@ -95,6 +98,8 @@ export const FolderWorkspaceSelectorArgs = lazyZodSchema(() =>
 )
 
 export const FolderWorkspaceDeleteArgs = FolderWorkspaceDelete
+
+export const FolderWorkspaceGetArgs = FolderWorkspaceSelector
 
 export const FolderWorkspacePathStatusArgs = lazyZodSchema(() =>
   z.discriminatedUnion('scope', [

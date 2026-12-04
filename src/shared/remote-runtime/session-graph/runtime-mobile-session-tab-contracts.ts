@@ -32,6 +32,8 @@ export type RuntimeMobileSessionTerminalTab = {
   agentStatus?: AgentStatusEntry | null
   /** The desktop Agents list says this tab's agent has an unread turn. Phones only; hosts with no verdict omit it. */
   unread?: true
+  /** Turn timestamp the unread mark covers, so a late read ack cannot clear a newer turn. */
+  unreadAt?: number
   /** Event-only lead-turn end time for paired clients; never persisted in AgentStatusEntry. */
   turnCompletedAt?: number
   launchAgent?: TuiAgent
@@ -144,11 +146,14 @@ export type RuntimeMobileSessionAgentTab = {
   /** Host-registered agent; gate names beyond Claude/Codex on client registered-agents capability. */
   agent: StructuredAgentId
   /** The chat is a fork, so its title follows the fork mark. Old hosts omit it. */
+  sideChat?: true
   forked?: true
   /** The host's structured status row for this chat. Optional: old hosts never send it. */
   chatStatus?: RuntimeMobileSessionAgentTabStatus
   /** The desktop Agents list says this tab's agent has an unread turn. Phones only; hosts with no verdict omit it. */
   unread?: true
+  /** Turn timestamp the unread mark covers, so a late read ack cannot clear a newer turn. */
+  unreadAt?: number
   color?: string | null
   isPinned?: boolean
   isActive: boolean

@@ -4,7 +4,7 @@ import { useTranslate } from '@/i18n/use-translate'
 import type { BotGroup } from '../../../../shared/bots/bot-group'
 import { BotFolderMoveDialog } from './BotFolderMoveDialog'
 import { botSidebarEntryKey } from './bot-sidebar-entry-keys'
-import { buildBotSidebarFolderRows } from './bot-sidebar-folder-rows'
+import { buildBotSidebarFolderRows } from '../../../../shared/bots/bot-sidebar-folder-rows'
 import { moveBotGroupInSidebar } from './unfold-bot-sidebar-folders'
 
 export function BotGroupMoveDialog({
@@ -42,10 +42,14 @@ export function BotGroupMoveDialog({
   return (
     <BotFolderMoveDialog
       open
-      title={t('bots.groups.moveGroupTitle', 'Move group')}
-      description={t('bots.groups.moveGroupDescription', 'Choose a parent for {{name}}.', {
-        name: group.name
-      })}
+      title={t('bots.groups.moveGroupTitle', 'Move group chat')}
+      description={t(
+        'bots.groups.moveGroupDescription',
+        'Move {{name}} under another group chat or to the top level.',
+        {
+          name: group.name
+        }
+      )}
       destinations={[{ id: null, name: t('bots.folders.root', 'Top level'), depth: 0 }, ...choices]}
       value={choices.some(({ id }) => id === currentParent) ? currentParent : null}
       onOpenChange={(open) => {

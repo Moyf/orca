@@ -25,6 +25,7 @@ import type {
 import { structuredStatusSummariesEqual } from './structured-agent-session-status-summary-equality'
 import { structuredAgentRuntimeMetadata } from '../../../runtime/agent-session/installation/structured-agent-runtime-metadata'
 import { structuredAgentSessionAwaitsAnswer } from '../../../../shared/agent-session/view/structured-agent-session-async-questions'
+import { pendingProviderSwitchSummary } from '../../../../shared/agent-session/lifecycle/provider-switch/agent-session-provider-switch'
 
 export function structuredAgentSessionStatusSummary({
   sessionId,
@@ -75,11 +76,13 @@ export function structuredAgentSessionStatusSummary({
     ? structuredAgentSessionRuntimeFallbackModel(session.child)
     : undefined
   const launchDirectory = record ? agentSessionPinnedLaunchDirectory(record) : undefined
+  const pendingProviderSwitch = pendingProviderSwitchSummary(record?.pendingProviderSwitch)
   return {
     sessionId,
     ...(usageLimitContinue ? { usageLimitContinue } : {}),
     workspaceId: session.params.location.workspaceId,
     agent: session.params.provider,
+    ...(pendingProviderSwitch ? { pendingProviderSwitch } : {}),
     ...(session.child || starting
       ? {
           hostExecutionOwned: true as const,
@@ -140,7 +143,7 @@ export function structuredSummaryHostProgram(
 
 type StructuredSummaryNaming = Pick<
   AgentSessionStatusSummary,
-  'conversationName' | 'namingError' | 'conversationNameSource' | 'forkedFrom'
+  'conversationName' | 'namingError' | 'conversationNameSource' | 'forkedFrom' | 'sideChat'
 >
 
 /** The record's name, its provenance, and the failure to replace it only while that is still the
@@ -150,10 +153,11 @@ export function structuredSummaryConversationNaming(
   failure: StructuredChatNamingFailure | undefined
 ): StructuredSummaryNaming {
   if (!record) {
-    return {}
+    return { sideChat: null }
   }
   const name = record.conversationName
   const provenance: StructuredSummaryNaming = {
+    ...(record.sideChat ? { sideChat: { sourceSessionId: record.sideChat.sourceSessionId } } : {}),
     forkedFrom: record.forkedFrom
       ? {
           sessionId: record.forkedFrom.sessionId,
@@ -189,6 +193,7 @@ export function renamedStructuredStatusSummary(
     namingError: _error,
     conversationNameSource: _source,
     forkedFrom: _forkedFrom,
+    sideChat: _sideChat,
     sleptAt: _sleptAt,
     ...rest
   } = previous

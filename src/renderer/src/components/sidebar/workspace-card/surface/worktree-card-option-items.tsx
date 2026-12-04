@@ -11,6 +11,7 @@ import {
   DropdownMenuSubTrigger
 } from '@/components/ui/dropdown-menu'
 import type { WorktreeCardProperty } from '../../../../../../shared/ui-chrome/ui-chrome-types'
+import { isTaskIntegrationVisible } from '../../../../../../shared/work-items/task-providers'
 import { getWorkspaceCardPropertiesValue } from '../../../../../../shared/workspace-view/workspace-view-options'
 import {
   AGENT_ACTIVITY_DISPLAY_OPTIONS,
@@ -29,17 +30,25 @@ function boardAttr(preserveWorkspaceBoardOpen: boolean): '' | undefined {
   return preserveWorkspaceBoardOpen ? '' : undefined
 }
 
+function useCardPropertyVisibility() {
+  const jiraVisible = useAppStore((s) => isTaskIntegrationVisible(s.settings, 'jira'))
+  const linearVisible = useAppStore((s) => isTaskIntegrationVisible(s.settings, 'linear'))
+  return ({ id }: { id: WorktreeCardProperty }) =>
+    (id !== 'jira-issue' || jiraVisible) && (id !== 'linear-issue' || linearVisible)
+}
+
+const getAppStoreState = (): ReturnType<typeof useAppStore.getState> => useAppStore.getState()
+
 function useToggleCardProperty(): (property: WorktreeCardProperty, checked: boolean) => void {
   const worktreeCardProperties = useAppStore((s) => s.worktreeCardProperties)
-  const setWorktreeCardProperties = useAppStore((s) => s.setWorktreeCardProperties)
   return useCallback(
     (property, checked) => {
       const next = checked
         ? [...worktreeCardProperties, property]
         : worktreeCardProperties.filter((candidate) => candidate !== property)
-      setWorktreeCardProperties(next)
+      getAppStoreState().setWorktreeCardProperties(next)
     },
-    [setWorktreeCardProperties, worktreeCardProperties]
+    [worktreeCardProperties]
   )
 }
 
@@ -47,12 +56,11 @@ function AgentModelProperty(): React.JSX.Element {
   const t = useTranslate()
   const showAgentModels = useAppStore((s) => s.showAgentModels !== false)
   const persistedUIReady = useAppStore((s) => s.persistedUIReady)
-  const setShowAgentModels = useAppStore((s) => s.setShowAgentModels)
   return (
     <DropdownMenuCheckboxItem
       checked={showAgentModels}
       disabled={!persistedUIReady}
-      onCheckedChange={(checked) => setShowAgentModels(checked === true)}
+      onCheckedChange={(checked) => getAppStoreState().setShowAgentModels(checked === true)}
       onSelect={(e) => e.preventDefault()}
     >
       {t('sidebar.cardProperties.agentModel', 'Agent model')}
@@ -69,9 +77,9 @@ export function WorktreeCardDisplayMenuItem({
   const hasProjectGroups = useAppStore((s) => s.projectGroups.length > 0)
   const toggleProperty = useToggleCardProperty()
   const options = useMemo(() => getWorktreeCardDisplayOptions(hasProjectGroups), [hasProjectGroups])
+  const isPropertyVisible = useCardPropertyVisibility()
   const experimentalCard = useAppStore(selectDrawsNewWorktreeCards)
   const detailsRow = useAppStore((s) => s.settings?.worktreeCardDetailsRow !== false)
-  const updateSettings = useAppStore((s) => s.updateSettings)
   return (
     <DropdownMenuSub>
       <DropdownMenuSubTrigger>
@@ -91,7 +99,9 @@ export function WorktreeCardDisplayMenuItem({
             <DropdownMenuCheckboxItem
               checked={detailsRow}
               onCheckedChange={(checked) =>
-                void updateSettings({ worktreeCardDetailsRow: checked === true })
+                void getAppStoreState().updateSettings({
+                  worktreeCardDetailsRow: checked === true
+                })
               }
               onSelect={(e) => e.preventDefault()}
             >
@@ -100,7 +110,7 @@ export function WorktreeCardDisplayMenuItem({
             <DropdownMenuSeparator />
           </>
         ) : null}
-        {options.map((opt) => (
+        {options.filter(isPropertyVisible).map((opt) => (
           <DropdownMenuCheckboxItem
             key={opt.id}
             checked={worktreeCardProperties.includes(opt.id)}
@@ -121,7 +131,6 @@ export function WorktreeCardLayoutMenuItem({
 }: CardMenuItemProps): React.JSX.Element {
   const t = useTranslate()
   const compact = useAppStore((s) => s.settings?.compactWorktreeCards === true)
-  const setWorktreeCardMode = useAppStore((s) => s.setWorktreeCardMode)
   const cardLayout = compact ? 'compact' : 'detailed'
   const cardLayoutLabel =
     CARD_LAYOUT_OPTIONS.find((opt) => opt.id === cardLayout)?.label ?? 'Detailed'
@@ -143,7 +152,7 @@ export function WorktreeCardLayoutMenuItem({
           value={cardLayout}
           onValueChange={(value) => {
             // Apply layout presets so menu selection stays aligned with card-property defaults.
-            setWorktreeCardMode(value === 'compact' ? 'Compact' : 'Default')
+            getAppStoreState().setWorktreeCardMode(value === 'compact' ? 'Compact' : 'Default')
           }}
         >
           {CARD_LAYOUT_OPTIONS.map((opt) => (
@@ -165,9 +174,10 @@ export function WorktreeCardPropertiesMenuItem({
   const worktreeCardProperties = useAppStore((s) => s.worktreeCardProperties)
   const compact = useAppStore((s) => s.settings?.compactWorktreeCards === true)
   const agentActivityDisplayMode = useAppStore((s) => s.agentActivityDisplayMode)
-  const setAgentActivityDisplayMode = useAppStore((s) => s.setAgentActivityDisplayMode)
+  const setAgentActivityDisplayMode = getAppStoreState().setAgentActivityDisplayMode
   const toggleProperty = useToggleCardProperty()
   const value = getWorkspaceCardPropertiesValue(worktreeCardProperties, compact)
+  const isPropertyVisible = useCardPropertyVisibility()
   return (
     <DropdownMenuSub>
       <DropdownMenuSubTrigger>
@@ -188,7 +198,7 @@ export function WorktreeCardPropertiesMenuItem({
         className="w-48"
         data-workspace-board-preserve-open={boardAttr(preserveWorkspaceBoardOpen)}
       >
-        {PROPERTY_OPTIONS.map((opt) => (
+        {PROPERTY_OPTIONS.filter(isPropertyVisible).map((opt) => (
           <DropdownMenuCheckboxItem
             key={opt.id}
             checked={worktreeCardProperties.includes(opt.id)}
