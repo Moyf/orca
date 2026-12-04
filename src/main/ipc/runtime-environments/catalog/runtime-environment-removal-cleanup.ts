@@ -11,6 +11,8 @@ import {
   type ExecutionHostId
 } from '../../../../shared/execution-host/execution-host'
 import { clearHostOverrides } from '../../../../shared/execution-host/host-setting-overrides'
+import { ORCA_LAYOUT_OWNER_IS_MAIN } from '../../../../shared/workspace-layout/layout-owner-switch'
+import { forgetSavedPartitionLayout } from '../../../runtime/terminal/surface/saved-partition-layout-cache'
 import {
   forgetRemoteLayoutSnapshot,
   type RemoteLayoutSnapshotStore
@@ -40,7 +42,11 @@ export function retireRemovedRuntimeEnvironment(
   // Its forwards stop listening here before its pairing credential goes away, and never come back.
   void forgetPairedPortForwards(environmentId)
   // Retained session partitions make listings advertise the removed server as a known host.
-  store.removeWorkspaceSessionHost(toRuntimeExecutionHostId(environmentId))
+  const removedHostId = toRuntimeExecutionHostId(environmentId)
+  store.removeWorkspaceSessionHost(removedHostId)
+  if (ORCA_LAYOUT_OWNER_IS_MAIN) {
+    forgetSavedPartitionLayout(store, removedHostId)
+  }
   forgetRemoteLayoutSnapshot(store, environmentId)
   store.setHostRepoCatalogSnapshot(environmentId, null)
   clearRuntimeEnvironmentManualDisconnect(environmentId)

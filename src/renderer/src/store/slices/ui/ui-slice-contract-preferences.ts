@@ -70,6 +70,9 @@ export type UISlicePreferences = {
   setBotSidebarView: (patch: Partial<BotSidebarView>) => void
   botSidebarFolders: BotSidebarFolderState
   setBotSidebarFolders: (state: BotSidebarFolderState) => void
+  /** The Bots section's host filter, this client's own; null lists every host's bots. */
+  botsVisibleHostIds: VisibleWorkspaceHostIds
+  setBotsVisibleHostIds: (ids: VisibleWorkspaceHostIds) => void
   botChatFolds: Record<string, BotChatFold>
   /** A chat's manual fold, shared by Activity and the sidebar; undefined while it folds by default. */
   botChatFold: (hostId: string, botId: string, chatId: string) => BotChatFold | undefined
@@ -208,6 +211,9 @@ export type UISliceSurfaces = {
   /** Whether the floating workspace overlay is open; on screen only while the feature is enabled too. */
   floatingWorkspacePanelOpen: boolean
   setFloatingWorkspacePanelOpen: (open: boolean) => void
+  floatingWorkspaceEnabledForWindow: boolean
+  openFloatingWorkspaceForWindow: () => void
+  hideFloatingWorkspaceForWindow: () => void
 }
 
 export type UISlicePersistence = {

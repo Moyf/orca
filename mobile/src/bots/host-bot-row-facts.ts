@@ -68,6 +68,8 @@ export type MobileBotGroupRowFacts = {
   foldKey?: string
   /** Present when the room has nested rooms or bots; undefined leaves no chevron. */
   expanded?: boolean
+  /** A server's room: the computer it runs on, and that computer's word while it is down. */
+  host?: { id: ExecutionHostId; label: string; word?: string }
 }
 
 /** A named Bot folder's row, drawn over its first visible descendant's row. */

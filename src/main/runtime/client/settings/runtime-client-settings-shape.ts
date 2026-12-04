@@ -1,7 +1,10 @@
 // What a paired client reads and may write of this host's settings.
 
 import type { GlobalSettings } from '../../../../shared/settings/global-settings-types'
-import type { HostOwnedSettings } from '../../../../shared/settings/host-owned-settings'
+import type {
+  HostOwnedSettings,
+  ReportedHostOwnedSettings
+} from '../../../../shared/settings/host-owned-settings'
 import type { VoiceSettings } from '../../../../shared/speech/speech-types'
 import type { ExecutionHostId } from '../../../../shared/execution-host/execution-host'
 import {
@@ -49,7 +52,6 @@ export type RuntimeClientSettings = Pick<
   | 'agentDefaultArgs'
   | 'agentDefaultEnv'
   | 'agentStatusHooksEnabled'
-  | 'agentHookConsent'
   | 'claudeSubagentNavigationEnabled'
   | 'terminalCopyTrimsGutter'
   | 'terminalScrollbackRows'
@@ -58,6 +60,8 @@ export type RuntimeClientSettings = Pick<
   | 'defaultLinearTeamSelection'
   | 'githubProjects'
   | 'experimentalNewWorktreeCardStyle'
+  | 'experimentalWorktreeCardV2'
+  | 'worktreeCardStyleInSettings'
   | 'worktreeCardDetailsRow'
   | 'compactWorktreeCards'
   | 'minimaxGroupId'
@@ -65,9 +69,7 @@ export type RuntimeClientSettings = Pick<
   | 'minimaxEndpoint'
   | 'zcodePlanSite'
   | 'prBotAuthorOverrides'
-  | 'artifactSharingEnabled'
   | 'worktreeVisibilityDefaults'
-  | 'agentSkillSharingEnabled'
   | 'machineName'
   | 'nativeChatPermissionMode'
   | 'nativeChatQueueFollowUps'
@@ -79,6 +81,8 @@ export type RuntimeClientSettings = Pick<
   | 'newTabMenuLayout'
   | 'floatingTerminalNewTabMenuLayout'
 > & {
+  /** Present on hosts that accept paired edits to their artifact publishing setting. */
+  artifactSharingBlockedByTeam?: boolean
   /** Always set; older hosts omit it, so clients must not write it to them (settings.update is strict). */
   workspaceCleanupPolicy: WorkspaceCleanupRules
   hostSettingOverrides: RuntimeHostDisplayLabelOverrides
@@ -92,7 +96,7 @@ export type RuntimeClientSettings = Pick<
   /** Where a phone's Linear account setup goes (the "New projects open on" host); the phone reads it once
    *  when setup starts so a later change cannot move the key. Absent on older hosts. */
   trackerAccountHost: ExecutionHostId
-} & HostOwnedSettings &
+} & ReportedHostOwnedSettings &
   RuntimeTaskSourceSettings
 
 export type HostTerminalThemeSettingKey =
@@ -144,7 +148,6 @@ export type RuntimeHostDisplayLabelOverrides = Partial<
 export type RuntimeClientSettingsUpdate = Pick<
   Partial<GlobalSettings>,
   | 'agentStatusHooksEnabled'
-  | 'agentHookConsent'
   | 'claudeSubagentNavigationEnabled'
   | 'botsEnabled'
   | 'defaultTuiAgent'
@@ -158,6 +161,7 @@ export type RuntimeClientSettingsUpdate = Pick<
   | 'defaultLinearTeamSelection'
   | 'githubProjects'
   | 'experimentalNewWorktreeCardStyle'
+  | 'experimentalWorktreeCardV2'
   | 'worktreeCardDetailsRow'
   | 'compactWorktreeCards'
   | 'minimaxGroupId'
@@ -171,7 +175,6 @@ export type RuntimeClientSettingsUpdate = Pick<
   | 'nativeChatResumeWorkOnRestart'
   | 'nativeChatQueueFollowUps'
   | 'nativeChatCiResultLines'
-  | 'nativeChatAutoName'
   | 'antigravityChatNaming'
   | 'prAutoRefresh'
   | 'newTabMenuLayout'

@@ -5,7 +5,6 @@ import {
   CommandEmpty,
   CommandGroup,
   CommandInput,
-  CommandItem,
   CommandList
 } from '@/components/ui/command'
 import { Button } from '@/components/ui/button'
@@ -16,14 +15,15 @@ import type {
   SessionOptionSelectChoice
 } from '../../../../../../../shared/native-chat/input/native-chat-session-options'
 import { nativeChatSessionChoiceLabel } from '../../../../../../../shared/native-chat/input/session-options/native-chat-session-option-labels'
+import { nativeChatModelDuplicateNameDetails } from '../../../../../../../shared/native-chat/input/session-options/native-chat-model-duplicate-names'
 import {
   nativeChatModelSearchIndex,
   nativeChatModelSearchMatcher,
   nativeChatModelSearchText
 } from '../../../../../../../shared/native-chat/input/session-options/native-chat-model-search'
 import { sayNativeChatSessionOptionTranslated as say } from './native-chat-session-option-labels-text'
-import { NativeChatSessionOptionChoiceBody } from './NativeChatSessionOptionChoiceBody'
 import { NativeChatSessionOptionWriteGroup } from './NativeChatSessionOptionWriteGroup'
+import { AgentPickerModelRow } from '../../../../agent/AgentPickerModelRow'
 import { AgentPickerLegacyModelsToggle } from '../../../../agent/AgentPickerLegacyModelsToggle'
 import { useLegacyModelsExpanded } from '../../../../agent/use-legacy-models-expanded'
 import { NativeChatModelNeedsCliUpdateRow } from './NativeChatModelNeedsCliUpdateRow'
@@ -100,6 +100,9 @@ export function NativeChatModelCombobox({
   const needsUpdate = cliUpdate
     ? cliUpdate.models.filter((model) => !choices.some((choice) => choice.value === model.id))
     : []
+  const duplicateDetails = nativeChatModelDuplicateNameDetails(listed, (choice) =>
+    nativeChatSessionChoiceLabel(choice, say)
+  )
   const renderChoice = (choice: SessionOptionSelectChoice) => {
     const label = nativeChatSessionChoiceLabel(choice, say)
     const current = choice.value === currentValue
@@ -120,7 +123,12 @@ export function NativeChatModelCombobox({
         >
           <NativeChatSessionOptionChoiceBody
             label={label}
-            description={nativeChatModelDescription(choice.value, choice.description, t)}
+            description={[
+              nativeChatModelDescription(choice.value, choice.description, t),
+              duplicateDetails.get(choice.value)
+            ]
+              .filter(Boolean)
+              .join(' · ')}
           />
           {/* Reserve the check slot so selecting a model cannot rewrap its label. */}
           <span
@@ -206,7 +214,9 @@ export function NativeChatModelCombobox({
   return (
     <Command
       surface="inline"
-      density="menu"
+      density="model"
+      // The agent picker's flat surface, so this list matches every other agent's.
+      data-agent-launch-setup=""
       label={searchLabel}
       filter={modelChoiceFilter}
       defaultValue={currentValue}
