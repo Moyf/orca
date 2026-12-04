@@ -5,7 +5,7 @@ import type { WorkspaceLineage } from '../../../src/shared/worktree/lineage-type
 import type { WorkspaceKey } from '../../../src/shared/workspace/identity/workspace-scope'
 import type { Translate } from '../i18n/mobile-i18n'
 import type { Worktree } from '../worktree/workspace-list/workspace-list-types'
-import type { DrawnBotEntry } from './host-bot-entries'
+import type { DrawnBotEntry } from './drawn-bot-entry'
 import type { MobileBotTreeUnit } from './host-bot-folder-rows'
 import { buildHostBotSections, type HostBotListing } from './host-bot-sections'
 import { capHostBotEntries, drawnHostBotSections } from './host-bots-cap'

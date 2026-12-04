@@ -16,12 +16,17 @@ import type { FolderWorkspace } from '../../../../shared/folder-workspaces/folde
 import { folderWorkspaceKey } from '../../../../shared/workspace/identity/workspace-scope'
 import type { Worktree } from '../../../../shared/worktree/types'
 import type { WorktreeStatus } from '../../../../shared/worktree/row-display/worktree-status-rollup'
-import { botStatusNeedsAttention } from '../../../../shared/bots/bot-collapsed-preview'
+import {
+  botStatusNeedsAttention,
+  botPreviewSignal
+} from '../../../../shared/bots/bot-collapsed-preview'
 import { arrangeBotSidebarEntries } from '../../../../shared/bots/bot-sidebar-view'
 import { filterBotSidebarEntriesByHost } from '../../../../shared/bots/bot-sidebar-host-filter'
 import type { BotSidebarEntry } from '../../../../shared/bots/bot-sidebar-entries'
 import type { Bot } from '../../../../shared/bot-types'
 import type { BotGroup } from '../../../../shared/bots/bot-group'
+import { useBotPreviewFacts, type BotPreviewRowFacts } from './BotCollapsedPreview'
+import { botSidebarEntryKey } from './bot-sidebar-entry-keys'
 
 export type BotHomeWorkersEntry = {
   own: WorktreeStatus
@@ -113,4 +118,63 @@ export function useBotSidebarArrangement(
     const byId = new Map(entries.map((entry) => [entry.id, entry]))
     return shownIds.flatMap((id) => byId.get(id) ?? [])
   }, [entries, shownIds])
+}
+
+/** The Bots section's entries as the Bot options list them, with the row facts the folded
+ *  header and folders draw from; the facts are computed once over the saved entries and
+ *  shared with the arrangement's sleeping-bot filter. */
+export function useArrangedBotSidebarEntries(
+  savedEntries: readonly Entry[],
+  activeWorkspaceId: string | null
+): {
+  entries: Entry[]
+  asleepIds: ReadonlySet<string>
+  factsByEntryKey: ReadonlyMap<string, BotPreviewRowFacts>
+  facts: BotPreviewRowFacts[]
+} {
+  // Compute home & worker statuses once and share across sorting and folded preview.
+  const savedHomes = useMemo(() => savedEntries.map((entry) => entry.home), [savedEntries])
+  const savedHomeWorkers = useBotHomeWorkers(savedHomes)
+  const homeWorkersByHostIdentity = useMemo(
+    () =>
+      new Map(
+        savedHomes.map((home, index) => [
+          getFolderWorkspaceHostIdentity(home),
+          savedHomeWorkers[index]!
+        ])
+      ),
+    [savedHomes, savedHomeWorkers]
+  )
+  const savedRows = useMemo(
+    () => savedEntries.flatMap((entry) => (entry.kind === 'bot' ? [entry] : [])),
+    [savedEntries]
+  )
+  const savedFacts = useBotPreviewFacts(savedRows, homeWorkersByHostIdentity)
+  // Hide sleeping bots keeps the open bot, as the projects' Hide sleeping keeps the open workspace.
+  const asleepIds = useMemo(
+    () =>
+      new Set(
+        savedFacts
+          .filter(
+            (fact) =>
+              botPreviewSignal(fact) === null &&
+              activeWorkspaceId !== folderWorkspaceKey(fact.home.id) &&
+              !homeWorkersByHostIdentity
+                .get(getFolderWorkspaceHostIdentity(fact.home))
+                ?.workers.some((worker) => worker.id === activeWorkspaceId)
+          )
+          .map((fact) => botSidebarEntryKey(fact.bot))
+      ),
+    [savedFacts, activeWorkspaceId, homeWorkersByHostIdentity]
+  )
+  const entries = useBotSidebarArrangement(savedEntries, savedHomeWorkers, asleepIds)
+  const factsByEntryKey = useMemo(
+    () => new Map(savedFacts.map((fact) => [botSidebarEntryKey(fact.bot), fact])),
+    [savedFacts]
+  )
+  const facts = useMemo(
+    () => entries.flatMap((entry) => factsByEntryKey.get(entry.id) ?? []),
+    [factsByEntryKey, entries]
+  )
+  return { entries, asleepIds, factsByEntryKey, facts }
 }

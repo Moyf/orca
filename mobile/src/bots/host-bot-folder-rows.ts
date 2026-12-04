@@ -14,7 +14,7 @@ import { LOCAL_EXECUTION_HOST_ID } from '../../../src/shared/execution-host/exec
 import type { WorkspaceListItem } from '../worktree/workspace-list/workspace-list-types'
 import type { MobileBotSidebarFold } from './bot-sidebar-fold-store'
 import { mobileBotSidebarFoldKey } from './bot-sidebar-fold-store'
-import type { DrawnBotEntry } from './host-bot-entries'
+import type { DrawnBotEntry } from './drawn-bot-entry'
 import type { ListedBot } from './host-bots-operations'
 import type { HostBotListing } from './host-bot-listing'
 import { mobileBotAvatarSource } from './host-bot-row-facts'

@@ -83,7 +83,9 @@ export function useBotPreviewFacts(
   )
 }
 
-type Facts = ReturnType<typeof useBotPreviewFacts>[number]
+/** One saved bot's row facts: the shared preview facts plus its bot and home. */
+export type BotPreviewRowFacts = ReturnType<typeof useBotPreviewFacts>[number]
+type Facts = BotPreviewRowFacts
 function label(fact: Facts, t: Translate): string {
   const status =
     botPreviewSignal(fact) === 'attention'

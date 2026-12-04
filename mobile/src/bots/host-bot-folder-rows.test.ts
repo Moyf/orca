@@ -14,7 +14,7 @@ import type { WorkspaceLineage } from '../../../src/shared/worktree/lineage-type
 import type { WorkspaceListItem, Worktree } from '../worktree/workspace-list/workspace-list-types'
 import { mobileBotSidebarFoldKey } from './bot-sidebar-fold-store'
 import { buildMobileBotEntryRows } from './host-bot-folder-rows'
-import type { DrawnBotEntry } from './host-bot-entries'
+import type { DrawnBotEntry } from './drawn-bot-entry'
 import type { ListedHostBots } from './host-bot-listing'
 
 function row(id: string): Worktree {

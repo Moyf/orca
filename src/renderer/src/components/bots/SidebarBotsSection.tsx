@@ -12,10 +12,7 @@ import { toast } from 'sonner'
 import { useAppStore } from '@/store'
 import { cn } from '@/lib/class-names'
 import { BOTS_GROUP_KEY } from '../../../../shared/sidebar-list/sections/group-keys'
-import {
-  folderWorkspaceKey,
-  getActiveSidebarWorkspaceId
-} from '../../../../shared/workspace/identity/workspace-scope'
+import { getActiveSidebarWorkspaceId } from '../../../../shared/workspace/identity/workspace-scope'
 import { botSidebarEntryKey, getHostKeyedBotSidebarEntries } from './bot-sidebar-entry-keys'
 import { readBotHostState } from '@/lib/bot-catalog-snapshot'
 import type { BotSidebarEntryDrag } from './BotSidebarEntry'
@@ -24,8 +21,7 @@ import { useBotGroupDelete } from './use-bot-group-delete'
 import { findBotGroupRoom, type BotGroup } from '../../../../shared/bots/bot-group'
 import { BotSidebarNewMenu } from './BotSidebarNewMenu'
 import { BotSidebarOptionsMenu } from './BotSidebarOptionsMenu'
-import { getFolderWorkspaceHostIdentity } from '../../../../shared/folder-workspaces/folder-workspace-worktree'
-import { useBotHomeWorkers, useBotSidebarArrangement } from './use-bot-sidebar-arrangement'
+import { useArrangedBotSidebarEntries } from './use-bot-sidebar-arrangement'
 import { botErrorMessage } from './bot-presentation'
 
 import {
@@ -33,11 +29,8 @@ import {
   LazyImportBotDialog,
   LazyNewBotDialog
 } from './lazy-bot-dialogs'
-import { BotCollapsedPreview, useBotPreviewFacts } from './BotCollapsedPreview'
-import {
-  botPreviewSignal,
-  summarizeBotPreview
-} from '../../../../shared/bots/bot-collapsed-preview'
+import { BotCollapsedPreview } from './BotCollapsedPreview'
+import { summarizeBotPreview } from '../../../../shared/bots/bot-collapsed-preview'
 import { BotSidebarSearchButton, BotSidebarSearchHost } from './BotSidebarSearch'
 import { useBotCollapseAll } from './use-bot-collapse-all'
 import { useBotSidebarSearch } from './use-bot-sidebar-search'
@@ -104,42 +97,10 @@ export function SidebarBotsSection({
     () => getHostKeyedBotSidebarEntries(bots, groups, folderWorkspaces),
     [bots, groups, folderWorkspaces]
   )
-  // Compute home & worker statuses once and share across sorting and folded preview.
-  const savedHomes = useMemo(() => savedEntries.map((entry) => entry.home), [savedEntries])
-  const savedHomeWorkers = useBotHomeWorkers(savedHomes)
-  const homeWorkersByHostIdentity = useMemo(
-    () =>
-      new Map(
-        savedHomes.map((home, index) => [
-          getFolderWorkspaceHostIdentity(home),
-          savedHomeWorkers[index]!
-        ])
-      ),
-    [savedHomes, savedHomeWorkers]
+  const { entries, factsByEntryKey, facts } = useArrangedBotSidebarEntries(
+    savedEntries,
+    activeWorkspaceId
   )
-  const savedRows = useMemo(
-    () => savedEntries.flatMap((entry) => (entry.kind === 'bot' ? [entry] : [])),
-    [savedEntries]
-  )
-  const savedFacts = useBotPreviewFacts(savedRows, homeWorkersByHostIdentity)
-  // Hide sleeping bots keeps the open bot, as the projects' Hide sleeping keeps the open workspace.
-  const asleepIds = useMemo(
-    () =>
-      new Set(
-        savedFacts
-          .filter(
-            (fact) =>
-              botPreviewSignal(fact) === null &&
-              activeWorkspaceId !== folderWorkspaceKey(fact.home.id) &&
-              !homeWorkersByHostIdentity
-                .get(getFolderWorkspaceHostIdentity(fact.home))
-                ?.workers.some((worker) => worker.id === activeWorkspaceId)
-          )
-          .map((fact) => botSidebarEntryKey(fact.bot))
-      ),
-    [savedFacts, activeWorkspaceId, homeWorkersByHostIdentity]
-  )
-  const entries = useBotSidebarArrangement(savedEntries, savedHomeWorkers, asleepIds)
   const { treeRows, botIdsByBucket, dragItemById, memberKeysByGroup, groupsByMember, hasFolders } =
     useBotSidebarFolderRows(entries, groups)
   const membersByGroup = useMemo(() => {
@@ -168,14 +129,6 @@ export function SidebarBotsSection({
     setNewMenuOpen(false)
   }
   const collapseAll = useBotCollapseAll(entries, savedEntries)
-  const factsByEntryKey = useMemo(
-    () => new Map(savedFacts.map((fact) => [botSidebarEntryKey(fact.bot), fact])),
-    [savedFacts]
-  )
-  const facts = useMemo(
-    () => entries.flatMap((entry) => factsByEntryKey.get(entry.id) ?? []),
-    [factsByEntryKey, entries]
-  )
   const folderSummaries = useMemo(
     () =>
       summarizeBotSidebarFolders(

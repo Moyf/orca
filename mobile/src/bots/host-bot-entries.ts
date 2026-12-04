@@ -6,7 +6,6 @@ import {
 import type { Translate } from '../i18n/mobile-i18n'
 import { accessRequestPerson } from '../../../src/shared/bots/bot-access-request'
 import { getBotSidebarEntries } from '../../../src/shared/bots/bot-sidebar-entries'
-import type { BotSidebarEntryActivity } from '../../../src/shared/bots/bot-sidebar-view'
 import { foldBotStatus, type BotRowStatus } from '../../../src/shared/bots/bot-row-status'
 import {
   botFoldLiveStatus,
@@ -19,11 +18,7 @@ import {
 import { parseWorkspaceKey } from '../../../src/shared/workspace/identity/workspace-scope'
 import { composeWorktreeHostIdentity } from '../../../src/shared/worktree/host-qualified-identity'
 import { getWorktreeDotStatus } from '../worktree/workspace-list/workspace-list-ordering'
-import type {
-  Section,
-  WorkspaceListItem,
-  Worktree
-} from '../worktree/workspace-list/workspace-list-types'
+import type { WorkspaceListItem, Worktree } from '../worktree/workspace-list/workspace-list-types'
 import { resolveWorktreeHostId } from '../worktree/row-presentation/worktree-host-context-labels'
 import type { MobileLineageStores } from '../worktree/agent-lineage/mobile-workspace-lineage'
 import { botStatusLine, mobileBotAvatarSource } from './host-bot-row-facts'
@@ -49,6 +44,7 @@ import { botListsUnderRow } from '../../../src/shared/bots/bot-sidebar-tree'
 import { hostBotsKey } from './host-bots-read'
 import { hostBotTreeKey, type HostBotChatTrees } from './bot-chat-tree-reads'
 import type { MobileBotSidebarFold } from './bot-sidebar-fold-store'
+import type { DrawnBotEntry } from './drawn-bot-entry'
 
 export type HostBotSectionInputs = {
   /** Every live row on the host page, unfiltered, so a bot's lines show whatever the filters hide. */
@@ -74,20 +70,6 @@ export type HostBotSectionInputs = {
   /** This phone's Bot folder and room folds, kept on the device. */
   botSidebarFolds?: Readonly<Record<string, MobileBotSidebarFold>>
   t: Translate
-}
-
-/** One bot or group of one host, drawn, before the one list arranges them. */
-export type DrawnBotEntry = {
-  /** The host-qualified bot or room key. */
-  hostKey: string
-  entry:
-    | { kind: 'bot'; id: string; bot: { name: string; paused: boolean } }
-    | { kind: 'group'; id: string; group: { name: string } }
-  items: WorkspaceListItem[]
-  preview?: NonNullable<Section['botPreview']>[number]
-  activity: BotSidebarEntryActivity
-  /** Its agents or any workspace it lists are working or asking now, so a capped list keeps it. */
-  live: boolean
 }
 
 /** A host's name and down word by id, for worker lines on another computer than their bot's. */
