@@ -12,11 +12,6 @@ import { isMacUserAgent, isWindowsUserAgent } from '@/app-shell/platform/user-ag
 import { useLinearProviderConnected } from '@/lib/work-items/linear/useLinearProviderConnected'
 import { getClientCreationActionPolicy } from '@/lib/workspace/creation/surface-policy/client-creation-action-policy'
 import { isWebClientLocation } from '@/app-shell/platform/web-client-location'
-import {
-  isWindowsTerminalCapabilityHost,
-  useWindowsTerminalCapabilities
-} from '@/runtime/hosts/capabilities/windows-terminal-capabilities'
-import { defaultScopeHost } from '@/runtime/hosts/selection/default-creation-host'
 import { useAppStore } from '@/store/index'
 import {
   isWorktreeCardStyleInSettings,
@@ -44,9 +39,8 @@ import {
   buildRemoteSettingsSections
 } from './settings-navigation-remote-sections'
 import { buildWorkflowSettingsSections } from './settings-navigation-workflow-sections'
-import { useWindowsTerminalCapabilityOwnerKey } from '../../../runtime/hosts/capabilities/useWindowsTerminalCapabilityOwnerKey'
 import { useUiLanguageRevision } from '@/i18n/use-ui-language-revision'
-import { useMcpServersAvailable } from './use-mcp-servers-available'
+import { useSettingsNavigationHostCapabilities } from './use-settings-navigation-host-capabilities'
 import {
   getOptInOnlyExperimentVisibility,
   type OptInOnlyExperimentVisibility
@@ -219,37 +213,8 @@ export function useSettingsNavigationMetadata(
   const accountSelfDeleteAvailable = useAppStore(
     (state) => !isWebClient && isOrcaAccountSelfDeleteAvailable(state.orcaProfileAuthStatus)
   )
-  const windowsTerminalCapabilityOwnerKey = useWindowsTerminalCapabilityOwnerKey(
-    settings?.activeRuntimeEnvironmentId
-  )
-  // Why: navigation is shared with the palette, which has no host picker.
-  const runtimeTarget = defaultScopeHost(settings)
-  const mcpServersAvailable = useMcpServersAvailable(
-    isWebClient ? { kind: 'local' } : runtimeTarget,
-    isWebClient ? undefined : pickedHost
-  )
-  const capabilityLoadTarget = isWebClient ? { kind: 'local' as const } : runtimeTarget
-  const windowsTerminalCapabilities = useWindowsTerminalCapabilities(
-    isWindows || isWebClient || runtimeTarget.kind === 'environment',
-    false,
-    windowsTerminalCapabilityOwnerKey,
-    capabilityLoadTarget
-  )
-  const isLocalWindowsHost = isWindowsTerminalCapabilityHost({
-    isWindowsRenderer: isWindows,
-    isWebClient,
-    target: { kind: 'local' },
-    hostPlatform:
-      isWebClient || runtimeTarget.kind === 'local'
-        ? windowsTerminalCapabilities.hostPlatform
-        : null
-  })
-  const isWindowsTerminalHost = isWindowsTerminalCapabilityHost({
-    isWindowsRenderer: isWindows,
-    isWebClient,
-    target: runtimeTarget,
-    hostPlatform: windowsTerminalCapabilities.hostPlatform
-  })
+  const { mcpServersAvailable, isLocalWindowsHost, isWindowsTerminalHost } =
+    useSettingsNavigationHostCapabilities({ settings, isWindows, pickedHost })
 
   return useMemo(
     () =>

@@ -2,7 +2,6 @@ import { structuredConversationIsSideChat } from '../../session-tabs/chat/struct
 import { rendererStatusReplica } from '../../session-graph/renderer-status-replica'
 import { selectFreshAgentRowForMobileTab } from '../../workspaces/process-listing/runtime-hook-agent-row-selection'
 import { OrcaRuntimeWithSavedConversationTitlePublication } from '../../session-tabs/chat/saved-conversation-title-publication'
-import type { TabGroupLayoutNode } from '../../../../shared/workspace-layout/tab-groups/tab-types'
 import type {
   RuntimeMobileSessionSnapshotTab,
   RuntimeMobileSessionTerminalTab
@@ -12,7 +11,10 @@ import type {
   RuntimeMobileSessionTabsResult,
   RuntimeMobileSessionTabsSnapshot
 } from '../../../../shared/remote-runtime/session-graph/runtime-session-contracts'
-import { mergeMobileSessionTabGroups } from './mobile-session-tab-merge'
+import {
+  mergeMobileSessionTabGroups,
+  pruneMobileSessionTabGroupLayout
+} from './mobile-session-tab-merge'
 import { buildHeadlessMobileSessionTabGroups } from '../../terminal/surface/mobile-session-layout-projection'
 import { projectTabsWithBotHomePins } from './bot-home-pinned-projection'
 import { inlineRuntimeBrowserTabFavicons } from './browser-tab-favicon-data-urls'
@@ -49,24 +51,6 @@ export abstract class OrcaRuntimeWithPruneMobileSessionTabGroupLayout extends Or
       () => ++this.mobileSessionTabsChangeSequence
     )
   )
-
-  protected pruneMobileSessionTabGroupLayout(
-    layout: TabGroupLayoutNode | null | undefined,
-    validGroupIds: ReadonlySet<string>
-  ): TabGroupLayoutNode | null {
-    if (!layout) {
-      return null
-    }
-    if (layout.type === 'leaf') {
-      return validGroupIds.has(layout.groupId) ? layout : null
-    }
-    const first = this.pruneMobileSessionTabGroupLayout(layout.first, validGroupIds)
-    const second = this.pruneMobileSessionTabGroupLayout(layout.second, validGroupIds)
-    if (first && second) {
-      return { ...layout, first, second }
-    }
-    return first ?? second
-  }
 
   protected mergeMobileSessionTabGroups(
     worktreeId: string,
@@ -164,7 +148,7 @@ export abstract class OrcaRuntimeWithPruneMobileSessionTabGroupLayout extends Or
         this.buildPtyMobileAgentStatus(pty, tab, terminalHandle, retained, getRows),
       sanitizeGroups: (groups, tabs) => this.sanitizeMobileSessionTabGroups(groups, tabs),
       pruneGroupLayout: (layout, validGroupIds) =>
-        this.pruneMobileSessionTabGroupLayout(layout, validGroupIds),
+        pruneMobileSessionTabGroupLayout(layout, validGroupIds),
       collectTabIds: (tabs) => this.collectReturnedSessionTabIds(tabs),
       hostTerminalTheme: this.hostMobileTerminalTheme.read
     }
