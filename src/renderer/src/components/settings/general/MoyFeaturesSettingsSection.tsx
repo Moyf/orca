@@ -1,6 +1,7 @@
 import type React from 'react'
 import { GitMerge, GitPullRequest, GitPullRequestClosed, GitPullRequestDraft } from 'lucide-react'
 import { useTranslate, type Translate } from '@/i18n/use-translate'
+import { openAppHttpLink } from '@/lib/browser/navigation/app-http-link-open'
 import { matchesSettingsSearch } from '../search/settings-search'
 import { SettingsGroup } from '../section-layout/SettingsGroup'
 
@@ -153,7 +154,7 @@ export function MoyFeaturesSettingsSection({ query }: { query: string }): React.
                       className="inline-flex items-center gap-1 font-medium underline-offset-2 hover:underline focus-visible:underline"
                       onClick={(event) => {
                         event.preventDefault()
-                        void window.api.shell.openUrl(url)
+                        openAppHttpLink(url, { event })
                       }}
                     >
                       <Icon aria-hidden="true" className="size-3.5" />
