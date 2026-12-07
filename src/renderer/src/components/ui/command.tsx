@@ -35,13 +35,14 @@ const commandVariants = cva('flex h-full w-full flex-col overflow-hidden rounded
     },
     density: {
       default: '',
-      // Why: matches DropdownMenuItem type so a searchable picker reads like its sibling menus.
       menu: '[&_[cmdk-item]]:py-[4px] [&_[cmdk-item]]:text-[12px]',
       // Why: the agent picker's compact list: inset pill search over rounded 32px model rows.
       model: [
         '[&_[cmdk-group]]:p-1',
         '[&_[cmdk-item]]:h-8 [&_[cmdk-item]]:rounded-md [&_[cmdk-item]]:px-2 [&_[cmdk-item]]:py-0 [&_[cmdk-item]]:text-[13px]'
       ],
+      modelDetails:
+        '[&_[cmdk-group]]:p-1 [&_[cmdk-item]]:min-h-8 [&_[cmdk-item]]:rounded-md [&_[cmdk-item]]:px-2 [&_[cmdk-item]]:py-1 [&_[cmdk-item]]:text-[13px]',
       // Why: the in-chat switcher's full-bleed 36px square rows matching the approved mock.
       switcher:
         'rounded-none [&_[cmdk-group]]:p-0 [&_[cmdk-item]]:h-9 [&_[cmdk-item]]:cursor-pointer [&_[cmdk-item]]:gap-2 [&_[cmdk-item]]:rounded-none [&_[cmdk-item]]:px-2.5 [&_[cmdk-item]]:py-0 [&_[cmdk-item]]:text-[13px] [&_[cmdk-item]]:leading-[18.57px]',

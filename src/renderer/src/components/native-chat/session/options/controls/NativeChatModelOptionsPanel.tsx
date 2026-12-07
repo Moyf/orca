@@ -29,6 +29,7 @@ export function NativeChatModelOptionsPanel({
   currentPreset,
   cliUpdate,
   onCreateFavorite,
+  onEditFavorite,
   manageFavorites,
   onSelectFavorite
 }: {
@@ -43,6 +44,7 @@ export function NativeChatModelOptionsPanel({
   currentPreset: NativeChatModelPreset | null
   cliUpdate?: SessionOptionsCliUpdate
   onCreateFavorite?: (choice: SessionOptionSelectChoice) => void
+  onEditFavorite?: (favorite: NativeChatModelFavorite) => void
   manageFavorites: ReactNode
   onSelectFavorite: (preset: NativeChatModelFavorite) => void
 }): React.JSX.Element {
@@ -76,6 +78,7 @@ export function NativeChatModelOptionsPanel({
           currentPreset={currentPreset}
           onSelectFavorite={onSelectFavorite}
           onCreateFavorite={onCreateFavorite}
+          onEditFavorite={onEditFavorite}
           cliUpdate={cliUpdate}
         />
       ) : (
@@ -98,7 +101,7 @@ export function NativeChatModelOptionsPanel({
           </Button>
         </NativeChatSessionOptionWriteGroup>
       )}
-      {orderedInlineOptions.length > 0 ? (
+      {harnessSwitch ? (
         <div className="flex min-h-9 min-w-0 shrink-0 items-center border-t border-border px-2.5 py-1.5">
           <div className="min-w-0 flex-1">
             <NativeChatSessionOptionRows
@@ -107,22 +110,23 @@ export function NativeChatModelOptionsPanel({
               pendingIds={pendingIds}
               divided={false}
               layout="inline"
+              footerAction={manageFavorites}
               onSet={onSet}
               onAction={onAction}
             />
           </div>
         </div>
       ) : null}
-      {extraOptions.length > 0 ? (
+      {extraOptions.length > 0 || (!harnessSwitch && manageFavorites) ? (
         <NativeChatSessionOptionRows
           options={extraOptions}
+          footerAction={harnessSwitch ? undefined : manageFavorites}
           shownReason={model.settable ? null : modelReason}
           pendingIds={pendingIds}
           onSet={onSet}
           onAction={onAction}
         />
       ) : null}
-      {manageFavorites}
     </>
   )
 }

@@ -12,6 +12,7 @@ import type { NativeChatModelFavorite, NativeChatModelPreset } from './native-ch
 import { NativeChatFavoriteEditor } from './NativeChatFavoriteEditor'
 
 export function NativeChatModelPresets(props: {
+  initialFavorite?: NativeChatModelFavorite
   choice: SessionOptionSelectChoice | null
   current: NativeChatModelPreset | null
   model: SessionOptionDescriptor
@@ -24,7 +25,9 @@ export function NativeChatModelPresets(props: {
   restoreFocus: () => void
 }) {
   const t = useTranslate()
-  const [selected, setSelected] = useState<NativeChatModelFavorite | null>(null)
+  const [selected, setSelected] = useState<NativeChatModelFavorite | null>(
+    props.initialFavorite ?? null
+  )
   const liveEffort = props.options.find((row) => row.id === 'effort')?.kind
   const currentId = props.model.kind.type === 'select' ? props.model.kind.currentValue : undefined
   const models =
@@ -55,7 +58,7 @@ export function NativeChatModelPresets(props: {
   const failed = () =>
     toast.error(t('components.native-chat.modelPresets.saveFailed', 'Could not save model preset'))
   const leaveEditor = () => {
-    if (selected) {
+    if (selected && !props.initialFavorite) {
       setSelected(null)
     } else {
       props.onClose()

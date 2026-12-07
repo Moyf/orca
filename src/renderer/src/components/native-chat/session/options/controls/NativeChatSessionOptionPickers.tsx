@@ -29,7 +29,7 @@ import { harnessSwitchOptionsLabel } from './native-chat-harness-switcher-option
 import type { NativeChatHarnessSwitchControl } from '../structured/use-native-chat-harness-switch'
 import { NativeChatModelOptionsPanel } from './NativeChatModelOptionsPanel'
 import { useNativeChatModelShortcuts } from './use-native-chat-model-shortcuts'
-import type { NativeChatModelFavorite, NativeChatModelPreset } from './native-chat-model-presets'
+import type { NativeChatModelPreset } from './native-chat-model-presets'
 import { toast } from 'sonner'
 import {
   NativeChatSessionOptionPickerTrigger,
@@ -86,15 +86,6 @@ export function SessionOptionPopover(props: {
     )
   // Why here: this unmounts with the pill, so a picker that went away comes back closed.
   const [open, setOpen] = useState(Boolean(props.defaultOpen))
-  const { currentPreset, favorites, favoriteForSlot, openFavoriteDialog, dialog, manageButton } =
-    useNativeChatFavoriteDialogs(
-      props.presetScope,
-      model,
-      options,
-      () => setOpen(false),
-      () =>
-        rootRef.current?.querySelector<HTMLButtonElement>('button')?.focus({ preventScroll: true })
-    )
   const [seenRequest, setSeenRequest] = useState<NativeChatOptionPickerRequest | null>(null)
   // The option a slash command asked for, focused in place of the search by that opening only.
   const [requestedOptionId, setRequestedOptionId] = useState<string | null>(null)
@@ -113,7 +104,7 @@ export function SessionOptionPopover(props: {
     wasOpen.current = open
   }, [open, demandModelCatalog])
   const focusReturn = useNativeChatPickerFocusReturn(props.focusComposer)
-  const applyPreset = (preset: NativeChatModelFavorite): void => {
+  const applyPreset = (preset: NativeChatModelPreset): void => {
     if (!canOpen || applyingRef.current || pendingIds.size > 0) {
       return
     }
@@ -128,6 +119,23 @@ export function SessionOptionPopover(props: {
       () => props.onApplyPreset(preset)
     )
   }
+  const {
+    currentPreset,
+    favorites,
+    favoriteForSlot,
+    openFavoriteDialog,
+    editFavorite,
+    dialog,
+    manageButton
+  } = useNativeChatFavoriteDialogs(
+    props.presetScope,
+    model,
+    options,
+    () => setOpen(false),
+    () =>
+      rootRef.current?.querySelector<HTMLButtonElement>('button')?.focus({ preventScroll: true }),
+    (preset) => applyPreset(preset)
+  )
   useNativeChatModelShortcuts({
     enabled: Boolean(props.presetScope && !harnessSwitch),
     rootRef,
@@ -231,6 +239,7 @@ export function SessionOptionPopover(props: {
       onCreateFavorite={
         props.presetScope && !harnessSwitch?.switching ? openFavoriteDialog : undefined
       }
+      onEditFavorite={editFavorite}
       manageFavorites={manageButton}
       onSelectFavorite={applyPreset}
     />

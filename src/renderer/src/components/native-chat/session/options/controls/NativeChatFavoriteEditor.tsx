@@ -14,6 +14,7 @@ import { useTranslate } from '@/i18n/use-translate'
 import type { SessionOptionSelectChoice } from '../../../../../../../shared/native-chat/input/native-chat-session-options'
 import { nativeChatSessionChoiceLabel } from '../../../../../../../shared/native-chat/input/session-options/native-chat-session-option-labels'
 import { sayNativeChatSessionOptionTranslated as say } from './native-chat-session-option-labels-text'
+import { NativeChatEffortControl, NativeChatNoEffortSlider } from './NativeChatEffortControl'
 import type { NativeChatModelPreset } from './native-chat-model-presets'
 
 export function NativeChatFavoriteEditor(props: {
@@ -30,6 +31,15 @@ export function NativeChatFavoriteEditor(props: {
   const model = props.models.find((entry) => entry.value === modelId)
   const levels = model?.modelEffort?.choices ?? []
   const effort = levels.find((entry) => entry.value === effortId)
+  const effortDescriptor = {
+    id: 'effort',
+    label: t('components.native-chat.modelPresets.effort', 'Thinking level'),
+    category: 'thought_level' as const,
+    transport: 'agent-session' as const,
+    settable: true,
+    valueSource: 'applied' as const,
+    kind: { type: 'select' as const, currentValue: effortId || undefined, choices: [...levels] }
+  }
   const canSave = Boolean(model && name.trim() && (!effortId || effort))
   const selectModel = (value: string) => {
     const next = props.models.find((entry) => entry.value === value)
@@ -92,31 +102,32 @@ export function NativeChatFavoriteEditor(props: {
           </SelectContent>
         </Select>
       </div>
-      {levels.length > 0 || effortId ? (
+      {levels.length > 0 ? (
         <div className="grid gap-2">
-          <Label htmlFor={`${id}-effort`}>
-            {t('components.native-chat.modelPresets.effort', 'Thinking level')}
-          </Label>
-          <Select
-            value={effortId || '__default__'}
-            onValueChange={(value) => setEffortId(value === '__default__' ? '' : value)}
-          >
-            <SelectTrigger id={`${id}-effort`}>
-              <SelectValue placeholder={props.initial.effortLabel ?? props.initial.effort} />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="__default__">
-                {t('components.native-chat.modelPresets.keepEffort', 'Keep session setting')}
-              </SelectItem>
-              {levels.map((choice) => (
-                <SelectItem key={choice.value} value={choice.value}>
-                  {nativeChatSessionChoiceLabel(choice, say, 'effort')}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
+          <Label>{t('components.native-chat.modelPresets.effort', 'Thinking level')}</Label>
+          <NativeChatEffortControl
+            descriptor={effortDescriptor}
+            gone={false}
+            busy={false}
+            reason={null}
+            part="slider"
+            onSet={setEffortId}
+          />
+          <NativeChatEffortControl
+            descriptor={effortDescriptor}
+            gone={false}
+            busy={false}
+            reason={null}
+            part="ultracode"
+            onSet={setEffortId}
+          />
+          <Button type="button" size="xs" variant="outline" onClick={() => setEffortId('')}>
+            {t('components.native-chat.modelPresets.keepEffort', 'Keep session setting')}
+          </Button>
         </div>
-      ) : null}
+      ) : (
+        <NativeChatNoEffortSlider />
+      )}
       <DialogFooter>
         <Button type="button" variant="outline" onClick={props.onCancel}>
           {t('common.cancel', 'Cancel')}

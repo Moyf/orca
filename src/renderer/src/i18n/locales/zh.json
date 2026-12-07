@@ -20347,12 +20347,12 @@
   "components": {
     "native-chat": {
       "modelPresets": {
+        "presets": "预设",
         "modelUnavailable": "当前会话无法使用此收藏中的模型。",
         "effortUnavailable": "已切换模型，但此模型不支持收藏中的思考级别。请重新选择思考级别。",
         "speedUnavailable": "已切换模型，但此模型不支持收藏中的速度。请重新选择速度。",
         "favorites": "收藏",
         "manageFavorites": "管理收藏",
-        "manage": "管理",
         "saveFavoriteTitle": "添加收藏",
         "name": "收藏名称",
         "deleteFavorite": "删除 {{name}}",

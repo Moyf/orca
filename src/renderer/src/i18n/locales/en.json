@@ -24341,12 +24341,12 @@
         "mark": "btw"
       },
       "modelPresets": {
+        "presets": "Presets",
         "modelUnavailable": "This preset model is unavailable in the current session.",
         "effortUnavailable": "The model changed, but its saved effort is unavailable. Choose an effort in the model picker.",
         "speedUnavailable": "The model changed, but its saved speed is unavailable. Choose a speed in the model picker.",
         "favorites": "Favorites",
         "manageFavorites": "Manage favorites",
-        "manage": "Manage",
         "saveFavoriteTitle": "Save favorite",
         "name": "Preset name",
         "deleteFavorite": "Delete {{name}}",

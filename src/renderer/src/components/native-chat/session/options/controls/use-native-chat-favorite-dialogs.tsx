@@ -7,6 +7,8 @@ import type {
 } from '../../../../../../../shared/native-chat/input/native-chat-session-options'
 import { NativeChatModelPresets } from './NativeChatModelPresets'
 import {
+  type NativeChatModelFavorite,
+  type NativeChatModelPreset,
   currentNativeChatModelPreset,
   useNativeChatModelPresets
 } from './native-chat-model-presets'
@@ -16,7 +18,8 @@ export function useNativeChatFavoriteDialogs(
   model: SessionOptionDescriptor,
   options: readonly SessionOptionDescriptor[],
   closePicker: () => void,
-  restoreFocus: () => void
+  restoreFocus: () => void,
+  onCreated: (preset: NativeChatModelPreset) => void
 ) {
   const t = useTranslate()
   const { favorites, favoriteForSlot, add, update, remove } = useNativeChatModelPresets(scope)
@@ -24,6 +27,7 @@ export function useNativeChatFavoriteDialogs(
   const [screen, setScreen] = useState<{
     scope: string
     choice: SessionOptionSelectChoice | null
+    favorite?: NativeChatModelFavorite
   } | null>(null)
   const openFavoriteDialog = (choice: SessionOptionSelectChoice | null) => {
     if (scope) {
@@ -31,9 +35,15 @@ export function useNativeChatFavoriteDialogs(
       closePicker()
     }
   }
+  const editFavorite = (favorite: NativeChatModelFavorite) => {
+    if (scope) {
+      setScreen({ scope, choice: null, favorite })
+      closePicker()
+    }
+  }
   const manageButton =
     scope && favorites.length ? (
-      <div className="flex justify-end px-3 pb-1">
+      <div className="shrink-0">
         <Button
           type="button"
           size="xs"
@@ -41,7 +51,7 @@ export function useNativeChatFavoriteDialogs(
           onClick={() => openFavoriteDialog(null)}
           aria-label={t('components.native-chat.modelPresets.manageFavorites', 'Manage favorites')}
         >
-          {t('components.native-chat.modelPresets.manage', 'Manage')}
+          {t('components.native-chat.modelPresets.presets', 'Presets')}
         </Button>
       </div>
     ) : null
@@ -49,16 +59,31 @@ export function useNativeChatFavoriteDialogs(
     screen && screen.scope === scope ? (
       <NativeChatModelPresets
         choice={screen.choice}
+        initialFavorite={screen.favorite}
         model={model}
         options={options}
         current={currentPreset}
         favorites={favorites}
-        add={add}
+        add={(preset, name) => {
+          const saved = add(preset, name)
+          if (saved) {
+            onCreated(preset)
+          }
+          return saved
+        }}
         update={update}
         remove={remove}
         onClose={() => setScreen(null)}
         restoreFocus={restoreFocus}
       />
     ) : null
-  return { currentPreset, favorites, favoriteForSlot, openFavoriteDialog, dialog, manageButton }
+  return {
+    currentPreset,
+    favorites,
+    favoriteForSlot,
+    openFavoriteDialog,
+    editFavorite,
+    dialog,
+    manageButton
+  }
 }

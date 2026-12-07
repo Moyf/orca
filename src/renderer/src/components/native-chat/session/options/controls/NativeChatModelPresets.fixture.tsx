@@ -15,7 +15,12 @@ const snapshot: SessionOptionDescriptor[] = [
       type: 'select',
       currentValue: 'strong',
       choices: [
-        { value: 'strong', label: 'Reasoning model' },
+        {
+          value: 'strong',
+          label: 'Reasoning model',
+          description:
+            'A long description of the model that wraps over multiple lines in a narrow picker and must not overlap the next model.'
+        },
         { value: 'quick', label: 'Fast model' }
       ]
     }
@@ -49,6 +54,40 @@ const snapshot: SessionOptionDescriptor[] = [
 
 export const picker = defineFixture({
   width: 640,
+  setup: () => {
+    localStorage.setItem(
+      'orca.chat.modelPresets.v2:fixture:model-presets',
+      JSON.stringify({
+        favorites: [
+          {
+            id: 'a',
+            name: 'A long favorite title that should wrap safely',
+            model: 'strong',
+            modelLabel: 'Reasoning model with a long subtitle',
+            effort: 'high',
+            effortLabel: 'High'
+          },
+          {
+            id: 'b',
+            name: 'Second favorite',
+            model: 'quick',
+            modelLabel: 'Fast model',
+            effort: 'low',
+            effortLabel: 'Low'
+          },
+          {
+            id: 'c',
+            name: 'Third favorite',
+            model: 'strong',
+            modelLabel: 'Reasoning model',
+            effort: 'low',
+            effortLabel: 'Low'
+          }
+        ],
+        slots: [null, null, null]
+      })
+    )
+  },
   render: () => (
     <div
       className="native-chat-appearance flex h-128 items-end justify-end p-4"
@@ -87,5 +126,22 @@ export const assigning = defineFixture({
     Array.from(document.querySelectorAll('button'))
       .find((button) => button.getAttribute('aria-label') === label)
       ?.click()
+  }
+})
+
+export const editing = defineFixture({
+  ...picker,
+  interact: async (frame) => {
+    await picker.interact?.(frame)
+    Array.from(document.querySelectorAll('button'))
+      .find(
+        (button) =>
+          button.getAttribute('aria-label') ===
+          translate('components.native-chat.modelPresets.editFavorite', 'Edit {{name}}', {
+            name: 'A long favorite title that should wrap safely'
+          })
+      )
+      ?.click()
+    await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()))
   }
 })

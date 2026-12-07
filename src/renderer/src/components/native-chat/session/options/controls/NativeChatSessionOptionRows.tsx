@@ -44,6 +44,7 @@ type NativeChatSessionOptionRowsProps = {
   divided?: boolean
   /** Settings grids provide their own inset and spacing; inline puts levels, unlabeled, left of the rest on one line. */
   layout?: 'menu' | 'settings' | 'inline'
+  footerAction?: React.ReactNode
 }
 
 // Retain missing rows disabled for this visit so model changes cannot slide the picker under the pointer.
@@ -252,7 +253,8 @@ export function NativeChatSessionOptionRows({
   onSet,
   onAction,
   divided = true,
-  layout = 'menu'
+  layout = 'menu',
+  footerAction
 }: NativeChatSessionOptionRowsProps): React.JSX.Element {
   const shown = useRef(options)
   const rows = withEarlierRows(shown.current, options)
@@ -329,11 +331,12 @@ export function NativeChatSessionOptionRows({
     layout === 'inline' ? rows.filter((row) => !isEffortLevels(row)) : rows.filter(isSpeedChip)
   const restRows =
     layout === 'inline' ? [] : rows.filter((row) => !isEffortLevels(row) && !isSpeedChip(row))
-  const hasFooter = layout === 'inline' || effortRows.length > 0 || footerRows.length > 0
+  const hasFooter =
+    layout === 'inline' || effortRows.length > 0 || footerRows.length > 0 || Boolean(footerAction)
   const footer = (
     <div
       className={cn(
-        'flex items-center gap-2.5',
+        'flex flex-wrap items-center gap-2.5',
         layout === 'inline' && divided && 'border-t border-border',
         layout === 'menu' && 'min-h-7 pl-2 pr-1'
       )}
@@ -362,6 +365,7 @@ export function NativeChatSessionOptionRows({
           {footerRows.map((descriptor) => renderRow(descriptor, true))}
         </div>
       </div>
+      {footerAction}
     </div>
   )
   return (
@@ -376,7 +380,7 @@ export function NativeChatSessionOptionRows({
       <div ref={content}>
         {layout === 'inline' ? (
           footer
-        ) : rows.length > 0 ? (
+        ) : rows.length > 0 || footerAction ? (
           <div className={cn(divided && 'border-t border-border', layout === 'menu' && 'p-1')}>
             <div
               className={cn(

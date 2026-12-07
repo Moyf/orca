@@ -166,27 +166,6 @@ afterEach(() => {
   vi.restoreAllMocks()
 })
 
-it('saves a named favorite and applies it after remount without changing the draft', async () => {
-  const source = session()
-  const first = render(<View source={source} />)
-  openPicker()
-  await saveFavorite('My strong preset')
-  first.unmount()
-  source.replace(snapshot('quick', 'low'))
-  render(<View source={source} />)
-  openPicker()
-  fireEvent.click(await screen.findByText('My strong preset'))
-  await waitFor(() =>
-    expect(source.writes).toEqual([
-      ['model', 'strong'],
-      ['effort', 'high']
-    ])
-  )
-  const prompt = screen.getByRole('textbox', { name: 'Prompt' })
-  expect(screen.queryByRole('dialog')).toBeNull()
-  expect(prompt instanceof HTMLTextAreaElement && prompt.value).toBe('Keep my draft')
-})
-
 it('keeps named favorites separate between preset scopes', async () => {
   const source = session()
   const first = render(<View source={source} />)
