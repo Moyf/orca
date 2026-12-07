@@ -1,5 +1,5 @@
 import { useMemo, useRef, useState } from 'react'
-import { Check } from 'lucide-react'
+import { Check, Pencil, Plus } from 'lucide-react'
 import {
   Command,
   CommandEmpty,
@@ -8,6 +8,7 @@ import {
   CommandItem,
   CommandList
 } from '@/components/ui/command'
+import { Button } from '@/components/ui/button'
 import { nativeChatModelDescription } from './native-chat-model-description'
 import { useTranslate } from '@/i18n/use-translate'
 import type {
@@ -26,6 +27,9 @@ import { NativeChatSessionOptionWriteGroup } from './NativeChatSessionOptionWrit
 import { AgentPickerLegacyModelsToggle } from '../../../../agent/AgentPickerLegacyModelsToggle'
 import { useLegacyModelsExpanded } from '../../../../agent/use-legacy-models-expanded'
 import { NativeChatModelNeedsCliUpdateRow } from './NativeChatModelNeedsCliUpdateRow'
+import type { NativeChatModelFavorite, NativeChatModelPreset } from './native-chat-model-presets'
+
+const noFavorites: readonly NativeChatModelFavorite[] = []
 
 type NativeChatModelComboboxProps = {
   choices: readonly SessionOptionSelectChoice[]
@@ -37,6 +41,11 @@ type NativeChatModelComboboxProps = {
   busy: boolean
   /** Called for a model other than the current one; the list stays as it is. */
   onSelect: (value: string) => void
+  onCreateFavorite?: (model: SessionOptionSelectChoice) => void
+  favorites?: readonly NativeChatModelFavorite[]
+  currentPreset?: NativeChatModelPreset | null
+  onSelectFavorite?: (favorite: NativeChatModelFavorite) => void
+  onEditFavorite?: (favorite: NativeChatModelFavorite) => void
   /** The chat host's own CLI, too old for models on Orca's list. */
   cliUpdate?: SessionOptionsCliUpdate
 }
@@ -48,6 +57,11 @@ export function NativeChatModelCombobox({
   readOnlyReason,
   busy,
   onSelect,
+  onCreateFavorite,
+  favorites = noFavorites,
+  currentPreset,
+  onSelectFavorite,
+  onEditFavorite,
   cliUpdate
 }: NativeChatModelComboboxProps): React.JSX.Element {
   const t = useTranslate()
@@ -88,28 +102,127 @@ export function NativeChatModelCombobox({
     const label = nativeChatSessionChoiceLabel(choice, say)
     const current = choice.value === currentValue
     return (
-      <CommandItem
-        key={choice.value}
-        value={choice.value}
-        keywords={[label, choice.description ?? '']}
-        selection="palette"
-        disabled={readOnly}
-        aria-current={current || undefined}
-        onSelect={() => {
-          if (!current) {
-            onSelect(choice.value)
-          }
-        }}
+      <div className="group/model relative flex items-center" key={choice.value}>
+        <CommandItem
+          className="peer min-w-0 flex-1"
+          value={choice.value}
+          keywords={[label, choice.description ?? '']}
+          selection="palette"
+          disabled={readOnly}
+          aria-current={current || undefined}
+          onSelect={() => {
+            if (!current) {
+              onSelect(choice.value)
+            }
+          }}
+        >
+          <NativeChatSessionOptionChoiceBody
+            label={label}
+            description={nativeChatModelDescription(choice.value, choice.description, t)}
+          />
+          {/* Reserve the check slot so selecting a model cannot rewrap its label. */}
+          <span
+            className={
+              onCreateFavorite
+                ? 'ml-auto flex w-11 shrink-0 justify-end'
+                : 'ml-auto flex w-3.5 shrink-0 justify-end'
+            }
+          >
+            {current ? <Check className="size-3.5 text-muted-foreground" /> : null}
+          </span>
+        </CommandItem>
+        {onCreateFavorite ? (
+          <span className="absolute right-7 top-1/2 hidden -translate-y-1/2 text-muted-foreground peer-data-[slot=command-item]:inline-flex pointer-fine:opacity-0 group-hover/model:opacity-100 group-focus-within/model:opacity-100 peer-data-[selected=true]:opacity-100">
+            <Button
+              type="button"
+              variant="ghost-inset"
+              size="icon-xs"
+              disabled={busy || readOnly}
+              title={t(
+                'components.native-chat.modelPresets.createFromModel',
+                'Create favorite from {{model}}',
+                { model: label }
+              )}
+              aria-label={t(
+                'components.native-chat.modelPresets.createFromModel',
+                'Create favorite from {{model}}',
+                { model: label }
+              )}
+              onKeyDown={(event) => {
+                if (event.key === 'Enter' || event.key === ' ') {
+                  event.stopPropagation()
+                }
+              }}
+              onClick={() => onCreateFavorite(choice)}
+            >
+              <Plus className="size-3.5" />
+            </Button>
+          </span>
+        ) : null}
+      </div>
+    )
+  }
+  const availableFavorites = favorites.filter((favorite) =>
+    choices.some((choice) => choice.value === favorite.model)
+  )
+  const renderFavorite = (favorite: NativeChatModelFavorite) => {
+    const current =
+      favorite.model === currentPreset?.model &&
+      favorite.effort === currentPreset.effort &&
+      favorite.speed?.id === currentPreset.speed?.id &&
+      favorite.speed?.value === currentPreset.speed?.value
+    return (
+      <div
+        key={`favorite:${favorite.id}`}
+        className="group/model relative hidden items-center has-[[cmdk-item]]:flex"
       >
-        <NativeChatSessionOptionChoiceBody
-          label={label}
-          description={nativeChatModelDescription(choice.value, choice.description, t)}
-        />
-        {/* Reserve the check slot so selecting a model cannot rewrap its label. */}
-        <span className="ml-auto flex size-3.5 shrink-0 items-center justify-center">
-          {current ? <Check className="size-3.5 text-muted-foreground" /> : null}
-        </span>
-      </CommandItem>
+        <CommandItem
+          className="peer min-w-0 flex-1"
+          value={`favorite:${favorite.id}`}
+          keywords={[
+            favorite.name ?? '',
+            favorite.modelLabel,
+            favorite.effortLabel ?? favorite.effort ?? ''
+          ]}
+          selection="palette"
+          disabled={readOnly || busy}
+          aria-current={current || undefined}
+          onSelect={() => {
+            if (!current) {
+              onSelectFavorite?.(favorite)
+            }
+          }}
+        >
+          <NativeChatSessionOptionChoiceBody
+            label={favorite.name ?? favorite.modelLabel}
+            description={[favorite.modelLabel, favorite.effortLabel ?? favorite.effort]
+              .filter(Boolean)
+              .join(' · ')}
+          />
+          <span className="ml-auto flex w-11 shrink-0 items-center justify-end">
+            {current ? <Check className="size-3.5 text-muted-foreground" /> : null}
+          </span>
+        </CommandItem>
+        {onEditFavorite ? (
+          <span className="absolute right-7 top-1/2 -translate-y-1/2 text-muted-foreground">
+            <Button
+              type="button"
+              variant="ghost-inset"
+              size="icon-xs"
+              aria-label={t('components.native-chat.modelPresets.editFavorite', 'Edit {{name}}', {
+                name: favorite.name ?? favorite.modelLabel
+              })}
+              onKeyDown={(event) => event.stopPropagation()}
+              onClick={(event) => {
+                event.stopPropagation()
+                onEditFavorite(favorite)
+              }}
+            >
+              <Pencil className="size-3.5" />
+            </Button>
+          </span>
+        ) : null}
+      </div>
     )
   }
   return (
@@ -131,14 +244,28 @@ export function NativeChatModelCombobox({
         aria-busy={busy}
         // Keep focus in search; model changes can remove or disable the clicked option.
         onMouseDown={(event) => {
-          event.preventDefault()
-          search.current?.focus()
+          if (!(event.target instanceof Element) || !event.target.closest('button')) {
+            event.preventDefault()
+            search.current?.focus()
+          }
         }}
       >
         <CommandEmpty>
           {t('components.native-chat.composer.noModelsMatch', 'No models match your search.')}
         </CommandEmpty>
-        <NativeChatSessionOptionWriteGroup busy={busy}>
+        <NativeChatSessionOptionWriteGroup
+          busy={busy}
+          className={
+            listed.length || needsUpdate.length
+              ? '[&>[cmdk-group]:not([hidden])+[cmdk-group]]:border-t'
+              : undefined
+          }
+        >
+          {availableFavorites.length > 0 ? (
+            <CommandGroup heading={t('components.native-chat.modelPresets.favorites', 'Favorites')}>
+              {availableFavorites.map(renderFavorite)}
+            </CommandGroup>
+          ) : null}
           <CommandGroup>
             {/* One keyed array, so a row moving between sections keeps its highlight. */}
             {[

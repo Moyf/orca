@@ -20229,6 +20229,25 @@
   },
   "components": {
     "native-chat": {
+      "modelPresets": {
+        "modelUnavailable": "当前会话无法使用此收藏中的模型。",
+        "effortUnavailable": "已切换模型，但此模型不支持收藏中的思考级别。请重新选择思考级别。",
+        "speedUnavailable": "已切换模型，但此模型不支持收藏中的速度。请重新选择速度。",
+        "favorites": "收藏",
+        "manageFavorites": "管理收藏",
+        "manage": "预设",
+        "saveFavoriteTitle": "添加收藏",
+        "name": "收藏名称",
+        "deleteFavorite": "删除 {{name}}",
+        "unconfiguredSlot": "预设 {{slot}} 尚未指定模型",
+        "saveFailed": "无法保存模型预设",
+        "model": "模型",
+        "effort": "思考级别",
+        "keepEffort": "保留会话设置",
+        "editTitle": "编辑收藏",
+        "editFavorite": "编辑 {{name}}",
+        "createFromModel": "从 {{model}} 创建收藏"
+      },
       "install": {
         "checking": "正在检查 {{agent}} 是否已在此主机上就绪…",
         "cliInstall": "安装",
@@ -25056,6 +25075,7 @@
     "antigravityChatToCli": "聊天 → CLI"
   },
   "common": {
+    "save": "保存",
     "new": "新建",
     "search": "搜索",
     "retry": "重试",
@@ -26359,6 +26379,10 @@
       "terminalSplitRight": "向右拆分终端",
       "terminalSplitDown": "向下拆分终端",
       "terminalSwitchInputSource": "切换输入法/语言（原生）",
+      "chatOpenModelPicker": "打开模型选择器",
+      "chatModelPreset1": "使用模型预设 1",
+      "chatModelPreset2": "使用模型预设 2",
+      "chatModelPreset3": "使用模型预设 3",
       "newAgentTab": "新建 {{agent}} 标签页",
       "eca3c9fdd7": "选择标签页 1–9",
       "53ae577e44": "浏览器前进",

@@ -7,6 +7,8 @@ import type {
 export type SessionOptionValue = string | boolean
 
 export type SessionOptionSelectChoice = {
+  /** Catalog effort choices for composing a preset without changing the live session. */
+  modelEffort?: { choices: readonly { value: string; label: string }[]; defaultValue?: string }
   value: string
   label: string
   /** Text for a compact segment; `label` stays its accessible name. */
