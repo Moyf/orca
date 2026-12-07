@@ -23443,7 +23443,7 @@
         "speedUnavailable": "The model changed, but its saved speed is unavailable. Choose a speed in the model picker.",
         "favorites": "Favorites",
         "manageFavorites": "Manage favorites",
-        "manage": "Manage",
+        "manage": "Presets",
         "saveFavoriteTitle": "Save favorite",
         "name": "Preset name",
         "deleteFavorite": "Delete {{name}}",

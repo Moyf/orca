@@ -320,10 +320,10 @@ function SessionOptionPopover(props: {
             options={options}
             shownReason={model.settable ? null : modelReason}
             pendingIds={pendingIds}
+            footerAction={manageButton}
             onSet={set}
             onAction={act}
           />
-          {manageButton}
         </PopoverContent>
       </Popover>
       {dialog}

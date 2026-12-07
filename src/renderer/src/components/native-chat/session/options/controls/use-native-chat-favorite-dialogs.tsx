@@ -58,7 +58,7 @@ export function useNativeChatFavoriteDialogs(
   }
   const manageButton =
     scope && favorites.length ? (
-      <div className="flex justify-end px-3 pb-1">
+      <div className="shrink-0">
         <Button
           type="button"
           size="xs"
@@ -66,7 +66,7 @@ export function useNativeChatFavoriteDialogs(
           onClick={() => openFavoriteDialog(null)}
           aria-label={t('components.native-chat.modelPresets.manageFavorites', 'Manage favorites')}
         >
-          {t('components.native-chat.modelPresets.manage', 'Manage')}
+          {t('components.native-chat.modelPresets.manage', 'Presets')}
         </Button>
       </div>
     ) : null

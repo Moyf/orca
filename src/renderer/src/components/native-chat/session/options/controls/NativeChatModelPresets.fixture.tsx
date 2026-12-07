@@ -15,7 +15,12 @@ const snapshot: SessionOptionDescriptor[] = [
       type: 'select',
       currentValue: 'strong',
       choices: [
-        { value: 'strong', label: 'Reasoning model' },
+        {
+          value: 'strong',
+          label: 'Reasoning model',
+          description:
+            'A long description that wraps on narrow screens without covering the next model.'
+        },
         { value: 'quick', label: 'Fast model' }
       ]
     }
@@ -49,6 +54,32 @@ const snapshot: SessionOptionDescriptor[] = [
 
 export const picker = defineFixture({
   width: 640,
+  setup: () => {
+    localStorage.setItem(
+      'orca.chat.modelPresets.v2:fixture:model-presets',
+      JSON.stringify({
+        favorites: [
+          {
+            id: 'a',
+            name: 'A long favorite title that wraps safely',
+            model: 'strong',
+            modelLabel: 'Reasoning model',
+            effort: 'high',
+            effortLabel: 'High'
+          },
+          {
+            id: 'b',
+            name: 'Second favorite',
+            model: 'quick',
+            modelLabel: 'Fast model',
+            effort: 'low',
+            effortLabel: 'Low'
+          }
+        ],
+        slots: [null, null, null]
+      })
+    )
+  },
   render: () => (
     <div
       className="native-chat-appearance flex h-128 items-end justify-end p-4"

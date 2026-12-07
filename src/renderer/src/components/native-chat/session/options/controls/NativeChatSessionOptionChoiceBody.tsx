@@ -3,7 +3,7 @@ export function NativeChatSessionOptionChoiceBody(props: {
   description?: string
 }): React.JSX.Element {
   return (
-    <div className="min-w-0 py-0.5">
+    <div className="min-w-0 break-words py-0.5">
       <div>{props.label}</div>
       {props.description ? (
         <div className="text-xs font-normal text-balance text-muted-foreground">

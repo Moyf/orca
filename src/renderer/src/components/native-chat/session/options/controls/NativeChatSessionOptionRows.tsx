@@ -40,6 +40,7 @@ type NativeChatSessionOptionRowsProps = {
   divided?: boolean
   /** Settings grids provide their own inset and spacing; inline puts levels, unlabeled, left of the rest on one line. */
   layout?: 'menu' | 'settings' | 'inline'
+  footerAction?: React.ReactNode
 }
 
 // Retain missing rows disabled for this visit so model changes cannot slide the picker under the pointer.
@@ -259,10 +260,12 @@ export function NativeChatSessionOptionRows({
   onSet,
   onAction,
   divided = true,
-  layout = 'menu'
+  layout = 'menu',
+  footerAction
 }: NativeChatSessionOptionRowsProps): React.JSX.Element {
   const shown = useRef(options)
   const rows = withEarlierRows(shown.current, options)
+  const effortId = rows.find((row) => row.category === 'thought_level')?.id
   // Why after commit: a render React throws away must not leave a row behind.
   useLayoutEffect(() => {
     shown.current = rows
@@ -293,7 +296,7 @@ export function NativeChatSessionOptionRows({
       )}
     >
       <div ref={content}>
-        {rows.length > 0 ? (
+        {rows.length > 0 || footerAction ? (
           <div className={cn(divided && 'border-t border-border', layout === 'menu' && 'p-1')}>
             <div
               className={cn(
@@ -316,13 +319,18 @@ export function NativeChatSessionOptionRows({
                     )}
                   >
                     <div data-option-id={descriptor.id}>
-                      <OptionRow
-                        descriptor={descriptor}
-                        layout={layout}
-                        gone={!options.some((option) => option.id === descriptor.id)}
-                        onSet={(value) => onSet(descriptor, value)}
-                        onAction={() => onAction(descriptor)}
-                      />
+                      <div className="flex min-w-0 items-center gap-2">
+                        <div className="min-w-0 flex-1">
+                          <OptionRow
+                            descriptor={descriptor}
+                            layout={layout}
+                            gone={!options.some((option) => option.id === descriptor.id)}
+                            onSet={(value) => onSet(descriptor, value)}
+                            onAction={() => onAction(descriptor)}
+                          />
+                        </div>
+                        {descriptor.id === effortId ? footerAction : null}
+                      </div>
                       {reason && !descriptor.settable && reason !== shownReason ? (
                         <div className="px-2 pb-1 text-xs text-muted-foreground">{reason}</div>
                       ) : null}
@@ -330,6 +338,9 @@ export function NativeChatSessionOptionRows({
                   </NativeChatSessionOptionWriteGroup>
                 )
               })}
+              {!effortId && footerAction ? (
+                <div className="flex justify-end">{footerAction}</div>
+              ) : null}
             </div>
           </div>
         ) : null}
