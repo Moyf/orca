@@ -1,4 +1,8 @@
 import { structuredConversationIsSideChat } from '../../session-tabs/chat/structured-conversation-side-chat'
+import {
+  collectReturnedSessionTabIds,
+  sanitizeMobileSessionTabGroups
+} from '../../session-tabs/publication/returned-session-tab-groups'
 import { rendererStatusReplica } from '../../session-graph/renderer-status-replica'
 import { selectFreshAgentRowForMobileTab } from '../../workspaces/process-listing/runtime-hook-agent-row-selection'
 import { OrcaRuntimeWithSavedConversationTitlePublication } from '../../session-tabs/chat/saved-conversation-title-publication'
@@ -16,7 +20,6 @@ import {
   pruneMobileSessionTabGroupLayout
 } from './mobile-session-tab-merge'
 import { buildHeadlessMobileSessionTabGroups } from '../../terminal/surface/mobile-session-layout-projection'
-import { projectTabsWithBotHomePins } from './bot-home-pinned-projection'
 import { inlineRuntimeBrowserTabFavicons } from './browser-tab-favicon-data-urls'
 import type { RuntimeMobileSessionProjectionHost } from './runtime-mobile-session-projection-contract'
 import type { RuntimePtyWorktreeRecord } from '../../terminal/records/runtime-terminal-state-records'
@@ -33,7 +36,7 @@ import { getStructuredAgentSessionHost } from '../../../native-chat/agent-sessio
 import { structuredWorkerHandleAgentStatus } from '../../orchestration/addressing/groups/structured-worker-group-addressing'
 import {
   retitleStructuredConversationTabs,
-  titleStructuredConversationTabs
+  structuredConversationForked
 } from '../../session-tabs/chat/structured-conversation-tab-title'
 import { structuredConversationTabNamer } from '../../session-tabs/chat/structured-conversation-tab-namer'
 import {
@@ -71,16 +74,20 @@ export abstract class OrcaRuntimeWithPruneMobileSessionTabGroupLayout extends Or
   protected toMobileSessionTabsResult(
     snapshot: RuntimeMobileSessionTabsSnapshot
   ): RuntimeMobileSessionTabsResult {
-    snapshot = titleStructuredConversationTabs(
+    return this.titledSessionTabsResult(
       inlineRuntimeBrowserTabFavicons(this, this.settleOwedMobileSessionSnapshotVersion(snapshot)),
-      structuredConversationTabNamer(snapshot.worktree, this.savedWorkspaceTabs(snapshot.worktree)),
-      structuredConversationForked,
-      structuredConversationIsSideChat
+      this.savedWorkspaceTabs(snapshot.worktree)
     )
-    return projectTabsWithBotHomePins(this.store, snapshot, this.getMobileSessionProjectionHost())
   }
 
   refreshStructuredConversationTabTitle(workspaceId: string, sessionId: string): void {
+    // Each teammate's own workspace in the Home retitles its rows as the Home does.
+    for (const list of [workspaceId, ...this.personChatTabs.listsOf(workspaceId)]) {
+      this.retitleStructuredConversationTabs(list, sessionId)
+    }
+  }
+
+  private retitleStructuredConversationTabs(workspaceId: string, sessionId: string): void {
     const snapshotWorktreeId = this.resolveLocalStructuredSessionSnapshotWorktreeId(workspaceId)
     const snapshot = this.mobileSessionTabsByWorktree.get(snapshotWorktreeId)
     if (!snapshot) {
@@ -101,7 +108,12 @@ export abstract class OrcaRuntimeWithPruneMobileSessionTabGroupLayout extends Or
         names.set(tab.sessionId, nameFor(tab.sessionId))
       }
     }
-    const next = retitleStructuredConversationTabs(snapshot, names, structuredConversationForked)
+    const next = retitleStructuredConversationTabs(
+      snapshot,
+      names,
+      structuredConversationForked,
+      structuredConversationIsSideChat
+    )
     if (next) {
       this.emitMobileSessionTabsSnapshot(this.storeMobileSessionSnapshot(snapshotWorktreeId, next))
     }
@@ -146,10 +158,9 @@ export abstract class OrcaRuntimeWithPruneMobileSessionTabGroupLayout extends Or
       recordPty: (ptyId, worktreeId, state) => this.recordPtyWorktree(ptyId, worktreeId, state),
       buildPtyStatus: (pty, tab, terminalHandle, retained, getRows) =>
         this.buildPtyMobileAgentStatus(pty, tab, terminalHandle, retained, getRows),
-      sanitizeGroups: (groups, tabs) => this.sanitizeMobileSessionTabGroups(groups, tabs),
-      pruneGroupLayout: (layout, validGroupIds) =>
-        pruneMobileSessionTabGroupLayout(layout, validGroupIds),
-      collectTabIds: (tabs) => this.collectReturnedSessionTabIds(tabs),
+      sanitizeGroups: sanitizeMobileSessionTabGroups,
+      pruneGroupLayout: pruneMobileSessionTabGroupLayout,
+      collectTabIds: collectReturnedSessionTabIds,
       hostTerminalTheme: this.hostMobileTerminalTheme.read
     }
   }
@@ -254,16 +265,14 @@ export abstract class OrcaRuntimeWithPruneMobileSessionTabGroupLayout extends Or
 
   protected getMobileTerminalLeafPtyIds(tab: RuntimeMobileSessionTerminalTab): string[] {
     return [tab.ptyId, tab.parentLayout?.ptyIdsByLeafId?.[tab.leafId]].filter(
-      (ptyId): ptyId is string => typeof ptyId === 'string' && ptyId.length > 0
+      (id): id is string => typeof id === 'string' && id.length > 0
     )
   }
 
   protected getMobileTerminalPaneKey(tab: RuntimeMobileSessionTerminalTab): string {
-    if (isTerminalLeafId(tab.leafId)) {
-      return makePaneKey(tab.parentTabId, tab.leafId)
-    }
-    const legacyPaneId = /^pane:(\d+)$/.exec(tab.leafId)?.[1] ?? null
-    return `${tab.parentTabId}:${legacyPaneId ?? tab.leafId}`
+    return isTerminalLeafId(tab.leafId)
+      ? makePaneKey(tab.parentTabId, tab.leafId)
+      : `${tab.parentTabId}:${/^pane:(\d+)$/.exec(tab.leafId)?.[1] ?? tab.leafId}`
   }
 
   protected mobileTerminalTabMatchesPty(
@@ -272,11 +281,8 @@ export abstract class OrcaRuntimeWithPruneMobileSessionTabGroupLayout extends Or
     pty: RuntimePtyWorktreeRecord,
     paneKey = this.getMobileTerminalPaneKey(tab)
   ): boolean {
-    if (pty.worktreeId !== worktreeId) {
-      return false
-    }
-    const recorded = this.paneOfPty(pty)
-    return recorded.tabId === tab.parentTabId && recorded.paneKey === paneKey
+    const r = this.paneOfPty(pty)
+    return pty.worktreeId === worktreeId && r.tabId === tab.parentTabId && r.paneKey === paneKey
   }
 
   // Group resolution probes status; stale handles must return null instead of throwing.
@@ -303,11 +309,6 @@ export abstract class OrcaRuntimeWithPruneMobileSessionTabGroupLayout extends Or
       : undefined
   }
 
-  getAgentStatusTerminalHandleForPaneKey(paneKey: string): string | undefined {
-    return this.getTerminalHandleForPaneKey(paneKey) ?? undefined
-  }
-}
-
-function structuredConversationForked(sessionId: string): boolean {
-  return !!getStructuredAgentSessionHost()?.deps?.store?.getConversation(sessionId)?.forkedFrom
+  getAgentStatusTerminalHandleForPaneKey = (paneKey: string): string | undefined =>
+    this.getTerminalHandleForPaneKey(paneKey) ?? undefined
 }

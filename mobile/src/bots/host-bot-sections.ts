@@ -20,9 +20,9 @@ import type { HostBotListing, ListedHostBots } from './host-bot-listing'
 import {
   drawHostBotEntries,
   type BotHostNames,
-  type DrawnBotEntry,
   type HostBotSectionInputs
 } from './host-bot-entries'
+import type { DrawnBotEntry } from './drawn-bot-entry'
 import { lazyHostBotLineage } from './host-bot-worker-lines'
 import type { Translate } from '../i18n/mobile-i18n'
 import { capHostBotEntries, type HostBotsCap } from './host-bots-cap'

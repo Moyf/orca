@@ -1,4 +1,5 @@
 import { shallow } from 'zustand/shallow'
+import { useUserManagedRepos } from '@/store/repos/user-managed-repos'
 import { useAppStoreWithHostStatuses } from '@/store/slices/runtime-status/views/use-runtime-status-view'
 import { useSupportedGroupHookSettings } from '../repository/hooks/use-supported-group-hook-settings'
 import type { ProjectGroupSettingsEntry } from '../repository/hooks/use-supported-group-hook-settings'
@@ -47,6 +48,7 @@ import {
 } from '../advanced/experimental-search'
 import { isOrcaAccountSelfDeleteAvailable } from '../../../../../shared/orca-profiles/account-deletion'
 import { isFloatingWorkspaceInSettings } from '../../../../../shared/settings/floating-workspace-cohort'
+import { isWorkspaceBoardAvailable } from '../../../../../shared/settings/workspace-board-availability'
 import { selectFloatingWorkspaceShortcutsActive } from '../../../store/slices/keybindings/floating-workspace-shortcuts-selector'
 import type { RuntimeClientTarget } from '../../../../../shared/remote-runtime/host-catalog/runtime-client-target'
 import { useTranslate, type Translate } from '@/i18n/use-translate'
@@ -74,9 +76,9 @@ export function buildSettingsNavigationMetadata(
     worktreeCardStyleInSettings = false,
     floatingWorkspaceInSettings = false,
     floatingWorkspaceShortcutsActive = false,
+    workspaceBoardAvailable = true,
     isDev = import.meta.env.DEV,
     showAgentDashboardExperiment = false,
-    showTerminalAttentionExperiment = false,
     isLinearConnected = false,
     taskIntegrationVisibility,
     accountSelfDeleteAvailable = false,
@@ -100,9 +102,9 @@ export function buildSettingsNavigationMetadata(
     worktreeCardStyleInSettings?: boolean
     floatingWorkspaceInSettings?: boolean
     floatingWorkspaceShortcutsActive?: boolean
+    workspaceBoardAvailable?: boolean
     isDev?: boolean
     showAgentDashboardExperiment?: boolean
-    showTerminalAttentionExperiment?: boolean
     isLinearConnected?: boolean
     taskIntegrationVisibility?: TaskIntegrationVisibility
     accountSelfDeleteAvailable?: boolean
@@ -142,10 +144,10 @@ export function buildSettingsNavigationMetadata(
     worktreeCardStyleInSettings,
     floatingWorkspaceInSettings,
     floatingWorkspaceShortcutsActive,
+    workspaceBoardAvailable,
     isDev,
     optInOnlyExperiments: {
-      agentDashboard: showAgentDashboardExperiment,
-      terminalAttention: showTerminalAttentionExperiment
+      agentDashboard: showAgentDashboardExperiment
     },
     isLinearConnected:
       isLinearConnected && isTaskIntegrationVisible(taskIntegrationVisibility, 'linear'),
@@ -184,7 +186,7 @@ export function useSettingsNavigationMetadata(
   // The locale subscription must also invalidate the memo or labels retain the previous language.
   const languageRevision = useUiLanguageRevision()
   const projectGroups = useSupportedGroupHookSettings()
-  const repos = useAppStore((state) => state.repos)
+  const repos = useUserManagedRepos()
   const botsEnabled = useBotsEnabled()
   const bots = useBots(botsEnabled)
   const projectHostSetupProjection = useProjectHostSetupProjection()
@@ -204,6 +206,7 @@ export function useSettingsNavigationMetadata(
   const worktreeCardStyleInSettings = isWorktreeCardStyleInSettings(settings)
   const floatingWorkspaceInSettings = isFloatingWorkspaceInSettings(settings)
   const floatingWorkspaceShortcutsActive = useAppStore(selectFloatingWorkspaceShortcutsActive)
+  const workspaceBoardAvailable = isWorkspaceBoardAvailable(settings)
   const typedChatPermissions = useChatSettingsOwnPermissions()
   const hostQueuesMessages = useStructuredAgentSessionHostQueuesMessages({ kind: 'local' })
   const isMac = isMacUserAgent()
@@ -235,9 +238,9 @@ export function useSettingsNavigationMetadata(
               worktreeCardStyleInSettings,
               floatingWorkspaceInSettings,
               floatingWorkspaceShortcutsActive,
+              workspaceBoardAvailable,
               isDev: import.meta.env.DEV,
               showAgentDashboardExperiment: optInOnlyExperiments.agentDashboard,
-              showTerminalAttentionExperiment: optInOnlyExperiments.terminalAttention,
               isLinearConnected,
               taskIntegrationVisibility: { jiraIntegrationVisible, linearIntegrationVisible },
               accountSelfDeleteAvailable,
@@ -269,8 +272,8 @@ export function useSettingsNavigationMetadata(
       worktreeCardStyleInSettings,
       floatingWorkspaceInSettings,
       floatingWorkspaceShortcutsActive,
+      workspaceBoardAvailable,
       optInOnlyExperiments.agentDashboard,
-      optInOnlyExperiments.terminalAttention,
       isLinearConnected,
       jiraIntegrationVisible,
       linearIntegrationVisible,

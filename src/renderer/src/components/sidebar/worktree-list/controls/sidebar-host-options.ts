@@ -187,11 +187,7 @@ export function buildSidebarHostOptions(
                 health: 'disconnected' as const
               }
             : wsl
-              ? {
-                  wslDistro: wsl.distro,
-                  detail: getWslHostRowDetail(status, t),
-                  health: getWslHostRowHealth(host.health, status)
-                }
+              ? wslHostRowFields(wsl.distro, host.health, status, t)
               : {}),
         presence: host.id === activeRuntimeHostId ? 'active' : 'project'
       }
@@ -200,6 +196,18 @@ export function buildSidebarHostOptions(
       const mark = args.hostMarkAppearances?.get(host.id)
       return mark ? { ...host, mark } : host
     })
+}
+
+function wslHostRowFields(
+  distro: string,
+  serverHealth: ExecutionHostHealth,
+  status: WslHostStatus | undefined,
+  t: Translate | undefined
+): { wslDistro: string; detail: string; health: ExecutionHostHealth } {
+  const health = getWslHostRowHealth(serverHealth, status)
+  // #54432: disconnected with no status of its own means nothing dialed it yet, not a failure.
+  const notConnected = health === 'disconnected' && (!status || status.state === 'closed')
+  return { wslDistro: distro, detail: getWslHostRowDetail(status, t, notConnected), health }
 }
 
 export function sidebarHostDisplayLabel(host: SidebarHostOption, t: Translate = translate): string {

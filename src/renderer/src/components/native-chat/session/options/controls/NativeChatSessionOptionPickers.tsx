@@ -1,5 +1,6 @@
 import { useNativeChatFavoriteDialogs } from './use-native-chat-favorite-dialogs'
 import { useEffect, useRef, useState } from 'react'
+import { isAgentSessionProviderSwitchReleased } from '../../../../../../../shared/agent-session/lifecycle/provider-switch/agent-session-provider-switch-release'
 import { Popover, PopoverContent } from '@/components/ui/popover'
 import { useTranslate } from '@/i18n/use-translate'
 import {
@@ -14,7 +15,6 @@ import {
   nativeChatOptionValuesLabel,
   nativeChatOptionsPillTitle,
   nativeChatSessionChoiceLabel,
-  nativeChatSessionChoiceShortLabel,
   selectedNativeChatChoice,
   nativeChatSessionOptionDisabledReason
 } from '../../../../../../../shared/native-chat/input/session-options/native-chat-session-option-labels'
@@ -24,6 +24,8 @@ import { runSessionOptionSurfaceCall } from './native-chat-session-option-surfac
 import { useNativeChatPickerFocusReturn } from '../../../composer/focus/native-chat-picker-focus-return'
 import { structuredAgentLabel } from '@/lib/agent-session/launch/structured-agent-session-launch-label'
 import { NativeChatHarnessSwitcherPopover } from './NativeChatHarnessSwitcherPopover'
+import { HarnessSwitcherWarmUp, requestHarnessWarmUp } from './HarnessSwitcherWarmUp'
+import { harnessSwitchOptionsLabel } from './native-chat-harness-switcher-options'
 import type { NativeChatHarnessSwitchControl } from '../structured/use-native-chat-harness-switch'
 import { NativeChatModelOptionsPanel } from './NativeChatModelOptionsPanel'
 import { useNativeChatModelShortcuts } from './use-native-chat-model-shortcuts'
@@ -67,7 +69,8 @@ export function SessionOptionPopover(props: {
   defaultOpen?: boolean
 }): React.JSX.Element {
   const t = useTranslate()
-  const { model, options, pendingIds, demandModelCatalog, harnessSwitch } = props
+  const { model, options, pendingIds, demandModelCatalog } = props
+  const harnessSwitch = isAgentSessionProviderSwitchReleased() ? props.harnessSwitch : null
   const [applyingPreset, setApplyingPreset] = useState(false)
   const applyingRef = useRef(false)
   const rootRef = useRef<HTMLDivElement>(null)
@@ -156,20 +159,16 @@ export function SessionOptionPopover(props: {
     effort && effort.valueSource !== 'unknown' ? selectedNativeChatChoice(effort) : null
   const knownModel = model.valueSource !== 'unknown' && selectedNativeChatChoice(model)
   const pendingSwitch = harnessSwitch?.pendingSwitch ?? null
+  const targetSelection = harnessSwitch?.pickedTargetSelection
   const shownAgent = harnessSwitch ? harnessSwitch.selectedAgent : null
   const shownAgentLabel = shownAgent ? structuredAgentLabel(shownAgent) : null
-  const modelLabel = pendingSwitch
-    ? (pendingSwitch.model ?? shownAgentLabel ?? liveModelLabel)
-    : liveModelLabel
+  const modelLabel =
+    harnessSwitch?.targetModelLabel ??
+    targetSelection?.options?.model ??
+    (pendingSwitch ? (pendingSwitch.model ?? shownAgentLabel ?? liveModelLabel) : liveModelLabel)
   const liveOptionsLabel = nativeChatOptionValuesLabel(options, say)
-  const optionsLabel = pendingSwitch
-    ? pendingSwitch.effort
-      ? nativeChatSessionChoiceShortLabel(
-          { value: pendingSwitch.effort, label: pendingSwitch.effort },
-          say,
-          'effort'
-        )
-      : ''
+  const optionsLabel = harnessSwitch
+    ? harnessSwitchOptionsLabel(pendingSwitch, liveOptionsLabel, say)
     : liveOptionsLabel
   const tooltipLabel = pendingSwitch
     ? [modelLabel, shownAgentLabel !== modelLabel ? shownAgentLabel : null, optionsLabel || null]
@@ -193,17 +192,11 @@ export function SessionOptionPopover(props: {
       ? nativeChatSessionOptionDisabledReason(options[0]?.disabledReason, say)
       : null
 
-  // Different descriptors can save together; hold only a repeat of the same pick.
   const set = (descriptor: SessionOptionDescriptor, value: SessionOptionValue): void => {
     if (applyingRef.current || pendingIds.has(descriptor.id)) {
       return
     }
     focusReturn.notePick()
-    // Why: effort is the last thing set before typing, so its level closes the picker.
-    if (descriptor.id === 'effort') {
-      setOpen(false)
-    }
-    // During a provider fallback, picking the saved model is a real change.
     if (
       descriptor.valueSource === 'unknown' ||
       descriptor.valueSource === 'default' ||
@@ -216,7 +209,6 @@ export function SessionOptionPopover(props: {
     if (applyingRef.current || pendingIds.has(descriptor.id)) {
       return
     }
-    // Why: agent-picker opens the TUI, and that picker owns focus.
     if (descriptor.action?.type !== 'agent-picker') {
       focusReturn.notePick()
     }
@@ -246,10 +238,12 @@ export function SessionOptionPopover(props: {
   return (
     <div ref={rootRef}>
       <Popover open={open} onOpenChange={(next) => setOpen(next && canOpen)}>
+        {harnessSwitch && !harnessSwitch.entries ? (
+          <HarnessSwitcherWarmUp harnessSwitch={harnessSwitch} />
+        ) : null}
         {harnessSwitch ? (
           <NativeChatSessionOptionPickerTrigger
             agentIcon={shownAgent}
-            agentLabel={shownAgentLabel}
             modelLabel={modelLabel}
             optionsLabel={optionsLabel}
             tooltipLabel={tooltipLabel}
@@ -266,6 +260,7 @@ export function SessionOptionPopover(props: {
             disabled={!canOpen}
             disabledReason={null}
             dispatched={false}
+            onWarm={requestHarnessWarmUp}
             triggerRef={focusReturn.triggerRef}
             onKeyDown={(event) => {
               if (event.key === 'ArrowDown' && canOpen) {
@@ -361,7 +356,11 @@ export function SessionOptionPopover(props: {
             open ? (
               <NativeChatHarnessSwitcherPopover
                 harnessSwitch={harnessSwitch}
-                activeModelPanel={activeModelPanel}
+                model={model}
+                options={options}
+                pendingIds={pendingIds}
+                cliUpdate={props.cliUpdate}
+                onSetOption={set}
                 onClose={() => setOpen(false)}
                 onNotePick={focusReturn.notePick}
               />

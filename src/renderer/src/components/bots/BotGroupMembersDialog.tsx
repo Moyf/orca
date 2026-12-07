@@ -19,6 +19,7 @@ import { useBots } from '@/lib/bot-catalog'
 import { openBotGroup } from '@/lib/bot-group-catalog'
 import { refreshBotGroups } from '@/lib/bot-group-list'
 import type { BotGroup } from '../../../../shared/bots/bot-group'
+import { sliceAtCodeUnitLimit } from '../../../../shared/text/surrogate-safe-text-slice'
 import type { Bot } from '../../../../shared/bot-types'
 import { LOCAL_EXECUTION_HOST_ID } from '../../../../shared/execution-host/execution-host'
 import { BotGroupMemberHostGroup, BotGroupMemberRow } from './BotGroupMemberRow'
@@ -84,7 +85,6 @@ export function BotGroupMembersDialog({
       ? botRefKey({ hostId: group.hostId, id: group.replyMode.botId })
       : null
   const removedDefault = defaultKey !== null && !selected.includes(defaultKey)
-  const defaultName = allBots.find((bot) => botRefKey(bot) === defaultKey)?.name
   const order = botGroupPickOrder(savedKeys, selected)
   const picked = order.flatMap((key) => allBots.find((bot) => botRefKey(bot) === key) ?? [])
   const pickHosts = new Set(picked.map((bot) => bot.hostId))
@@ -111,7 +111,6 @@ export function BotGroupMembersDialog({
   const pickHost = group?.hostId ?? picked[0]?.hostId ?? null
   const elsewhere = (bot: Bot) =>
     canMix ? !mixable(bot.hostId) : pickHost !== null && bot.hostId !== pickHost
-  const someElsewhere = shownBots.some(elsewhere)
   const toggle = (bot: Bot) => {
     const key = botRefKey(bot)
     const on = selected.includes(key)
@@ -311,7 +310,7 @@ export function BotGroupMembersDialog({
                 ))
               : shownBots.map((bot) => renderMember(bot))}
           </BotPickRows>
-          {someElsewhere ? (
+          {shownBots.some(elsewhere) ? (
             <p id="bot-group-same-computer" className="mt-2 text-xs text-muted-foreground">
               {canMix
                 ? t(
@@ -327,7 +326,7 @@ export function BotGroupMembersDialog({
             {t(
               'bots.groups.removingDefault',
               'Removing {{name}} changes Replies to Only when mentioned.',
-              { name: defaultName }
+              { name: allBots.find((bot) => botRefKey(bot) === defaultKey)?.name }
             )}
           </p>
         ) : null}
@@ -406,7 +405,7 @@ export function suggestGroupName(names: readonly string[]): string | null {
       : suggestion.key === 'suggestThree'
         ? translate('bots.groups.suggestThree', '{{a}}, {{b}} & {{c}}', suggestion.values)
         : translate('bots.groups.suggestMore', '{{a}}, {{b}} & {{count}} more', suggestion.values)
-  return text.slice(0, BOT_GROUP_NAME_MAX_LENGTH)
+  return sliceAtCodeUnitLimit(text, BOT_GROUP_NAME_MAX_LENGTH)
 }
 
 function missingText(missing: ReturnType<typeof botGroupMissing>): string | null {

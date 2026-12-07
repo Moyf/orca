@@ -21,6 +21,7 @@ import {
   type TaskIntegrationProvider
 } from '../../../../../shared/work-items/task-providers'
 import { SettingsSwitchRow } from '../form-controls/SettingsFormControls'
+import type { SettingsHostScope } from '../host-scope/settings-host-scope'
 
 // Flat presentation turns each provider into one row: -mx-4 cancels its inset, and inner rules are dropped so only rows divide.
 function ProviderRow({
@@ -81,7 +82,12 @@ function TaskIntegrationRow({
   )
 }
 
-export function IntegrationsPane(): React.JSX.Element {
+export function IntegrationsPane({
+  hostScope
+}: {
+  /** The host the Settings Host menu names; the cards that follow it read and change that host. */
+  hostScope: SettingsHostScope
+}): React.JSX.Element {
   const t = useTranslate()
   useIntegrationProviderStatusRefresh()
 
@@ -123,7 +129,7 @@ export function IntegrationsPane(): React.JSX.Element {
             provider="linear"
             label={t('settings.integrations.showLinear', 'Show Linear in Orca')}
           >
-            <LinearIntegrationCard />
+            <LinearIntegrationCard hostScope={hostScope} />
           </TaskIntegrationRow>
           <TaskIntegrationRow
             provider="jira"

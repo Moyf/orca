@@ -166,6 +166,7 @@ jobs:
           pnpm run build:process-footprint-macos
           pnpm run build:notification-status-macos
           pnpm run build:menu-bar-macos
+          pnpm run build:socket-owner-macos
           pnpm run ensure:electron-runtime
       - name: Package macOS app
         uses: nick-fields/retry@v4

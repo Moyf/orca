@@ -1,13 +1,10 @@
 import { isWebClientLocation } from '@/app-shell/platform/web-client-location'
-import {
-  isWindowsTerminalCapabilityHost,
-  useWindowsTerminalCapabilities
-} from '@/runtime/hosts/capabilities/windows-terminal-capabilities'
 import { defaultScopeHost } from '@/runtime/hosts/selection/default-creation-host'
 import { useWindowsTerminalCapabilityOwnerKey } from '../../../runtime/hosts/capabilities/useWindowsTerminalCapabilityOwnerKey'
 import type { RuntimeClientTarget } from '../../../../../shared/remote-runtime/host-catalog/runtime-client-target'
 import type { GlobalSettings } from '../../../../../shared/settings/global-settings-types'
 import { useMcpServersAvailable } from './use-mcp-servers-available'
+import { useSettingsNavigationWindowsHost } from './use-settings-navigation-windows-host'
 
 type HostCapabilitiesInput = {
   settings: Pick<GlobalSettings, 'activeRuntimeEnvironmentId'> | null | undefined
@@ -36,27 +33,11 @@ export function useSettingsNavigationHostCapabilities({
     isWebClient ? { kind: 'local' } : runtimeTarget,
     isWebClient ? undefined : pickedHost
   )
-  const capabilityLoadTarget = isWebClient ? { kind: 'local' as const } : runtimeTarget
-  const windowsTerminalCapabilities = useWindowsTerminalCapabilities(
-    isWindows || isWebClient || runtimeTarget.kind === 'environment',
-    false,
-    windowsTerminalCapabilityOwnerKey,
-    capabilityLoadTarget
-  )
-  const isLocalWindowsHost = isWindowsTerminalCapabilityHost({
-    isWindowsRenderer: isWindows,
+  const { isLocalWindowsHost, isWindowsTerminalHost } = useSettingsNavigationWindowsHost({
+    isWindows,
     isWebClient,
-    target: { kind: 'local' },
-    hostPlatform:
-      isWebClient || runtimeTarget.kind === 'local'
-        ? windowsTerminalCapabilities.hostPlatform
-        : null
-  })
-  const isWindowsTerminalHost = isWindowsTerminalCapabilityHost({
-    isWindowsRenderer: isWindows,
-    isWebClient,
-    target: runtimeTarget,
-    hostPlatform: windowsTerminalCapabilities.hostPlatform
+    runtimeTarget,
+    windowsTerminalCapabilityOwnerKey
   })
   return { mcpServersAvailable, isLocalWindowsHost, isWindowsTerminalHost }
 }

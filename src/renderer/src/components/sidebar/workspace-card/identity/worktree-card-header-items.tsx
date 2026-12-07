@@ -1,5 +1,5 @@
 import React from 'react'
-import { FolderMinus, House, Server, ServerOff, Star, Trash2 } from 'lucide-react'
+import { FolderMinus, House, Star, Trash2 } from 'lucide-react'
 
 import { ProjectPeekPopover } from '@/components/repo/project-peek/ProjectPeekPopover'
 import { RepoMark } from '@/components/repo/RepoMark'
@@ -12,10 +12,9 @@ import { cn } from '@/lib/class-names'
 import type { Repo } from '../../../../../../shared/repository/repo-types'
 import type { WorktreeGitIdentityDisplay } from '../../../../../../shared/worktree/row-display/git-identity-display'
 import type { WorktreeCardController } from '../controller/use-worktree-card-controller'
-import type { HostMarkAppearance } from '../../../../../../shared/execution-host/appearance/host-mark-appearance'
-import { HostMark } from '../../host-mark/HostMark'
 import { formatSparseDirectoryPreview } from '../controller/worktree-card-model'
 import { DetachedHeadIcon } from './worktree-card-glyphs'
+export { WorktreeCardRuntimeHostMark } from './worktree-card-runtime-host-mark'
 
 export function WorktreeCardRepoChip({
   repo,
@@ -64,57 +63,6 @@ export function WorktreeCardRepoChip({
         <RepoMark repo={repo} />
       </button>
     </ProjectPeekPopover>
-  )
-}
-
-export function WorktreeCardRuntimeHostMark({
-  disconnected,
-  hostLabel,
-  mark
-}: {
-  disconnected: boolean
-  hostLabel: string | null
-  mark?: HostMarkAppearance
-}): React.JSX.Element {
-  const t = useTranslate()
-  return (
-    <Tooltip>
-      <TooltipTrigger asChild>
-        <span className="shrink-0 inline-flex items-center">
-          {disconnected ? (
-            // This surface shows runtime disconnection passively; reconnect controls belong to host management.
-            <ServerOff className="size-3 text-destructive" />
-          ) : mark ? (
-            <HostMark mark={mark} />
-          ) : (
-            <Server className="size-3 text-muted-foreground" />
-          )}
-        </span>
-      </TooltipTrigger>
-      <TooltipContent side="right" sideOffset={8}>
-        {disconnected
-          ? hostLabel
-            ? t(
-                'auto.components.sidebar.WorktreeCard.runtimeHostDisconnectedNamed',
-                '{{hostName}} disconnected',
-                { hostName: hostLabel }
-              )
-            : t(
-                'auto.components.sidebar.WorktreeCard.runtimeHostDisconnected',
-                'Server disconnected'
-              )
-          : hostLabel
-            ? t(
-                'auto.components.sidebar.WorktreeCard.runtimeHostProjectNamed',
-                'Project on {{hostName}}',
-                { hostName: hostLabel }
-              )
-            : t(
-                'auto.components.sidebar.WorktreeCard.runtimeHostProject',
-                'Project on Orca server'
-              )}
-      </TooltipContent>
-    </Tooltip>
   )
 }
 

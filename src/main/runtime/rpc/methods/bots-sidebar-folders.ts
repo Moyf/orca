@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto'
+import { normalizeBotSidebarView } from '../../../../shared/bots/bot-sidebar-view'
 import {
   EMPTY_BOT_SIDEBAR_FOLDER_STATE,
   addBotSidebarFolder,
@@ -26,9 +27,19 @@ import {
   BotSidebarGroupMoveParams
 } from '../../../../shared/rpc-contract/bots-sidebar-folders-params'
 import { runtimeBotGroups } from '../../../bots/bot-group-runtime'
-import { defineMethod, InvalidArgumentError, type RpcContext } from '../core'
+import { defineMethod, InvalidArgumentError, notShared, type RpcContext } from '../core'
 
 /** Safely reads folder organization from a runtime whose desktop UI store may be unavailable. */
+export function readRuntimeBotSidebarState(runtime: RpcContext['runtime']) {
+  let botSidebarView = normalizeBotSidebarView(undefined)
+  try {
+    botSidebarView = normalizeBotSidebarView(runtime.getUIState().botSidebarView)
+  } catch {
+    // Some runtime surfaces lack a UI store.
+  }
+  return { botSidebarView, botSidebarFolders: readRuntimeBotSidebarFolders(runtime) }
+}
+
 export function readRuntimeBotSidebarFolders(
   runtime: RpcContext['runtime']
 ): BotSidebarFolderState {
@@ -94,7 +105,7 @@ function requireLocalGroup(runtime: RpcContext['runtime'], groupKey: string): vo
 export const BOT_SIDEBAR_FOLDER_METHODS = [
   defineMethod({
     name: 'bots.folders.list',
-    permission: 'workspace',
+    ...notShared('workspace'),
     params: null,
     handler: (_params, { runtime }) => ({
       botSidebarFolders: readRuntimeBotSidebarFolders(runtime)
@@ -102,7 +113,7 @@ export const BOT_SIDEBAR_FOLDER_METHODS = [
   }),
   defineMethod({
     name: 'bots.folders.create',
-    permission: 'workspace',
+    ...notShared('workspace'),
     params: BotSidebarFolderCreateParams,
     handler: (params, { runtime }) => {
       const current = readRuntimeBotSidebarFolders(runtime)
@@ -127,7 +138,7 @@ export const BOT_SIDEBAR_FOLDER_METHODS = [
   }),
   defineMethod({
     name: 'bots.folders.rename',
-    permission: 'workspace',
+    ...notShared('workspace'),
     params: BotSidebarFolderRenameParams,
     handler: (params, { runtime }) => {
       const current = readRuntimeBotSidebarFolders(runtime)
@@ -144,7 +155,7 @@ export const BOT_SIDEBAR_FOLDER_METHODS = [
   }),
   defineMethod({
     name: 'bots.folders.move',
-    permission: 'workspace',
+    ...notShared('workspace'),
     params: BotSidebarFolderMoveParams,
     handler: (params, { runtime }) => {
       const current = readRuntimeBotSidebarFolders(runtime)
@@ -164,7 +175,7 @@ export const BOT_SIDEBAR_FOLDER_METHODS = [
   }),
   defineMethod({
     name: 'bots.folders.delete',
-    permission: 'workspace',
+    ...notShared('workspace'),
     params: BotSidebarFolderDeleteParams,
     handler: (params, { runtime }) => {
       const current = readRuntimeBotSidebarFolders(runtime)
@@ -178,7 +189,7 @@ export const BOT_SIDEBAR_FOLDER_METHODS = [
   }),
   defineMethod({
     name: 'bots.folders.place',
-    permission: 'workspace',
+    ...notShared('workspace'),
     params: BotSidebarFolderPlaceParams,
     handler: (params, { runtime }) => {
       const current = readRuntimeBotSidebarFolders(runtime)
@@ -199,7 +210,7 @@ export const BOT_SIDEBAR_FOLDER_METHODS = [
   }),
   defineMethod({
     name: 'bots.groups.move',
-    permission: 'workspace',
+    ...notShared('workspace'),
     params: BotSidebarGroupMoveParams,
     handler: (params, { runtime }) => {
       const current = readRuntimeBotSidebarFolders(runtime)

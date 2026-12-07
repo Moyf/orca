@@ -18,6 +18,9 @@ const CLAUDE_PERMISSION_MODES = {
 
 /** Claude's own mode for a chat's pick; Full access is bypass, which only a flagged launch allows. */
 export function claudePermissionModeFor(mode: AgentChatPermissionMode): PermissionMode {
+  if (mode === 'read-only') {
+    throw new Error('Claude does not support the read-only permission mode.')
+  }
   return mode === 'full-access' ? 'bypassPermissions' : CLAUDE_PERMISSION_MODES[mode]
 }
 
@@ -25,14 +28,11 @@ export function claudePermissionModeFor(mode: AgentChatPermissionMode): Permissi
 export function claudeStructuredPermissionOptions(
   mode: AgentChatPermissionChoice
 ): ClaudePermissionOptions {
-  if (mode === 'read-only') {
-    throw new Error('Claude does not support the read-only permission mode.')
-  }
   if (mode === 'own') {
     // An omitted mode lets the CLI apply the user's settings defaultMode.
     return {}
   }
   return mode === 'full-access'
     ? { extraArgs: { 'dangerously-skip-permissions': null } }
-    : { permissionMode: CLAUDE_PERMISSION_MODES[mode] }
+    : { permissionMode: claudePermissionModeFor(mode) }
 }
