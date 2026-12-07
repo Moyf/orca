@@ -283,7 +283,6 @@ import {
   BotShareStatusParams,
   BotShareStop
 } from './bots-share-params'
-import { BotTeamSharesAdd, BotTeamSharesRemove } from './bots-team-shares-params'
 import {
   BotSidebarFolderCreateParams,
   BotSidebarFolderDeleteParams,
@@ -292,6 +291,7 @@ import {
   BotSidebarFolderRenameParams,
   BotSidebarGroupMoveParams
 } from './bots-sidebar-folders-params'
+import { BotTeamSharesAdd, BotTeamSharesRemove } from './bots-team-shares-params'
 import {
   BotToolAdd,
   BotToolFinishSignIn,
