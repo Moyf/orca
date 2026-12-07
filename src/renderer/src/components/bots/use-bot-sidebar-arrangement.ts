@@ -50,7 +50,7 @@ export type BotHomeWorkersEntry = {
  *  workers' statuses are its viewer's own work alone, a group's all of them. */
 export function useBotHomeWorkers(
   homes: readonly { home: FolderWorkspace; bot: BotRef | null }[]
-): BotHomeWorkersEntry[] {
+): (BotHomeWorkersEntry & { allWorkers: readonly Worktree[] })[] {
   const childrenByParent = useAppStoreWithHostStatuses(selectSidebarChildrenByParentIdentity)
   const workersByHome = useMemo(
     () =>
@@ -77,12 +77,13 @@ export function useBotHomeWorkers(
     () =>
       homes.map(({ home }, index) => ({
         own: own.get(folderWorkspaceKey(home.id)) ?? 'inactive',
+        allWorkers: workersByHome[index]!,
         workers: statusWorkersByHome[index]!,
         workerStatuses: statusWorkersByHome[index]!.map(
           (worker) => workerStatuses.get(worker.id) ?? 'inactive'
         )
       })),
-    [homes, statusWorkersByHome, own, workerStatuses]
+    [homes, workersByHome, statusWorkersByHome, own, workerStatuses]
   )
 }
 
@@ -160,6 +161,7 @@ export function useArrangedBotSidebarEntries(
   asleepIds: ReadonlySet<string>
   factsByEntryKey: ReadonlyMap<string, BotPreviewRowFacts>
   facts: BotPreviewRowFacts[]
+  savedHomeWorkers: ReturnType<typeof useBotHomeWorkers>
 } {
   // Compute home & worker statuses once and share across sorting and folded preview.
   const savedHomes = useMemo(() => savedEntries.map((entry) => entry.home), [savedEntries])
@@ -213,5 +215,5 @@ export function useArrangedBotSidebarEntries(
     () => entries.flatMap((entry) => factsByEntryKey.get(entry.id) ?? []),
     [factsByEntryKey, entries]
   )
-  return { entries, asleepIds, factsByEntryKey, facts }
+  return { entries, asleepIds, factsByEntryKey, facts, savedHomeWorkers }
 }

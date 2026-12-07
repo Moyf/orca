@@ -101,7 +101,7 @@ export function SidebarBotsSection({
     () => getHostKeyedBotSidebarEntries(bots, groups, folderWorkspaces),
     [bots, groups, folderWorkspaces]
   )
-  const { entries, factsByEntryKey, facts } = useArrangedBotSidebarEntries(
+  const { entries, factsByEntryKey, facts, savedHomeWorkers } = useArrangedBotSidebarEntries(
     savedEntries,
     activeWorkspaceId
   )
@@ -134,7 +134,7 @@ export function SidebarBotsSection({
   if (collapsed && newMenuOpen) {
     setNewMenuOpen(false)
   }
-  const collapseAll = useBotCollapseAll(entries, savedEntries)
+  const collapseAll = useBotCollapseAll(entries, savedEntries, savedHomeWorkers)
   const folderSummaries = useMemo(
     () =>
       summarizeBotSidebarFolders(
