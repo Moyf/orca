@@ -121,7 +121,13 @@ export function NativeChatFavoriteEditor(props: {
             part="ultracode"
             onSet={setEffortId}
           />
-          <Button type="button" size="xs" variant="outline" onClick={() => setEffortId('')}>
+          <Button
+            type="button"
+            size="xs"
+            variant="outline"
+            aria-pressed={!effortId}
+            onClick={() => setEffortId('')}
+          >
             {t('components.native-chat.modelPresets.keepEffort', 'Keep session setting')}
           </Button>
         </div>

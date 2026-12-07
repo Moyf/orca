@@ -3,6 +3,10 @@ import { defineFixture } from '../../../../../component-fixtures/component-fixtu
 import { NativeChatSessionOptionPickers } from './NativeChatSessionOptionPickers'
 import type { SessionOptionDescriptor } from '../../../../../../../shared/native-chat/input/native-chat-session-options'
 
+declare global {
+  var presetWrites: unknown[]
+}
+
 const snapshot: SessionOptionDescriptor[] = [
   {
     id: 'model',
@@ -55,6 +59,7 @@ const snapshot: SessionOptionDescriptor[] = [
 export const picker = defineFixture({
   width: 640,
   setup: () => {
+    globalThis.presetWrites = []
     localStorage.setItem(
       'orca.chat.modelPresets.v2:fixture:model-presets',
       JSON.stringify({
@@ -98,7 +103,10 @@ export const picker = defineFixture({
         surface={{
           getSnapshot: () => snapshot,
           subscribe: () => () => {},
-          setOption: async () => ({ snapshot }),
+          setOption: async (id, value) => {
+            globalThis.presetWrites?.push([id, value])
+            return { snapshot }
+          },
           invokeAction: async () => ({ snapshot })
         }}
         snapshot={snapshot}
@@ -144,4 +152,27 @@ export const editing = defineFixture({
       ?.click()
     await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()))
   }
+})
+
+export const noOptions = defineFixture({
+  ...picker,
+  width: 300,
+  render: () => (
+    <div
+      className="native-chat-appearance flex h-128 items-end justify-end p-4"
+      data-native-chat-root="true"
+    >
+      <NativeChatSessionOptionPickers
+        presetScope="fixture:model-presets"
+        snapshot={[snapshot[0]]}
+        surface={{
+          getSnapshot: () => [snapshot[0]],
+          subscribe: () => () => {},
+          setOption: async () => ({ snapshot: [snapshot[0]] }),
+          invokeAction: async () => ({ snapshot: [snapshot[0]] })
+        }}
+        isWorking={false}
+      />
+    </div>
+  )
 })
