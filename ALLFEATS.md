@@ -18,3 +18,15 @@
 - 用 `gh run watch <run-id> -R Moyf/orca --compact --exit-status` 等待构建，再用 `gh release view <tag> -R Moyf/orca --json url,assets` 核对发布资产。确认 run 的 `headSha` 是要发布的提交，Windows `.exe` 和 macOS arm64 `.dmg` 已出现在 Release 上，再发下载链接。
 
 可参考已成功的 [v1.4.290 打包](https://github.com/Moyf/orca/actions/runs/47405746755) 和 [发布页](https://github.com/Moyf/orca/releases/tag/allfeats-v1.4.290)。
+
+## 接手追更速查
+
+- 先核对 fork 远端分支、上一个发布标签、上游最新稳定版和目标标签的提交。上游出现更高版本或有设计取舍时请 Moy 决定。旧会话显示 `done` 只反映当时状态，接手前核查续跑和并发写入。原目录有在途合并时，在独立仓库从已确认的 fork 提交继续，并在推送前复核远端。
+- 在独立仓库用 `git merge-tree --write-tree --name-only --messages HEAD <上游标签提交>` 预演，再与上次发布提交比较实际增量。两条发布线可以分叉，部分上游改动可能已通过先前的 main 合并纳入。只处理确认的差异，并逐项验证 AllFeats 功能。
+- 先核对仓库固定的 Node、Bun 和 pnpm 版本。禁止安装时直接调用现有 TypeScript、Oxfmt 和 Oxlint，定向测试用 `bun --no-install --bun node_modules/vitest/vitest.mjs`。pnpm 12 的 `pnpm exec` 也可能触发依赖安装和生命周期脚本。完整 gate 涉及包管理器和原生依赖时，记录实际验证范围及缺口。
+- 独立盲审后用 Emy 身份提交，仅为当次命令设置 author 和 committer，保留正常 Git hooks。发布新版本前再次核对稳定版、分支、标签、Release 和在跑的构建。分支和新标签可一次正常原子推送，之后核对构建 SHA、Windows `.exe` 和 macOS arm64 `.dmg`。
+
+### 2026-12-07
+
+- 1.4.293 从原来的 34 个冲突接手，隔离复用时还剩 12 个。盲审和定向测试补齐了团队共享 RPC 分类、Bot 文件夹和侧聊连接，macOS 构建补齐了 `orca-socket-owner`。四端类型检查和 37 项定向测试通过。本地 `pnpm exec` 曾意外下载依赖并写入共享 store，后续改用已有二进制。发布提交为 `dd04b0278a`。 [构建及发布](https://github.com/Moyf/orca/releases/tag/allfeats-v1.4.293)
+- 1.4.294 从 `dd04b0278a` 合并固定标签提交 `da592e06dd`。4 个上游补丁已在上次合并中纳入，实际增量是插件目录的更新流程与版本号，唯一冲突为 `package.json`。插件定向测试 7 项、Web 类型检查、格式和 lint 通过。完整 `pnpm check:changed` 和桌面实机验证留作缺口。 [发布页](https://github.com/Moyf/orca/releases/tag/allfeats-v1.4.294)
