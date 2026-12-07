@@ -86,3 +86,10 @@ export function useSetupModelHighlight(
     }
   }
 }
+
+export function focusAgentPickerSearch(list: HTMLElement | null): void {
+  ;(
+    list?.querySelector<HTMLElement>('[cmdk-input]') ??
+    list?.closest('[data-agent-launch-picker]')?.querySelector<HTMLElement>('[cmdk-input]')
+  )?.focus({ preventScroll: true })
+}

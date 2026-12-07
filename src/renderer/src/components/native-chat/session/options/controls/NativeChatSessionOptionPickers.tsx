@@ -364,6 +364,7 @@ export function SessionOptionPopover(props: {
           {harnessSwitch ? (
             open ? (
               <NativeChatHarnessSwitcherPopover
+                presetScope={props.presetScope}
                 harnessSwitch={harnessSwitch}
                 model={model}
                 options={options}

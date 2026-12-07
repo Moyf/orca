@@ -1,8 +1,9 @@
 import { useRef, useState, type ReactNode, type Ref } from 'react'
+import { useHarnessPickerFavorites } from '../native-chat/session/options/controls/use-harness-picker-favorites'
 import { DropdownMenuItem } from '@/components/ui/dropdown-menu'
 import { useTranslate } from '@/i18n/use-translate'
 import { AgentLaunchSetupPanel } from './AgentLaunchSetupPanel'
-import { AgentLaunchSurfaceButtons } from './AgentLaunchSetupFooter'
+import { AgentLaunchOpenAs } from './AgentLaunchOpenAs'
 import {
   AGENT_PICKER_FOOTER_ROW_HEIGHT,
   AgentPickerAgentRail,
@@ -17,14 +18,12 @@ import {
 import { AgentPickerChoiceRows, type AgentPickerChoice } from './agent-picker-search-rows'
 import { useAgentPickerSetup } from './agent-launch-picker-drafts'
 import { useRetiredAgentPickerDrafts } from './AgentLaunchPickerMenu'
-import { chatUnavailableLabel, entrySetupLabel } from './launch-menu/agent-menu-row-presentation'
 import {
   acceptAgentPickerArguments,
   applyAgentPickerEdit
 } from '../../../../shared/agent-launch/picker/agent-launch-picker-edits'
 import type { AgentPickerSetup } from '../../../../shared/agent-launch/picker/agent-launch-picker-search'
 import {
-  agentPickerButtonOrder,
   agentPickerDraft,
   type AgentPickerDraft,
   type AgentPickerDraftOwner,
@@ -70,6 +69,7 @@ type AgentLaunchPickerDropdownProps = {
   variant?: AgentPickerRailVariant
   /** A row under the setup. */
   footer?: ReactNode
+  presetScope?: string
 }
 
 /** A form's agent dropdown: the agent rail beside the shared setup card, then where the agent opens. */
@@ -227,6 +227,7 @@ function AgentLaunchPickerPane({
   leadingChoices,
   blankTerminal,
   variant,
+  presetScope,
   onPick,
   onClose,
   onShowAgent,
@@ -323,109 +324,68 @@ function AgentLaunchPickerPane({
     }
     ;(close ? onClose : () => onShowAgent(picked.agent))()
   }
+  const favorites = useHarnessPickerFavorites({
+    scope: presetScope,
+    entry,
+    draft: setup.draft,
+    disabled,
+    onApply: (draft) => pickModel(draft, true)
+  })
   if (!setup.ready) {
     return frame(null)
   }
   const currentModel = value?.agent === agent ? value?.choices.model : undefined
   return (
-    <AgentLaunchSetupPanel
-      entry={entry}
-      mode="select"
-      draft={setup.draft}
-      getDraft={setup.getDraft}
-      disabled={disabled}
-      autoFocus={false}
-      initialQuery={initialQuery}
-      searchInputRef={searchInputRef}
-      onSearchQueryChange={onSearchQueryChange}
-      frame={frame}
-      searchSlot={searchSlot}
-      density={variant === 'switcher' ? 'switcher' : 'model'}
-      search={{
-        entries,
-        current: agent ? { agent, model: currentModel } : undefined,
-        onPick: pickSearchResult,
-        onPickAgent: pickAgent,
-        choices,
-        searchChoices: [...(leadingChoices ?? []), ...(blankTerminal ? [blankTerminal] : [])],
-        onMatches: variant === 'switcher' ? onSearchMatches : undefined
-      }}
-      onDraftChange={(draft, edit) => {
-        // Same as chats clears the permission through a choice edit, so a changed one counts too.
-        if (
-          edit === 'permission' ||
-          setup.getDraft()?.choices.permissionMode !== draft.choices.permissionMode
-        ) {
-          permissionPicked.current = true
-        }
-        setup.change(draft)
-        // Effort, speed and a kept permission apply at once to the agent in use; another agent's wait.
-        if (current && (edit === 'choice' || edit === 'speed' || edit === 'permission')) {
-          commit(false)
-        }
-      }}
-      onPickModel={pickModel}
-      onUse={(draft) => commit(true, draft.surface)}
-    >
-      {selectAgentOnTab || entry.textGeneration ? null : (
-        <AgentLaunchOpenAs
-          entry={entry}
-          disabled={disabled}
-          onChoose={(surface) => commit(true, surface)}
-        />
-      )}
-    </AgentLaunchSetupPanel>
-  )
-}
-
-/** Open as chat or terminal: each takes the pane's setup and closes, like the launch buttons. */
-function AgentLaunchOpenAs({
-  entry,
-  disabled,
-  onChoose
-}: {
-  entry: AgentPickerEntry
-  disabled?: boolean
-  onChoose: (surface: AgentPickerSurface) => void
-}) {
-  const t = useTranslate()
-  const order = agentPickerButtonOrder(entry)
-  if (!order.length) {
-    return null
-  }
-  const unavailable = entry.rows.find((row) => row.kind === 'chat-unavailable')
-  // Why this place refuses a chat the agent has; a disabled button can't show it on hover.
-  const chatRefused =
-    !entry.surfaces.includes('chat') && unavailable?.kind === 'chat-unavailable'
-      ? chatUnavailableLabel(unavailable.reason, t)
-      : undefined
-  const reasons: Partial<Record<AgentPickerSurface, string>> = {
-    chat: entry.surfaces.includes('chat')
-      ? undefined
-      : (chatRefused ?? t('agentPicker.noChat', 'No chat for {{agent}}', { agent: entry.label })),
-    terminal: entry.surfaces.includes('terminal')
-      ? undefined
-      : t('agentPicker.noTerminal', 'No terminal for {{agent}}', { agent: entry.label })
-  }
-  // A surface the agent lacks stays as a disabled button that says why.
-  const missing = (['chat', 'terminal'] as const).filter((surface) => !order.includes(surface))
-  return (
-    <div className="flex flex-col gap-1.5">
-      <div className="flex items-center">
-        <AgentLaunchSurfaceButtons
-          entry={entry}
-          surfaces={[...missing, ...order]}
-          verb="open"
-          disabled={disabled}
-          unavailable={reasons}
-          primary={entry.defaultSurface}
-          onSelect={onChoose}
-        />
-        {entrySetupLabel(entry, t) ? (
-          <span className="ml-auto text-xs text-muted-foreground">{entrySetupLabel(entry, t)}</span>
-        ) : null}
-      </div>
-      {chatRefused ? <p className="text-xs text-muted-foreground">{chatRefused}</p> : null}
-    </div>
+    <>
+      <AgentLaunchSetupPanel
+        entry={entry}
+        mode="select"
+        draft={setup.draft}
+        getDraft={setup.getDraft}
+        disabled={disabled}
+        autoFocus={false}
+        initialQuery={initialQuery}
+        searchInputRef={searchInputRef}
+        onSearchQueryChange={onSearchQueryChange}
+        frame={frame}
+        searchSlot={searchSlot}
+        density={variant === 'switcher' ? 'switcher' : 'model'}
+        search={{
+          entries,
+          current: agent ? { agent, model: currentModel } : undefined,
+          onPick: pickSearchResult,
+          onPickAgent: pickAgent,
+          choices,
+          searchChoices: [...(leadingChoices ?? []), ...(blankTerminal ? [blankTerminal] : [])],
+          onMatches: variant === 'switcher' ? onSearchMatches : undefined
+        }}
+        onDraftChange={(draft, edit) => {
+          // Same as chats clears the permission through a choice edit, so a changed one counts too.
+          if (
+            edit === 'permission' ||
+            setup.getDraft()?.choices.permissionMode !== draft.choices.permissionMode
+          ) {
+            permissionPicked.current = true
+          }
+          setup.change(draft)
+          // Effort, speed and a kept permission apply at once to the agent in use; another agent's wait.
+          if (current && (edit === 'choice' || edit === 'speed' || edit === 'permission')) {
+            commit(false)
+          }
+        }}
+        favorites={favorites}
+        onPickModel={pickModel}
+        onUse={(draft) => commit(true, draft.surface)}
+      >
+        {selectAgentOnTab || entry.textGeneration ? null : (
+          <AgentLaunchOpenAs
+            entry={entry}
+            disabled={disabled}
+            onChoose={(surface) => commit(true, surface)}
+          />
+        )}
+      </AgentLaunchSetupPanel>
+      {favorites.dialog}
+    </>
   )
 }

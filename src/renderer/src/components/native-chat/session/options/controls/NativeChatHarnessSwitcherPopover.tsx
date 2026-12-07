@@ -28,6 +28,7 @@ import {
 type Agent = AgentPickerEntry['agent']
 
 type NativeChatHarnessSwitcherPopoverProps = {
+  presetScope?: string
   harnessSwitch: NativeChatHarnessSwitchControl
   model: SessionOptionDescriptor
   options: readonly SessionOptionDescriptor[]
@@ -40,6 +41,7 @@ type NativeChatHarnessSwitcherPopoverProps = {
 
 function HarnessSwitcherBody({
   entries,
+  presetScope,
   harnessSwitch,
   model,
   options,
@@ -106,6 +108,7 @@ function HarnessSwitcherBody({
   return (
     <AgentLaunchPickerDropdown
       entries={chatEntries}
+      presetScope={presetScope}
       agent={isTuiAgent(selectedAgent) ? selectedAgent : null}
       value={value}
       draftScope={draftScope}

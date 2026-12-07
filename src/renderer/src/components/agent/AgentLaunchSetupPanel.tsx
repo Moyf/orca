@@ -1,10 +1,11 @@
 import { useRef, useState, type ReactNode, type Ref } from 'react'
+import type { HarnessPickerFavorites } from '../native-chat/session/options/controls/use-harness-picker-favorites'
 import { createPortal } from 'react-dom'
 import { AgentLaunchTextModelDefault } from './AgentLaunchTextModelDefault'
-import { AgentPickerModelRow } from './AgentPickerModelRow'
+import { AgentPickerFavoriteModelRow } from './AgentPickerFavoriteModelRow'
 import { agentLaunchSetupModelRows } from './agent-launch-setup-option-rows'
 import { useAgentLaunchSetupState } from './agent-launch-setup-state'
-import { useSetupModelHighlight } from './use-setup-model-highlight'
+import { focusAgentPickerSearch, useSetupModelHighlight } from './use-setup-model-highlight'
 import { AgentPickerLegacyModelsToggle } from './AgentPickerLegacyModelsToggle'
 import { useLegacyModelsExpanded } from './use-legacy-models-expanded'
 import { AgentLaunchInstallPrompt } from './AgentLaunchInstallPrompt'
@@ -72,6 +73,7 @@ export type AgentLaunchSetupPanelProps = {
   searchSlot?: HTMLElement | null
   /** Row and search bar density; `switcher` matches the in-chat switcher mock. */
   density?: 'model' | 'switcher'
+  favorites?: HarnessPickerFavorites
 }
 
 const unframed = (pane: ReactNode) => pane
@@ -95,7 +97,8 @@ export function AgentLaunchSetupPanel({
   children,
   frame = unframed,
   searchSlot,
-  density = 'model'
+  density = 'model',
+  favorites
 }: AgentLaunchSetupPanelProps) {
   const isSwitcher = density === 'switcher'
   const t = useTranslate()
@@ -177,27 +180,17 @@ export function AgentLaunchSetupPanel({
   }
   const use = (surface: AgentPickerSurface) =>
     mode === 'select' ? handleUse(surface) : footer.current?.launch(surface)
-  const renderModelRow = (model: (typeof modelRows.rows)[number]) => {
-    const current = model.unlisted || (currentModel === model.id && !modelInArguments)
-    return (
-      <AgentPickerModelRow
-        key={model.id}
-        value={model.id}
-        label={model.label}
-        detail={modelRows.details.get(model.id)}
-        current={current}
-        disabled={state.modelDisabled}
-        onSelect={() => model.unlisted || pickModel({ kind: 'choice', patch: { model: model.id } })}
-      />
-    )
-  }
-  const focusSearch = () =>
-    (
-      modelList.current?.querySelector<HTMLElement>('[cmdk-input]') ??
-      modelList.current
-        ?.closest('[data-agent-launch-picker]')
-        ?.querySelector<HTMLElement>('[cmdk-input]')
-    )?.focus({ preventScroll: true })
+  const renderModelRow = (model: (typeof modelRows.rows)[number]) => (
+    <AgentPickerFavoriteModelRow
+      key={model.id}
+      {...{ model }}
+      detail={modelRows.details.get(model.id)}
+      current={model.unlisted || (currentModel === model.id && !modelInArguments)}
+      {...{ disabled: state.modelDisabled, create: favorites?.create }}
+      onSelect={() => model.unlisted || pickModel({ kind: 'choice', patch: { model: model.id } })}
+    />
+  )
+  const focusSearch = () => focusAgentPickerSearch(modelList.current)
   // Hidden while searching in the launch picker; the switcher keeps its effort footer fixed.
   const optionRows = installed && (isSwitcher || !searching) ? state.optionRows : []
   const searchInput = (
@@ -303,7 +296,11 @@ export function AgentLaunchSetupPanel({
           ) : (
             <CommandList className="max-h-56 min-h-0 scroll-py-0" data-focus-behavior="page">
               {!searching && !catalogBannerOutsideList ? catalogStatus : null}
-              {searching && !results.length && !agentResults.length && !choiceResults.length ? (
+              {searching &&
+              !results.length &&
+              !agentResults.length &&
+              !choiceResults.length &&
+              !favorites?.rows(modelQuery) ? (
                 <div
                   className={
                     isSwitcher
@@ -319,6 +316,7 @@ export function AgentLaunchSetupPanel({
                   {t('agentPicker.noModels', 'No models match your search.')}
                 </CommandEmpty>
               ) : null}
+              {favorites?.rows(modelQuery)}
               <CommandGroup>
                 {searching ? (
                   <AgentPickerSearchResults
@@ -368,6 +366,7 @@ export function AgentLaunchSetupPanel({
             {...{ entry, draft, optionRows, currentModel, installed, searching, disabled }}
             density={density}
             onEdit={editDraft}
+            footerAction={favorites?.footer}
           >
             {children}
           </AgentLaunchSetupSelectFooter>

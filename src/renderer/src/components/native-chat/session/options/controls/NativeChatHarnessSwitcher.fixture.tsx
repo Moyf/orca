@@ -1,3 +1,4 @@
+import { Popover, PopoverTrigger, PopoverContent } from '@/components/ui/popover'
 import { defineFixture } from '../../../../../component-fixtures/component-fixture'
 import type { AgentPickerEntry } from '../../../../../../../shared/agent-launch/picker/agent-launch-picker'
 import type {
@@ -7,6 +8,10 @@ import type {
 import { NativeChatSessionOptionPickers } from './NativeChatSessionOptionPickers'
 import { NativeChatHarnessSwitcherPopover } from './NativeChatHarnessSwitcherPopover'
 import type { NativeChatHarnessSwitchControl } from '../structured/use-native-chat-harness-switch'
+
+declare global {
+  var harnessFixtureWrites: unknown[]
+}
 
 const noopSwitch = async (): Promise<boolean> => true
 
@@ -190,26 +195,47 @@ export const favoritesNarrow = defineFixture({
   render: () => (
     <div className="native-chat-appearance w-full rounded-md border bg-popover">
       <NativeChatHarnessSwitcherPopover
+        presetScope={JSON.stringify(['claude', 'fixture-host'])}
         harnessSwitch={{
           activeAgent: 'claude',
           selectedAgent: 'claude',
           pendingSwitch: null,
           switching: false,
           entries: sampleEntries,
-          switchTo: noopSwitch
+          switchTo: async (...args) => {
+            globalThis.harnessFixtureWrites.push(['switch', ...args])
+            return true
+          }
         }}
         model={claudeSnapshot[0]}
         options={claudeSnapshot.slice(1)}
         pendingIds={new Set()}
-        onSetOption={() => {}}
+        onSetOption={(...args) => globalThis.harnessFixtureWrites.push(['option', ...args])}
         onClose={() => {}}
         onNotePick={() => {}}
       />
     </div>
   ),
   setup: () => {
+    globalThis.harnessFixtureWrites = []
     localStorage.setItem(
-      'orca.chat.modelPresets.v2:fixture:claude:harness-switcher',
+      `orca.chat.modelPresets.v2:${JSON.stringify(['codex', 'fixture-host'])}`,
+      JSON.stringify({
+        favorites: [
+          {
+            id: 'codex-a',
+            name: 'Codex favorite',
+            model: 'gpt-6.1-terra',
+            modelLabel: 'GPT-6.1-Terra',
+            effort: 'medium',
+            effortLabel: 'Medium'
+          }
+        ],
+        slots: [null, null, null]
+      })
+    )
+    localStorage.setItem(
+      `orca.chat.modelPresets.v2:${JSON.stringify(['claude', 'fixture-host'])}`,
       JSON.stringify({
         favorites: [
           {
@@ -233,4 +259,14 @@ export const favoritesNarrow = defineFixture({
       })
     )
   }
+})
+
+export const favoritesPopover = defineFixture({
+  ...favoritesNarrow,
+  render: () => (
+    <Popover defaultOpen>
+      <PopoverTrigger>Open</PopoverTrigger>
+      <PopoverContent>{favoritesNarrow.render()}</PopoverContent>
+    </Popover>
+  )
 })
