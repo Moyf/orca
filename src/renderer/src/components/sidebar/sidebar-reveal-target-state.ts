@@ -31,6 +31,7 @@ import type { FolderWorkspace } from '../../../../shared/folder-workspaces/folde
 import { getActiveSidebarWorkspaceId } from '../../../../shared/workspace/identity/workspace-scope'
 import { botSidebarHostShown } from '../../../../shared/bots/bot-sidebar-host-filter'
 import { isSharedBotHost } from '@/runtime/hosts/shared-bot-hosts/shared-bot-host-catalog'
+import { shouldHideBotSidebarChats } from '../../../../shared/bots/bot-sidebar-view'
 import {
   buildBotWorkerOwners,
   resolveSidebarRevealTarget,
@@ -169,7 +170,7 @@ function targetFrom(
     state.activeWorkspaceKey,
     state.activeWorktreeId
   )
-  return resolveSidebarRevealTarget({
+  const target = resolveSidebarRevealTarget({
     ...ownerInputs(state, statuses, bots, groups),
     activeView: state.activeView,
     activeWorkspaceId,
@@ -177,6 +178,14 @@ function targetFrom(
     frontTab: selectFrontTab(state),
     activeIsArchived: activeWorkspaceId ? activeIsArchived(state, activeWorkspaceId) : false
   })
+  if (
+    target.section === 'bots' &&
+    target.chatId &&
+    shouldHideBotSidebarChats(state.botSidebarView)
+  ) {
+    delete target.chatId
+  }
+  return target
 }
 
 /** What "Reveal current" points at right now, for a click or a command. */
