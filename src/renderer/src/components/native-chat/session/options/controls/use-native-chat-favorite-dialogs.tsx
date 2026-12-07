@@ -34,10 +34,17 @@ export function useNativeChatFavoriteDialogs(
   const [screen, setScreen] = useState<{
     scope: string
     choice: SessionOptionSelectChoice | null
+    favorite?: NativeChatModelFavorite
   } | null>(null)
   const openFavoriteDialog = (choice: SessionOptionSelectChoice | null) => {
     if (scope) {
       setScreen({ scope, choice })
+      closePicker()
+    }
+  }
+  const editFavorite = (favorite: NativeChatModelFavorite) => {
+    if (scope) {
+      setScreen({ scope, choice: null, favorite })
       closePicker()
     }
   }
@@ -67,6 +74,7 @@ export function useNativeChatFavoriteDialogs(
     screen && screen.scope === scope ? (
       <NativeChatModelPresets
         choice={screen.choice}
+        initialFavorite={screen.favorite}
         model={model}
         options={options}
         current={currentPreset}
@@ -78,5 +86,13 @@ export function useNativeChatFavoriteDialogs(
         restoreFocus={restoreFocus}
       />
     ) : null
-  return { currentPreset, favorites, favoriteForSlot, openFavoriteDialog, dialog, manageButton }
+  return {
+    currentPreset,
+    favorites,
+    favoriteForSlot,
+    openFavoriteDialog,
+    editFavorite,
+    dialog,
+    manageButton
+  }
 }

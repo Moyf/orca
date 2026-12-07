@@ -99,16 +99,23 @@ function SessionOptionPopover(props: {
       () => props.onApplyPreset(preset)
     )
   }
-  const { currentPreset, favorites, favoriteForSlot, openFavoriteDialog, dialog, manageButton } =
-    useNativeChatFavoriteDialogs(
-      props.presetScope,
-      model,
-      options,
-      () => setOpen(false),
-      () =>
-        rootRef.current?.querySelector<HTMLButtonElement>('button')?.focus({ preventScroll: true }),
-      applyPreset
-    )
+  const {
+    currentPreset,
+    favorites,
+    favoriteForSlot,
+    openFavoriteDialog,
+    editFavorite,
+    dialog,
+    manageButton
+  } = useNativeChatFavoriteDialogs(
+    props.presetScope,
+    model,
+    options,
+    () => setOpen(false),
+    () =>
+      rootRef.current?.querySelector<HTMLButtonElement>('button')?.focus({ preventScroll: true }),
+    applyPreset
+  )
   const [seenRequest, setSeenRequest] = useState<NativeChatOptionPickerRequest | null>(null)
   // The option a slash command asked for, focused in place of the search by that opening only.
   const [requestedOptionId, setRequestedOptionId] = useState<string | null>(null)
@@ -286,6 +293,7 @@ function SessionOptionPopover(props: {
               currentPreset={currentPreset}
               onCreateFavorite={props.presetScope ? openFavoriteDialog : undefined}
               onSelectFavorite={applyPreset}
+              onEditFavorite={editFavorite}
               cliUpdate={props.cliUpdate}
             />
           ) : (
