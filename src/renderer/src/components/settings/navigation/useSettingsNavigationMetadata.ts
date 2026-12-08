@@ -40,6 +40,9 @@ import {
 import { buildWorkflowSettingsSections } from './settings-navigation-workflow-sections'
 import { useUiLanguageRevision } from '@/i18n/use-ui-language-revision'
 import { useSettingsNavigationHostCapabilities } from './use-settings-navigation-host-capabilities'
+import { defaultScopeHost } from '@/runtime/hosts/selection/default-creation-host'
+import { runtimeTargetEnvironmentId } from '@/runtime/rpc/targets/runtime-client-target'
+import { useWindowsTerminalCapabilityOwnerKey } from '@/runtime/hosts/capabilities/useWindowsTerminalCapabilityOwnerKey'
 import {
   getOptInOnlyExperimentVisibility,
   type OptInOnlyExperimentVisibility
@@ -193,8 +196,17 @@ export function useSettingsNavigationMetadata(
   const accountSelfDeleteAvailable = useAppStore(
     (state) => !isWebClient && isOrcaAccountSelfDeleteAvailable(state.orcaProfileAuthStatus)
   )
+  const defaultHost = defaultScopeHost(settings)
+  const windowsTerminalCapabilityOwnerKey = useWindowsTerminalCapabilityOwnerKey(
+    runtimeTargetEnvironmentId(pickedHost ?? defaultHost)
+  )
   const { mcpServersAvailable, isLocalWindowsHost, isWindowsTerminalHost } =
-    useSettingsNavigationHostCapabilities({ settings, isWindows, pickedHost })
+    useSettingsNavigationHostCapabilities({
+      defaultHost,
+      isWindows,
+      pickedHost,
+      windowsTerminalCapabilityOwnerKey
+    })
 
   return useMemo(
     () =>

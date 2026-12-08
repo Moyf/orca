@@ -1,36 +1,31 @@
 import { isWebClientLocation } from '@/app-shell/platform/web-client-location'
-import { defaultScopeHost } from '@/runtime/hosts/selection/default-creation-host'
-import { useWindowsTerminalCapabilityOwnerKey } from '../../../runtime/hosts/capabilities/useWindowsTerminalCapabilityOwnerKey'
 import type { RuntimeClientTarget } from '../../../../../shared/remote-runtime/host-catalog/runtime-client-target'
-import type { GlobalSettings } from '../../../../../shared/settings/global-settings-types'
 import { useMcpServersAvailable } from './use-mcp-servers-available'
 import { useSettingsNavigationWindowsHost } from './use-settings-navigation-windows-host'
 
 type HostCapabilitiesInput = {
-  settings: Pick<GlobalSettings, 'activeRuntimeEnvironmentId'> | null | undefined
+  defaultHost: RuntimeClientTarget
   isWindows: boolean
   pickedHost?: RuntimeClientTarget
+  windowsTerminalCapabilityOwnerKey: string
 }
 
 /** Host-scope capability flags the settings navigation reads: MCP servers on the default or
  *  picked host, and which Windows terminal capability host (local or the runtime target) applies. */
 export function useSettingsNavigationHostCapabilities({
-  settings,
+  defaultHost,
   isWindows,
-  pickedHost
+  pickedHost,
+  windowsTerminalCapabilityOwnerKey
 }: HostCapabilitiesInput): {
   mcpServersAvailable: boolean
   isLocalWindowsHost: boolean
   isWindowsTerminalHost: boolean
 } {
   const isWebClient = isWebClientLocation()
-  const windowsTerminalCapabilityOwnerKey = useWindowsTerminalCapabilityOwnerKey(
-    settings?.activeRuntimeEnvironmentId
-  )
-  // Why: navigation is shared with the palette, which has no host picker.
-  const runtimeTarget = defaultScopeHost(settings)
+  const runtimeTarget = pickedHost ?? defaultHost
   const mcpServersAvailable = useMcpServersAvailable(
-    isWebClient ? { kind: 'local' } : runtimeTarget,
+    isWebClient ? { kind: 'local' } : defaultHost,
     isWebClient ? undefined : pickedHost
   )
   const { isLocalWindowsHost, isWindowsTerminalHost } = useSettingsNavigationWindowsHost({
