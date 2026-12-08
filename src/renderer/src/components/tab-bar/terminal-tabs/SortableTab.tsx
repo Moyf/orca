@@ -197,7 +197,7 @@ export default function SortableTab({
       mark={t('components.native-chat.currentSideChat.mark', 'btw')}
     />
   ) : fork ? (
-    <ForkMarkedName name={displayTitle} narrowIcon />
+    <ForkMarkedName name={displayTitle} iconMark />
   ) : (
     displayTitle
   )

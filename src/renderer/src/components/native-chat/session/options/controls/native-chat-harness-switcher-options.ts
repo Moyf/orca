@@ -5,7 +5,7 @@ import type {
   AgentPickerDraft,
   AgentPickerEntry
 } from '../../../../../../../shared/agent-launch/picker/agent-launch-picker'
-import type { AgentSessionPendingProviderSwitchSummary } from '../../../../../../../shared/agent-session/agent-session-wire'
+import type { StructuredAgentId } from '../../../../../../../shared/agent-session/lifecycle/provider-handles/agent-session-provider-handle'
 import type { StructuredAgentSessionTargetSelection } from '../../../../../../../shared/agent-session/requests/structured-agent-session-send-mutation'
 import type {
   SessionOptionDescriptor,
@@ -25,6 +25,15 @@ export function isInlineHarnessOptionRow(descriptor: SessionOptionDescriptor): b
     descriptor.id === 'fastMode' ||
     descriptor.id === 'serviceTier'
   )
+}
+
+/** Composer-side summary of a picked target agent before the next send commits the switch. */
+export type NativeChatComposerPickedSwitch = {
+  agent: StructuredAgentId
+  model?: string
+  effort?: string
+  fastMode?: string
+  serviceTier?: string
 }
 
 export function switchOptionsFromChoices(
@@ -143,7 +152,7 @@ export function buildHarnessSwitcherChatEntries(
 
 /** The pill's options label; space-joined without dots, skipping a CLI-default pending effort. */
 export function harnessSwitchOptionsLabel(
-  pendingSwitch: AgentSessionPendingProviderSwitchSummary | null,
+  pendingSwitch: NativeChatComposerPickedSwitch | null,
   liveOptionsLabel: string,
   say: NativeChatSessionOptionSay
 ): string {
@@ -175,7 +184,7 @@ export function sessionOptionTriggerCopy(
   optionsLabel: string,
   shownAgentLabel: string | null,
   knownModel: boolean,
-  pendingSwitch: AgentSessionPendingProviderSwitchSummary | null,
+  pendingSwitch: NativeChatComposerPickedSwitch | null,
   pendingSwitchHint: string | null,
   effortLabel: string | null,
   modelTitle: string,

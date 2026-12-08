@@ -143,6 +143,7 @@ export class FolderWorkspacePersistenceOperations {
         | 'lastTerminalUseAt'
         | 'diffComments'
         | 'externalConversations'
+        | 'botOwner'
       >
     > &
       WorkspaceAttachmentMutation &
@@ -259,8 +260,10 @@ export class FolderWorkspacePersistenceOperations {
     if (updates.diffComments !== undefined || updates.deliveredDiffCommentSnapshots !== undefined) {
       workspace.diffComments = applyDiffCommentWrite(workspace.diffComments, updates)
     }
-    if (updates.externalConversations !== undefined) {
-      workspace.externalConversations = updates.externalConversations
+    for (const key of ['externalConversations', 'botOwner'] as const) {
+      if (updates[key] !== undefined) {
+        Object.assign(workspace, { [key]: updates[key] })
+      }
     }
     workspace.updatedAt = Date.now()
     this.operations.scheduleSave(
@@ -272,9 +275,7 @@ export class FolderWorkspacePersistenceOperations {
 
   removeFolderWorkspace(id: string): boolean {
     const before = this.state.folderWorkspaces?.length ?? 0
-    this.state.folderWorkspaces = (this.state.folderWorkspaces ?? []).filter(
-      (workspace) => workspace.id !== id
-    )
+    this.state.folderWorkspaces = (this.state.folderWorkspaces ?? []).filter((w) => w.id !== id)
     if ((this.state.folderWorkspaces?.length ?? 0) === before) {
       return false
     }

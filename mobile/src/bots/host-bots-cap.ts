@@ -25,7 +25,7 @@ export function capHostBotEntries(
     const { drawn } = entry
     if (
       drawn &&
-      (drawn.activity.needsYou ||
+      (drawn.activity.signal === 'attention' ||
         (drawn.preview !== undefined &&
           mobileBotRowNeedsYou(drawn.preview.needs.line, drawn.preview.needs.agents, now) > 0) ||
         drawn.live ||

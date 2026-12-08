@@ -89,7 +89,7 @@ export function IntegrationsPane({
   hostScope: SettingsHostScope
 }): React.JSX.Element {
   const t = useTranslate()
-  useIntegrationProviderStatusRefresh()
+  useIntegrationProviderStatusRefresh(hostScope)
 
   return (
     <IntegrationCardPresentationProvider value="setup-guide">
@@ -135,7 +135,7 @@ export function IntegrationsPane({
             provider="jira"
             label={t('settings.integrations.showJira', 'Show Jira in Orca')}
           >
-            <JiraIntegrationCard />
+            <JiraIntegrationCard hostScope={hostScope} />
           </TaskIntegrationRow>
         </SettingsGroup>
       </div>
