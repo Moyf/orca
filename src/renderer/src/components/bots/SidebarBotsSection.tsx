@@ -41,6 +41,7 @@ import { BotsCollapseAllButton } from './BotsCollapseAllButton'
 import { useBotsSidebarReveal } from './bots-sidebar-reveal'
 import { BotsRevealProvider } from './bots-sidebar-reveal-context'
 import { SidebarBotsEmptyState } from './SidebarBotsEmptyState'
+import { useBotFolderSelection } from './use-bot-folder-selection'
 import { BotSidebarVirtualRows } from './BotSidebarVirtualRows'
 import { getBotSidebarGroupEndIndices } from '../../../../shared/bots/bot-sidebar-folder-rows'
 import { botSidebarVirtualScrollers } from './bot-sidebar-virtual-scroll'
@@ -123,6 +124,13 @@ export function SidebarBotsSection({
   // Folds even while empty, so the onboarding card can be put away. A fold landing mid-search
   // (another writer) still leaves the results showing until the search ends.
   const collapsed = savedCollapsed && !searchOpen
+  const selection = useBotFolderSelection(
+    treeRows,
+    collapsed || searchOpen,
+    activeGroupId,
+    activeWorkspaceId,
+    setFolderDialog
+  )
   const shortcutBots = useMemo(() => visibleTreeBots(treeRows, collapsed), [treeRows, collapsed])
   useBotShortcutTargets(shortcutBots, onOpenBot)
   // The + menu unmounts with the folded header's controls; a fold it didn't see must not reopen it on unfold.
@@ -201,7 +209,7 @@ export function SidebarBotsSection({
   return (
     // The sidebar's SidebarBotsSplit owns this section's height cap.
     // While searching it fills the held split, so the search area can center an empty result.
-    <div className={cn('flex min-h-0 flex-col', searchOpen && 'grow')}>
+    <div ref={selection.scopeRef} className={cn('flex min-h-0 flex-col', searchOpen && 'grow')}>
       {/* Each folded face is a button of its own above the shared fold button. */}
       <SidebarSectionHeader
         title={t('bots.section.title', 'Bots')}
@@ -261,6 +269,7 @@ export function SidebarBotsSection({
           )
         }
       />
+      {selection.toolbar}
       <BotSidebarSearchHost
         open={searchOpen}
         regionRef={search.regionRef}
@@ -277,6 +286,7 @@ export function SidebarBotsSection({
           <div
             ref={listRef}
             data-bot-sidebar-list=""
+            onKeyDown={selection.onKeyDown}
             className={cn(
               'bot-sidebar-scrollbar relative flex min-h-0 flex-col overflow-y-auto overscroll-y-contain [overflow-anchor:none]',
               (treeRows.length > 0 || hasRequests) && 'pb-1 px-1',
@@ -316,7 +326,8 @@ export function SidebarBotsSection({
                             onPointerDown: (event) => drag.onHandlePointerDown(event, row.id)
                           }
                         : undefined
-                    return (
+                    return selection.wrap(
+                      row,
                       <BotSidebarTreeEntry
                         row={row}
                         drag={entryDrag}
