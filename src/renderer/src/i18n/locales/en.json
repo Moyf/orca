@@ -29709,6 +29709,8 @@
       "staysBehind": "Stay on the proposing host"
     },
     "folders": {
+      "newFromSelection": "New folder from selection",
+      "removeFromFolder": "Remove from folder",
       "orderUp": "Move folder up",
       "orderDown": "Move folder down",
       "assignMenu": "Move to folder",

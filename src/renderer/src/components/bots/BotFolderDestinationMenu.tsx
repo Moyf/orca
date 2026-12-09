@@ -1,13 +1,19 @@
 import { placeBotSidebarEntries } from '../../../../shared/bots/bot-sidebar-folder-edits'
 import { commitBotFolderEdit } from './commit-bot-folder-edit'
-import { FolderInput, FolderPlus } from 'lucide-react'
+import { CircleX, FolderInput, FolderPlus, RotateCcw } from 'lucide-react'
 import {
   ContextMenuItem,
+  ContextMenuLabel,
+  ContextMenuSeparator,
   ContextMenuSub,
   ContextMenuSubTrigger,
   ContextMenuSubContent
 } from '@/components/ui/context-menu'
-import { DropdownMenuItem } from '@/components/ui/dropdown-menu'
+import {
+  DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuSeparator
+} from '@/components/ui/dropdown-menu'
 import { useTranslate } from '@/i18n/use-translate'
 import { useAppStore } from '@/store'
 import { listBotSidebarFolders } from '../../../../shared/bots/bot-sidebar-folders'
@@ -42,34 +48,65 @@ export function BotFolderDestinationMenu({
   variant
 }: DestinationProps & { variant?: 'context' | 'dropdown' }): React.JSX.Element {
   const t = useTranslate()
-  const folders = useAppStore((s) => s.botSidebarFolders.folders)
-  const Item = variant === 'context' ? ContextMenuItem : DropdownMenuItem
+  const { folders, placements } = useAppStore((s) => s.botSidebarFolders)
+  const context = variant === 'context'
+  const Item = context ? ContextMenuItem : DropdownMenuItem
+  const Label = context ? ContextMenuLabel : DropdownMenuLabel
+  const Separator = context ? ContextMenuSeparator : DropdownMenuSeparator
   const move = (id: string | null | undefined) => {
     assignBotSidebarFolder(entryKeys, id)
     onMoved?.()
   }
+  const locations = new Set(entryKeys.map((key) => placements[key]))
+  const commonFolder = locations.size === 1 ? locations.values().next().value : undefined
+  const anyInFolder = folders.some(({ id }) => locations.has(id))
   const path: string[] = []
+  const destinations = listBotSidebarFolders(folders).flatMap(({ folder, depth }) => {
+    path.length = depth
+    path.push(folder.name)
+    // Omit the row, not its subtree: its descendants are still valid moves.
+    return folder.id === commonFolder ? [] : [{ id: folder.id, name: path.join(' / ') }]
+  })
   return (
     <>
-      <Item onSelect={() => move(undefined)}>
-        {t('bots.folders.defaultLocation', 'Default location')}
-      </Item>
-      <Item onSelect={() => move(null)}>{t('bots.folders.root', 'Top level')}</Item>
-      {listBotSidebarFolders(folders).map(({ folder, depth }) => {
-        path.length = depth
-        path.push(folder.name)
-        return (
-          <Item key={folder.id} onSelect={() => move(folder.id)}>
-            <span className="truncate" title={path.join(' / ')}>
-              {path.join(' / ')}
-            </span>
-          </Item>
-        )
-      })}
       <Item onSelect={() => onCreate(entryKeys)}>
         <FolderPlus className="size-3.5" />
-        {t('bots.folders.createTitle', 'New folder')}
+        {t('bots.folders.newFromSelection', 'New folder from selection')}
       </Item>
+      {commonFolder !== null ? (
+        <Item onSelect={() => move(null)}>
+          {anyInFolder ? (
+            <>
+              <CircleX className="size-3.5" />
+              {t('bots.folders.removeFromFolder', 'Remove from folder')}
+            </>
+          ) : (
+            <>
+              <FolderInput className="size-3.5" />
+              {t('bots.folders.root', 'Top level')}
+            </>
+          )}
+        </Item>
+      ) : null}
+      {locations.size > Number(locations.has(undefined)) ? (
+        <Item onSelect={() => move(undefined)}>
+          <RotateCcw className="size-3.5" />
+          {t('bots.folders.defaultLocation', 'Default location')}
+        </Item>
+      ) : null}
+      {destinations.length > 0 ? (
+        <>
+          <Separator />
+          <Label>{t('bots.folders.assignMenu', 'Move to folder')}</Label>
+          {destinations.map(({ id, name }) => (
+            <Item key={id} inset textValue={name} onSelect={() => move(id)}>
+              <span className="truncate" title={name}>
+                {name}
+              </span>
+            </Item>
+          ))}
+        </>
+      ) : null}
     </>
   )
 }

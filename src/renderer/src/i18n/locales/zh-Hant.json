@@ -27691,6 +27691,19 @@
     "terminalUnverifiable": "Orca 無法確認 WSL 發行版 {{distro}} 是否正在執行，因此沒有啟動此終端機。請啟動該發行版後重試。"
   },
   "bots": {
+    "folders": {
+      "assignMenu": "移動到資料夾",
+      "newFromSelection": "從所選項目新增資料夾",
+      "removeFromFolder": "從資料夾移出",
+      "root": "最上層",
+      "defaultLocation": "預設位置",
+      "addBots": "將機器人移到此處…",
+      "addBotsAlreadyHere": "已在此資料夾中",
+      "addBotsConfirm": "移動機器人",
+      "addBotsDescription": "選擇要移到此資料夾的機器人。已在此資料夾或其子資料夾中的機器人會留在原位。",
+      "addBotsEmpty": "沒有可顯示的機器人。",
+      "addBotsTitle": "將機器人移到 {{name}}"
+    },
     "whoCanAsk": {
       "searching": "正在搜尋…",
       "incomplete": "這裡未列出所有人。請搜尋姓名來找人。",
