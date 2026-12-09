@@ -95,6 +95,7 @@ export function BotSidebarFolderRow({
         <button
           type="button"
           data-project-group-header-drag-handle=""
+          data-project-group-header-drag-button=""
           aria-expanded={hasChildren ? expanded : undefined}
           aria-label={rowLabel}
           data-bot-folder-row={folder.id}
