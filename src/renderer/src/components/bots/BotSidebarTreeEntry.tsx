@@ -19,6 +19,7 @@ type TreeRow = BotSidebarTreeRow<Entry<Bot, BotGroup, FolderWorkspace>>
 export function BotSidebarTreeEntry({
   row,
   drag,
+  pointerTarget,
   onOpen,
   onFolderAction,
   onToggleFolder,
@@ -32,11 +33,11 @@ export function BotSidebarTreeEntry({
   activeWorkspaceId,
   pendingRenameKey,
   onRenameConsumed,
-  canMoveBot,
   folderSummaries
 }: {
   row: TreeRow
   drag?: BotSidebarEntryDrag
+  pointerTarget?: string
   onOpen: () => void
   onFolderAction: (state: BotFolderDialogState) => void
   onToggleFolder: (id: string) => void
@@ -50,20 +51,22 @@ export function BotSidebarTreeEntry({
   activeWorkspaceId: string | null
   pendingRenameKey: string | null
   onRenameConsumed: (id: string) => void
-  canMoveBot: boolean
   folderSummaries: ReadonlyMap<string, BotSidebarFolderSummary>
 }): React.JSX.Element | null {
   if (row.kind === 'folder') {
     return (
-      <BotSidebarFolderRow
-        folder={row.folder}
-        depth={row.depth}
-        expanded={row.expanded}
-        hasChildren={row.hasChildren}
-        summary={folderSummaries.get(row.folder.id)}
-        onToggle={() => onToggleFolder(row.folder.id)}
-        onAction={onFolderAction}
-      />
+      <BotSidebarDragFrame id={row.id} drag={drag && { ...drag, bucket: 'folders' }}>
+        <BotSidebarFolderRow
+          pointerTarget={pointerTarget}
+          folder={row.folder}
+          depth={row.depth}
+          expanded={row.expanded}
+          hasChildren={row.hasChildren}
+          summary={folderSummaries.get(row.folder.id)}
+          onToggle={() => onToggleFolder(row.folder.id)}
+          onAction={onFolderAction}
+        />
+      </BotSidebarDragFrame>
     )
   }
   const { entry } = row
@@ -105,6 +108,9 @@ export function BotSidebarTreeEntry({
             onOpen={onOpen}
             onManageMembers={() => onManageMembers(group)}
             onMove={() => onMoveGroup(group)}
+            onFolderCreate={(entryKeys) =>
+              onFolderAction({ type: 'create', parentId: null, entryKeys })
+            }
             onCreateChild={onCreateSubgroup && (() => onCreateSubgroup(entry.id))}
             expanded={row.expanded}
             onToggle={() => onToggleGroup(entry.id)}
@@ -125,10 +131,8 @@ export function BotSidebarTreeEntry({
         drag={drag}
         beginRename={pendingRenameKey === entry.id}
         onBeginRenameConsumed={() => onRenameConsumed(entry.id)}
-        onMoveToFolder={
-          canMoveBot
-            ? () => onFolderAction({ type: 'moveBot', entryKey: entry.id, name: entry.bot.name })
-            : undefined
+        onMoveToFolder={(entryKeys) =>
+          onFolderAction({ type: 'create', parentId: null, entryKeys })
         }
       />
     </div>

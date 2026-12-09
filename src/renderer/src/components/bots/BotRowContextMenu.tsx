@@ -1,11 +1,12 @@
 import React from 'react'
+import { BotFolderContextSubmenu } from './BotFolderDestinationMenu'
+import { botSidebarEntryKey } from './bot-sidebar-entry-keys'
 import {
   Bell,
   BellMinus,
   BellOff,
   BellRing,
   Copy,
-  FolderInput,
   Pause,
   Pencil,
   Play,
@@ -78,7 +79,7 @@ export function BotRowMenuItems({
   bot: Bot
   home: FolderWorkspace
   offline: boolean
-  onMoveToFolder?: () => void
+  onMoveToFolder?: (keys: readonly string[]) => void
   onShare?: () => void
 }): React.JSX.Element {
   const t = useTranslate()
@@ -105,10 +106,7 @@ export function BotRowMenuItems({
         {bot.paused ? t('bots.row.resume', 'Resume bot') : t('bots.row.pause', 'Pause bot')}
       </ContextMenuItem>
       {onMoveToFolder ? (
-        <ContextMenuItem onSelect={onMoveToFolder}>
-          <FolderInput className="size-3.5" />
-          {t('bots.folders.moveBot', 'Move bot…')}
-        </ContextMenuItem>
+        <BotFolderContextSubmenu entryKeys={[botSidebarEntryKey(bot)]} onCreate={onMoveToFolder} />
       ) : null}
       <ContextMenuSeparator />
       <ContextMenuItem onSelect={() => window.api.ui.writeClipboardText(home.folderPath)}>

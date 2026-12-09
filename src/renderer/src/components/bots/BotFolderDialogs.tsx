@@ -1,3 +1,5 @@
+import { placeBotSidebarEntries } from '../../../../shared/bots/bot-sidebar-folder-edits'
+import { commitBotFolderEdit } from './commit-bot-folder-edit'
 import React from 'react'
 import { useTranslate } from '@/i18n/use-translate'
 import { useBots } from '@/lib/bot-catalog'
@@ -23,7 +25,7 @@ import { BotFolderRemoveDialog } from './BotFolderRemoveDialog'
 import { unfoldBotSidebarEntry, unfoldBotSidebarFolder } from './unfold-bot-sidebar-folders'
 
 export type BotFolderDialogState =
-  | { type: 'create'; parentId: string | null }
+  | { type: 'create'; parentId: string | null; entryKeys?: readonly string[] }
   | { type: 'rename'; folderId: string }
   | { type: 'move'; folderId: string }
   | { type: 'remove'; folderId: string }
@@ -136,17 +138,19 @@ export function BotFolderDialogs({
         onOpenChange={closeOnDismiss}
         onSubmit={(name) => {
           const current = readView()
-          setView({
-            ...current,
-            folders: addBotSidebarFolder(current.folders, {
-              id: createNonSecureContextUuid(),
-              name,
-              parentId: state.parentId
-            })
+          const id = createNonSecureContextUuid()
+          const folders = addBotSidebarFolder(current.folders, {
+            id,
+            name,
+            parentId: state.parentId
           })
-          if (state.parentId) {
-            unfoldBotSidebarFolder(state.parentId)
+          if (!folders.some((folder) => folder.id === id)) {
+            return
           }
+          commitBotFolderEdit(
+            placeBotSidebarEntries({ ...current, folders }, state.entryKeys ?? [], id)
+          )
+          unfoldBotSidebarFolder(id)
           onClose()
         }}
       />

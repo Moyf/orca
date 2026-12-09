@@ -69,7 +69,7 @@ export function BotSidebarEntry({
   drag?: BotSidebarEntryDrag
   beginRename?: boolean
   onBeginRenameConsumed?: () => void
-  onMoveToFolder?: () => void
+  onMoveToFolder?: (keys: readonly string[]) => void
 }): React.JSX.Element {
   // A disconnected server's row keeps its place in a drag but can't start one: nothing can save it.
   const offline = useBotHostOffline(bot.hostId)

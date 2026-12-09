@@ -10,6 +10,7 @@ import { REPO_HEADER_ACTION_SELECTOR } from './project-header-drag-contract'
 
 export type ProjectGroupDragState = {
   draggingGroupId: string | null
+  pointerTarget?: string
   dropIndex: number | null
   dropIndicatorY: number | null
   /** How far each other row slides to open the drop gap; only with a floating preview. */
@@ -32,6 +33,8 @@ export type UseProjectGroupHeaderDragArgs = RootProjectHeaderDrag & {
   getScrollContainer: () => HTMLElement | null
   /** Drag a floating copy of the row, as workspace rows do, rather than lifting it in place. */
   floatingPreview?: boolean
+  pointerDrop?: (id: string, x: number, y: number) => { target: string; commit: () => void } | null
+  canReorder?: (id: string) => boolean
 }
 
 export type ProjectGroupHeaderDragController = {
@@ -50,6 +53,7 @@ export type ProjectGroupHeaderDragSession = {
   handleEl: HTMLElement
   startX: number
   startY: number
+  latestPointerX?: number
   latestPointerY: number
   promoted: boolean
 }

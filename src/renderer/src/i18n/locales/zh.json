@@ -30615,6 +30615,12 @@
       }
     },
     "folders": {
+      "orderUp": "上移文件夹",
+      "orderDown": "下移文件夹",
+      "assignMenu": "移动到文件夹",
+      "updated": "侧栏文件夹已更新",
+      "changed": "文件夹已再次修改，未执行撤销。",
+      "saveFailed": "未能保存侧栏文件夹的更改。",
       "actions": "{{name}} 的文件夹操作",
       "createChildDescription": "在 {{name}} 中创建子文件夹。",
       "createChildTitle": "新建子文件夹",
