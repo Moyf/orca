@@ -92,6 +92,11 @@ const CONTRAST_RULE_DEFINITIONS: readonly ContrastRule[] = [
       )
     ]
   }),
+  {
+    ...textPair('--chat-canvas', '--chat-heading-foreground'),
+    drop: ['--chat-heading-foreground']
+  },
+  chatPair('--chat-user-message', '--chat-heading-foreground', ['--chat-heading-foreground']),
   textPair('--chat-canvas', '--chat-bold-foreground'),
   textPair('--chat-canvas', '--chat-muted-foreground'),
   chatPair('--chat-user-message', '--chat-bold-foreground', ['--chat-bold-foreground']),

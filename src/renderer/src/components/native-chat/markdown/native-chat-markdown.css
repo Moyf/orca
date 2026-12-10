@@ -1,7 +1,10 @@
 /* Shared markdown also renders sidebar comments, so chat styling stays opt-in. */
-/* Bold and headings stand out by weight alone, in the text color around them (body text in
-   replies, the bubble's color in user messages); a theme may still color bold. :where keeps this
-   below the link-label rule, so bold link text takes the link color. */
+/* Bold and headings inherit the message color unless a theme opts into either override. */
+.native-chat-markdown :where(h1, h2, h3, h4, h5, h6, [role='heading']) {
+  color: var(--chat-heading-foreground, currentColor);
+}
+
+/* Link labels override bold text color. */
 .native-chat-markdown :where(strong) {
   color: var(--chat-bold-foreground, currentColor);
 }

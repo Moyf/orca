@@ -68,7 +68,8 @@ const TOKEN_ROLES: Record<PluginAppThemeToken, string> = {
   '--split-divider': 'Divider between split tab groups',
   '--split-divider-hover': 'Split divider while hovered or dragged',
   '--chat-user-message': 'Your messages in chat; may be translucent, it paints over the chat',
-  '--chat-foreground-strong': 'Chat headings and other emphasized text',
+  '--chat-foreground-strong': 'Emphasized chat UI text and user message text',
+  '--chat-heading-foreground': 'Markdown headings in chat messages only',
   '--chat-bold-foreground': 'Bold text in chat messages',
   '--chat-muted-foreground':
     'Secondary chat text: tool rows, status lines, timestamps and hunk headers',
@@ -113,6 +114,7 @@ const OMITTED_DESCRIPTIONS: Partial<Record<PluginAppThemeToken, string>> = {
   '--tab-inactive': 'transparent over `--tab-bar`',
   '--worktree-sidebar-active-border': 'a mix of `--worktree-sidebar-border`',
   '--chat-user-message': '`--foreground` mixed lightly into the chat background',
+  '--chat-heading-foreground': 'the surrounding message text color',
   '--chat-bold-foreground': 'the chat text color around it',
   '--chat-muted-foreground': '`--muted-foreground` as chat paints it',
   '--chat-inline-code': '`--foreground` mixed lightly into the chat background',

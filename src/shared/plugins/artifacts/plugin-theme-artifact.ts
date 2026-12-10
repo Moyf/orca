@@ -76,6 +76,7 @@ export const PLUGIN_APP_THEME_TOKENS = [
   '--split-divider-hover',
   '--chat-foreground-strong',
   '--chat-user-message',
+  '--chat-heading-foreground',
   '--chat-bold-foreground',
   '--chat-muted-foreground',
   '--chat-inline-code',
