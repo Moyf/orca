@@ -119,8 +119,17 @@ export function unfoldBotSidebarEntry(
         .filter((group) => groupMemberKeys(group, botSidebarEntryKey).includes(entryKey))
         .map(botSidebarEntryKey)
         .sort()[0]
-  const groupKeys = containingGroup
-    ? getBotSidebarGroupPath(groupParents, containingGroup).map(getBotSidebarGroupFoldKey)
-    : []
-  unfoldKeys([...additionalKeys, ...groupKeys])
+  const foldersById = indexBotSidebarFolders(folders)
+  const keys = [...additionalKeys]
+  for (const group of containingGroup
+    ? getBotSidebarGroupPath(groupParents, containingGroup)
+    : []) {
+    keys.push(getBotSidebarGroupFoldKey(group))
+    const folder = getBotSidebarFolderPlacement(placements[group], foldersById)
+    if (folder !== undefined) {
+      keys.push(...getBotSidebarFolderPathIds(folders, folder).map(getBotSidebarFolderGroupKey))
+      break
+    }
+  }
+  unfoldKeys(keys)
 }

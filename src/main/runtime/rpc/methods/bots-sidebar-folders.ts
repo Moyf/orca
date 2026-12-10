@@ -243,12 +243,16 @@ export function removeDeletedBotGroupFromSidebar(
 ): void {
   try {
     const current = readRuntimeBotSidebarFolders(runtime)
-    const groupParents = removeBotSidebarGroup(
-      current.groupParents,
-      `${LOCAL_EXECUTION_HOST_ID}/${groupId}`
-    )
-    if (groupParents !== current.groupParents) {
-      runtime.updateUIState({ botSidebarFolders: { ...current, groupParents } })
+    const key = `${LOCAL_EXECUTION_HOST_ID}/${groupId}`
+    const groupParents = removeBotSidebarGroup(current.groupParents, key)
+    if (groupParents !== current.groupParents || Object.hasOwn(current.placements, key)) {
+      runtime.updateUIState({
+        botSidebarFolders: {
+          ...current,
+          groupParents,
+          placements: withBotSidebarFolderPlacement(current.placements, key, undefined)
+        }
+      })
     }
   } catch {
     // The room deletion already succeeded; stale sidebar links normalize away when state is readable.

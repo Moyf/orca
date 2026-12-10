@@ -1,3 +1,4 @@
+import { withBotSidebarFolderPlacement } from '../../../shared/bots/bot-sidebar-folders'
 import { removeBotSidebarGroup } from '../../../shared/bots/bot-sidebar-group-parents'
 import { botSidebarEntryKey } from '@/components/bots/bot-sidebar-entry-keys'
 import type { BotGroup } from '../../../shared/bots/bot-group'
@@ -155,7 +156,10 @@ export async function deleteBotGroup(group: BotGroup): Promise<void> {
   await state
     .setBotSidebarFolders((view) => {
       const groupParents = removeBotSidebarGroup(view.groupParents, key)
-      return groupParents === view.groupParents ? view : { ...view, groupParents }
+      const placements = withBotSidebarFolderPlacement(view.placements, key, undefined)
+      return groupParents === view.groupParents && placements === view.placements
+        ? view
+        : { ...view, groupParents, placements }
     })
     .catch(console.error)
   for (const roomId of [group.id, ...(group.threads ?? []).map((thread) => thread.id)]) {

@@ -1544,6 +1544,25 @@
       "710343e374": "格式化工具指令"
     },
     "bots": {
+      "folders": {
+        "addBots": "將機器人移到此處…",
+        "addBotsAlreadyHere": "已在此資料夾中",
+        "addBotsConfirm": "移動機器人",
+        "addBotsDescription": "選擇要移到此資料夾的機器人。已在此資料夾或其子資料夾中的機器人會留在原位。",
+        "addBotsEmpty": "沒有可顯示的機器人。",
+        "addBotsTitle": "將機器人移到 {{name}}",
+        "createAndMove": "建立並移動",
+        "defaultLocation": "預設位置",
+        "destinationUnavailable": "目標資料夾無法使用",
+        "moveBotsToFolder": "將 {{count}} 個機器人移到資料夾",
+        "moveToFolder": "移到資料夾",
+        "nameLabel": "資料夾名稱",
+        "newFolder": "新增資料夾…",
+        "newFolderDescription": "建立資料夾並將選取的項目移入其中。",
+        "newFolderForBotTitle": "新增資料夾",
+        "newFolderForBotsTitle": "為 {{count}} 個機器人新增資料夾",
+        "root": "最上層"
+      },
       "fileChangedOnDisk": "{{file}} 已在磁碟上變更。",
       "pictureCurrent": "目前的圖片",
       "agent": "代理程式",

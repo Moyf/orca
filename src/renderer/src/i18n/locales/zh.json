@@ -30599,6 +30599,12 @@
     },
     "folders": {
       "actions": "{{name}} 的文件夹操作",
+      "addBots": "将机器人移到此处…",
+      "addBotsAlreadyHere": "已在此文件夹中",
+      "addBotsConfirm": "移动机器人",
+      "addBotsDescription": "选择要移到此文件夹的机器人。已在此文件夹或其子文件夹中的机器人保持原位。",
+      "addBotsEmpty": "没有可显示的机器人。",
+      "addBotsTitle": "将机器人移到 {{name}}",
       "createAndMove": "创建并移动",
       "createChildDescription": "在 {{name}} 中创建子文件夹。",
       "createChildTitle": "新建子文件夹",

@@ -160,7 +160,13 @@ export function BotMoveToFolderSubMenu({
     currentEntryKey === undefined
       ? undefined
       : getBotSidebarFolderPlacement(placements[currentEntryKey], foldersById)
-  const destinations = listBotSidebarFolders(folders)
+  const destinations = listBotSidebarFolders(folders).filter(
+    ({ folder }) =>
+      !entryKeys.length ||
+      entryKeys.some(
+        (entryKey) => getBotSidebarFolderPlacement(placements[entryKey], foldersById) !== folder.id
+      )
+  )
   const move = (folderId: string | null | undefined): void => {
     void moveBotSidebarEntriesToFolder(entryKeys, folderId).catch((error: unknown) =>
       toast.error(botErrorMessage(error))
@@ -201,7 +207,7 @@ export function BotMoveToFolderSubMenu({
         )}
         {destinations.map(({ folder, depth }) => (
           <ContextMenuItem key={folder.id} onSelect={() => move(folder.id)} textValue={folder.name}>
-            {current === folder.id ? <Check className="size-3.5" /> : <span className="size-3.5" />}
+            <span className="size-3.5" />
             <span className="truncate" style={{ paddingInlineStart: `min(${depth * 10}px, 40%)` }}>
               {folder.name}
             </span>
