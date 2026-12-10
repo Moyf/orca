@@ -2,9 +2,13 @@ import {
   requestVirtualizedScrollAnchorRecord,
   supersedeVirtualizedScrollAnchorRestore
 } from '@/lib/list-interaction/virtualized-scrolling/requestVirtualizedScrollAnchorRecord'
+import { measureRootProjectHeaderDragRects } from './root-project-header-drop'
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 
-import { computeProjectGroupHeaderDropPreview } from './project-group-header-drop'
+import {
+  computeProjectGroupHeaderDropPreview,
+  measureProjectGroupHeaderDragRects
+} from './project-group-header-drop'
 import { commitProjectGroupHeaderDragDrop } from './project-group-header-drag-commit'
 import {
   INITIAL_PROJECT_GROUP_DRAG_STATE,
@@ -18,10 +22,7 @@ import { createProjectGroupHeaderDragSession } from './project-group-header-drag
 import { getWorktreeSidebarDragAutoscroll } from './worktree-sidebar-drag-autoscroll'
 import { hasPointerBeenReleased } from './header-drag-pointer-release'
 import { swallowNextClickOnDragHandle } from './header-drag-click-swallow'
-import {
-  measureDragSessionRects,
-  resolveHeaderDropPreview
-} from './project-group-header-drag-preview'
+import { shiftHeaderDrop } from './project-group-header-drag-preview'
 import { useHeaderDragBodyCursor } from './header-drag-body-cursor'
 
 // Virtualized rows can unmount during drag; pointer events and cached model indices keep drops stable.
@@ -33,12 +34,8 @@ export function useProjectGroupHeaderDrag({
   rootProjectHeaderKeys,
   onCommitRootProjectOrder,
   getScrollContainer,
-  pointerDrop,
-  canReorder,
   floatingPreview = false
 }: UseProjectGroupHeaderDragArgs): ProjectGroupHeaderDragController {
-  const customDropRef = useRef({ pointerDrop, canReorder })
-  customDropRef.current = { pointerDrop, canReorder }
   const [state, setState] = useState<ProjectGroupDragState>(INITIAL_PROJECT_GROUP_DRAG_STATE)
   const [sessionArmed, setSessionArmed] = useState(false)
   const latestDropIndexRef = useRef<number | null>(null)
@@ -67,7 +64,16 @@ export function useProjectGroupHeaderDrag({
     if (!container || !session) {
       return []
     }
-    const rects = measureDragSessionRects(container, session)
+    const rects = session.rootProjectHeaderKeys
+      ? measureRootProjectHeaderDragRects(
+          container,
+          session.rootProjectHeaderKeys,
+          session.rootProjectHeaderHostId
+        ).map((rect) => ({
+          ...rect,
+          groupId: rect.key
+        }))
+      : measureProjectGroupHeaderDragRects(container, session.bucketKey)
     session.headerRects = rects
     return rects
   }, [])
@@ -94,21 +100,17 @@ export function useProjectGroupHeaderDrag({
 
   const applyDrop = useCallback(
     (groupId: string, drop: { dropIndex: number; dropIndicatorY: number } | null) => {
-      const next = resolveHeaderDropPreview(
-        dragSessionRef.current,
-        groupId,
-        drop,
-        floatingPreview,
-        customDropRef.current
-      )
-      latestDropIndexRef.current = next.dropIndex
+      latestDropIndexRef.current = drop?.dropIndex ?? null
+      const session = dragSessionRef.current
+      const nextState: ProjectGroupDragState = drop
+        ? { draggingGroupId: groupId, ...shiftHeaderDrop(floatingPreview, session, drop) }
+        : { draggingGroupId: groupId, dropIndex: null, dropIndicatorY: null }
       setState((prev) =>
-        prev.draggingGroupId === groupId &&
-        prev.pointerTarget === next.pointerTarget &&
-        prev.dropIndex === next.dropIndex &&
-        prev.dropIndicatorY === next.dropIndicatorY
+        prev.draggingGroupId === nextState.draggingGroupId &&
+        prev.dropIndex === nextState.dropIndex &&
+        prev.dropIndicatorY === nextState.dropIndicatorY
           ? prev
-          : next
+          : nextState
       )
     },
     [floatingPreview]
@@ -217,7 +219,6 @@ export function useProjectGroupHeaderDrag({
         endDrag(false)
         return
       }
-      session.latestPointerX = event.clientX
       session.latestPointerY = event.clientY
       if (!session.promoted) {
         const dx = event.clientX - session.startX
@@ -247,13 +248,7 @@ export function useProjectGroupHeaderDrag({
       if (!session || event.pointerId !== session.pointerId) {
         return
       }
-      const custom =
-        session.promoted &&
-        customDropRef.current.pointerDrop?.(session.groupId, event.clientX, event.clientY)
-      endDrag(!custom && customDropRef.current.canReorder?.(session.groupId) !== false)
-      if (custom) {
-        custom.commit()
-      }
+      endDrag(true)
     }
     const onPointerCancel = (event: PointerEvent): void => {
       const session = dragSessionRef.current
@@ -302,7 +297,6 @@ export function useProjectGroupHeaderDrag({
     (event: React.PointerEvent<HTMLElement>, groupId: string) => {
       const session = createProjectGroupHeaderDragSession({
         event,
-        allowReparent: !!customDropRef.current.pointerDrop,
         groupId,
         rootProjectHeaderKeys: rootDragRef.current.rootProjectHeaderKeys,
         projectGroupById: projectGroupByIdRef.current,

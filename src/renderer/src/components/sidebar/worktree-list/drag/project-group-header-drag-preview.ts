@@ -1,10 +1,4 @@
-import { measureRootProjectHeaderDragRects } from './root-project-header-drop'
-import { measureProjectGroupHeaderDragRects } from './project-group-header-drop'
-import type {
-  ProjectGroupDragState,
-  UseProjectGroupHeaderDragArgs,
-  ProjectGroupHeaderDragSession
-} from './project-group-header-drag-contract'
+import type { ProjectGroupHeaderDragSession } from './project-group-header-drag-contract'
 
 /** With a floating preview, slides the other rows open at the drop slot, as a workspace drag does, with the line in the gap. */
 export function shiftHeaderDrop(
@@ -42,43 +36,4 @@ export function shiftHeaderDrop(
         : Math.max(0, boundary - (movingDown ? height : 0) - 3),
     previewOffsetsById: offsets
   }
-}
-
-export function resolveHeaderDropPreview(
-  session: ProjectGroupHeaderDragSession | null,
-  groupId: string,
-  drop: { dropIndex: number; dropIndicatorY: number } | null,
-  floating: boolean,
-  options: Pick<UseProjectGroupHeaderDragArgs, 'pointerDrop' | 'canReorder'>
-): ProjectGroupDragState {
-  const target =
-    session &&
-    options.pointerDrop?.(groupId, session.latestPointerX ?? session.startX, session.latestPointerY)
-  if (target || options.canReorder?.(groupId) === false) {
-    return {
-      draggingGroupId: groupId,
-      dropIndex: null,
-      dropIndicatorY: null,
-      pointerTarget: target?.target
-    }
-  }
-  return drop
-    ? { draggingGroupId: groupId, ...shiftHeaderDrop(floating, session, drop) }
-    : { draggingGroupId: groupId, dropIndex: null, dropIndicatorY: null }
-}
-
-export function measureDragSessionRects(
-  container: HTMLElement,
-  session: ProjectGroupHeaderDragSession
-) {
-  return session.rootProjectHeaderKeys
-    ? measureRootProjectHeaderDragRects(
-        container,
-        session.rootProjectHeaderKeys,
-        session.rootProjectHeaderHostId
-      ).map((rect) => ({
-        ...rect,
-        groupId: rect.key
-      }))
-    : measureProjectGroupHeaderDragRects(container, session.bucketKey)
 }

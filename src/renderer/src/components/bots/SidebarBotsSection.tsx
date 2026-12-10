@@ -15,7 +15,6 @@ import { BOTS_GROUP_KEY } from '../../../../shared/sidebar-list/sections/group-k
 import { botSidebarEntryKey } from './bot-sidebar-entry-keys'
 import { readBotHostState } from '@/lib/bot-catalog-snapshot'
 import type { BotSidebarEntryDrag } from './BotSidebarEntry'
-import { botFolderPointerDrop } from './bot-folder-pointer-drop'
 import { BotSidebarTreeEntry } from './BotSidebarTreeEntry'
 import { SharedBotRequestRows } from './sharing/SharedBotRequestRows'
 import { useSharedBotRequests } from '@/runtime/hosts/shared-bot-hosts/shared-bot-host-catalog'
@@ -74,6 +73,7 @@ export function SidebarBotsSection({
     botIdsByBucket,
     dragItemById,
     memberKeysByGroup,
+    groupsByMember,
     hasFolders
   } = useBotSidebarModel()
   const savedCollapsed = useAppStore((s) => s.collapsedGroups.has(BOTS_GROUP_KEY))
@@ -167,11 +167,6 @@ export function SidebarBotsSection({
     sidebarProjectGroupHeaderIdsByBucket: botIdsByBucket,
     projectGroupById: dragItemById,
     onCommitProjectGroupTabOrder: commitOrder,
-    canReorder: (id) => draggable && entries.some((entry) => entry.id === id),
-    pointerDrop:
-      hasFolders && !searchOpen
-        ? (id, x, y) => botFolderPointerDrop(listRef.current, entries, id, x, y)
-        : undefined,
     getScrollContainer: () => listRef.current
   })
   const listShown = !collapsed && treeRows.length > 0
@@ -305,12 +300,12 @@ export function SidebarBotsSection({
                   groupEndIndices={draggable ? groupEndIndices : undefined}
                   renderEntry={(row, _index, sectionBottom) => {
                     const entryDrag: BotSidebarEntryDrag | undefined =
-                      !searchOpen && row.kind !== 'member' && (draggable || hasFolders)
+                      draggable && row.kind === 'entry'
                         ? {
                             bucket: getProjectGroupHeaderDragBucketKey({
-                              parentGroupId: row.kind === 'entry' ? row.parentId : null
+                              parentGroupId: row.parentId
                             }),
-                            index: row.kind === 'entry' ? row.bucketIndex : -1,
+                            index: row.bucketIndex,
                             dragging: drag.state.draggingGroupId === row.id,
                             sectionBottom,
                             onPointerDown: (event) => drag.onHandlePointerDown(event, row.id)
@@ -320,7 +315,6 @@ export function SidebarBotsSection({
                       <BotSidebarTreeEntry
                         row={row}
                         drag={entryDrag}
-                        pointerTarget={drag.state.pointerTarget}
                         onOpen={onOpenBot}
                         onFolderAction={setFolderDialog}
                         onToggleFolder={(id) =>
@@ -342,6 +336,7 @@ export function SidebarBotsSection({
                         onRenameConsumed={(id) =>
                           setPendingRenameKey((current) => (current === id ? null : current))
                         }
+                        canMoveBot={hasFolders || groupsByMember.has(row.id)}
                         folderSummaries={folderSummaries}
                       />
                     )

@@ -1,5 +1,3 @@
-import { toast } from 'sonner'
-import { translate } from '@/i18n/i18n'
 import type { UISlice, UISliceGet, UISliceSet } from './ui-slice-contract'
 import { normalizeSidebarBotsHeight } from '../../../../../shared/sidebar-bots-height'
 import { EMPTY_BOT_SIDEBAR_FOLDER_STATE } from '../../../../../shared/bots/bot-sidebar-folders'
@@ -26,16 +24,8 @@ export function createUiBotPreferenceActions(set: UISliceSet, get: UISliceGet): 
     },
     botSidebarFolders: EMPTY_BOT_SIDEBAR_FOLDER_STATE,
     setBotSidebarFolders: (botSidebarFolders) => {
-      const previous = get().botSidebarFolders
       set({ botSidebarFolders })
-      window.api.ui.set({ botSidebarFolders }).catch(() => {
-        if (get().botSidebarFolders === botSidebarFolders) {
-          set({ botSidebarFolders: previous })
-        }
-        toast.error(
-          translate('bots.folders.saveFailed', 'Could not save the sidebar folder changes.')
-        )
-      })
+      window.api.ui.set({ botSidebarFolders }).catch(console.error)
     },
     botsVisibleHostIds: null,
     setBotsVisibleHostIds: (ids) => {

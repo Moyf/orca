@@ -1,4 +1,3 @@
-import { placeBotSidebarEntries, reorderSiblingBotFolders } from './bot-sidebar-folder-edits'
 import { expect, it } from 'vitest'
 import {
   listBotSidebarFolders,
@@ -191,49 +190,4 @@ it('normalizes malformed folder state without losing the reachable tree or expli
     ['c', 0],
     ['b', 1]
   ])
-})
-
-it('round-trips mixed placements and sibling folder order without changing a room or another host', () => {
-  const state = normalizeBotSidebarFolderState({
-    folders: [
-      { id: 'a', name: 'A', parentId: null },
-      { id: 'child', name: 'Child', parentId: 'a' },
-      { id: 'b', name: 'B', parentId: null }
-    ],
-    placements: { 'server/qa': 'b' },
-    groupParents: { 'local/room': 'local/team' }
-  })
-  const moved = placeBotSidebarEntries(state, ['local/room', 'local/qa'], 'a')
-  const folders = reorderSiblingBotFolders(moved.folders, 'b', 'a', false)
-  expect(reorderSiblingBotFolders(folders, 'b', 'child', false)).toBe(folders)
-  const saved = normalizeBotSidebarFolderState(JSON.parse(JSON.stringify({ ...moved, folders })))
-  const entries = [
-    { id: 'local/team', kind: 'group' },
-    { id: 'local/room', kind: 'group' },
-    { id: 'local/qa', kind: 'bot' },
-    { id: 'server/qa', kind: 'bot' }
-  ] as const
-  const rows = (s: typeof state) =>
-    buildBotSidebarFolderRows({
-      entries,
-      folders: s.folders,
-      folderPlacements: s.placements,
-      groupParents: s.groupParents,
-      isExpanded: () => true
-    }).map(({ id, depth }) => [id, depth])
-  expect(rows(saved)).toEqual([
-    ['bot-folder-row:b', 0],
-    ['server/qa', 1],
-    ['bot-folder-row:a', 0],
-    ['bot-folder-row:child', 1],
-    ['local/room', 1],
-    ['local/qa', 1],
-    ['local/team', 0]
-  ])
-  expect(saved.groupParents).toEqual({ 'local/room': 'local/team' })
-  expect(rows(placeBotSidebarEntries(saved, ['local/room'], undefined)).slice(-2)).toEqual([
-    ['local/team', 0],
-    ['local/room', 1]
-  ])
-  expect(placeBotSidebarEntries(saved, ['local/qa'], 'removed')).toBe(saved)
 })

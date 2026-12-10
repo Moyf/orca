@@ -1,4 +1,3 @@
-import { BotFolderOrderItems } from './BotFolderOrderItems'
 import React from 'react'
 import {
   ChevronRight,
@@ -32,7 +31,6 @@ import type { BotSidebarFolderSummary } from './bot-sidebar-folder-summary'
 /** One folder in the Bots tree: its fold, its name, and the menu that edits only this folder. */
 export function BotSidebarFolderRow({
   folder,
-  pointerTarget,
   depth,
   expanded,
   hasChildren,
@@ -41,7 +39,6 @@ export function BotSidebarFolderRow({
   onAction
 }: {
   folder: BotSidebarFolder
-  pointerTarget?: string
   depth: number
   expanded: boolean
   hasChildren: boolean
@@ -82,19 +79,10 @@ export function BotSidebarFolderRow({
     : folder.name
   return (
     <div className="min-w-0" style={{ paddingInlineStart: `min(${depth * 12}px, 40%)` }}>
-      <div
-        data-bot-folder-target={folder.id}
-        className={cn(
-          'ml-1 flex min-w-0 items-center rounded-md pr-1 hover:bg-sidebar-accent',
-          pointerTarget === `in:${folder.id}` &&
-            'bg-sidebar-accent ring-1 ring-inset ring-sidebar-ring',
-          pointerTarget === `before:${folder.id}` && 'border-t-2 border-sidebar-ring',
-          pointerTarget === `after:${folder.id}` && 'border-b-2 border-sidebar-ring'
-        )}
-      >
+      <div className="ml-1 flex min-w-0 items-center rounded-md pr-1 hover:bg-sidebar-accent">
         <button
           type="button"
-          data-project-group-header-drag-handle=""
+          disabled={!hasChildren}
           aria-expanded={hasChildren ? expanded : undefined}
           aria-label={rowLabel}
           data-bot-folder-row={folder.id}
@@ -102,7 +90,7 @@ export function BotSidebarFolderRow({
             'flex min-h-7 min-w-0 flex-1 items-center gap-1 rounded-md pl-1.25 text-start text-[13px] leading-5 outline-none select-none focus-visible:ring-2 focus-visible:ring-sidebar-ring focus-visible:ring-inset',
             hasChildren && 'cursor-pointer'
           )}
-          onClick={hasChildren ? onToggle : undefined}
+          onClick={onToggle}
         >
           <span className="flex size-4 shrink-0 items-center justify-center text-muted-foreground">
             {hasChildren ? (
@@ -151,7 +139,6 @@ export function BotSidebarFolderRow({
               <FolderInput className="size-3.5" />
               {t('bots.folders.move', 'Move folder…')}
             </DropdownMenuItem>
-            <BotFolderOrderItems folder={folder} />
             <DropdownMenuSeparator />
             <DropdownMenuItem onSelect={() => onAction({ type: 'remove', folderId: folder.id })}>
               <FolderMinus className="size-3.5" />

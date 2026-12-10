@@ -29785,12 +29785,6 @@
       "staysBehind": "Stay on the proposing host"
     },
     "folders": {
-      "orderUp": "Move folder up",
-      "orderDown": "Move folder down",
-      "assignMenu": "Move to folder",
-      "updated": "Sidebar folders updated",
-      "changed": "Folders changed again; nothing was undone.",
-      "saveFailed": "Could not save the sidebar folder changes.",
       "actions": "Folder actions for {{name}}",
       "addBots": "Move bots here…",
       "addBotsAlreadyHere": "Already in this folder",

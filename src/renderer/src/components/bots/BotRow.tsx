@@ -62,7 +62,7 @@ type BotRowProps = {
   dragHandle?: boolean
   beginRename?: boolean
   onBeginRenameConsumed?: () => void
-  onMoveToFolder?: (keys: readonly string[]) => void
+  onMoveToFolder?: () => void
 }
 
 export function BotRow({

@@ -24,7 +24,6 @@ export function createProjectGroupHeaderDragSession(args: {
     ProjectGroupHeaderDragBucketKey,
     readonly string[]
   >
-  allowReparent?: boolean
   rootProjectHeaderKeys?: readonly string[]
   getScrollContainer: () => HTMLElement | null
 }): ProjectGroupHeaderDragSession | null {
@@ -53,7 +52,7 @@ export function createProjectGroupHeaderDragSession(args: {
   const sidebarProjectGroupHeaderIds =
     rootProjectHeaderKeys ?? args.sidebarProjectGroupHeaderIdsByBucket.get(bucketKey) ?? []
   // Why: a lone group in a parent bucket cannot move without reparenting.
-  if (!args.allowReparent && sidebarProjectGroupHeaderIds.length <= 1) {
+  if (sidebarProjectGroupHeaderIds.length <= 1) {
     return null
   }
   const container = args.getScrollContainer()

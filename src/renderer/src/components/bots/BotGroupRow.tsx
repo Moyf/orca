@@ -1,4 +1,3 @@
-import { BotFolderContextSubmenu } from './BotFolderDestinationMenu'
 import React, { useState } from 'react'
 import { callBotRpc } from '@/lib/bot-hosts'
 import { ChevronRight, MessageSquarePlus, Move, Trash2, Users } from 'lucide-react'
@@ -42,7 +41,6 @@ export function BotGroupRow({
   onOpen,
   onManageMembers,
   onMove,
-  onFolderCreate,
   onCreateChild,
   expanded,
   onToggle,
@@ -57,7 +55,6 @@ export function BotGroupRow({
   onOpen: () => void
   onManageMembers: () => void
   onMove: () => void
-  onFolderCreate?: (keys: readonly string[]) => void
   onCreateChild?: () => void
   expanded?: boolean
   onToggle: () => void
@@ -153,12 +150,6 @@ export function BotGroupRow({
             <MessageSquarePlus className="size-3.5" />
             {t('bots.groups.newSubgroup', 'New nested group chat…')}
           </ContextMenuItem>
-          {onFolderCreate && (
-            <BotFolderContextSubmenu
-              entryKeys={[botSidebarEntryKey(group)]}
-              onCreate={onFolderCreate}
-            />
-          )}
           <ContextMenuItem onSelect={onMove}>
             <Move className="size-3.5" />
             {t('bots.groups.moveGroupMenu', 'Move group chat…')}
