@@ -8,10 +8,10 @@ import { useBotSidebarSelection, type BotSidebarSelectionEntry } from './use-bot
 
 it('ranges follow visible order and a filtered host cannot be moved through a stale selection', () => {
   const makeEntry = (hostId: 'local' | 'ssh:test', name: string): BotSidebarSelectionEntry => {
-    const bot = makeTestBot({ id: name })
+    const bot = makeTestBot({ id: name, hostId })
     return {
       kind: 'bot',
-      id: botSidebarEntryKey({ hostId, id: bot.id }),
+      id: botSidebarEntryKey(bot),
       bot,
       home: makeFolderWorkspace({ id: name })
     }
