@@ -99,7 +99,8 @@ export function BotSidebarFolderRow({
         >
           <button
             type="button"
-            disabled={!hasChildren}
+            disabled={!hasChildren && !drag}
+            data-project-group-header-drag-button={drag ? '' : undefined}
             aria-expanded={hasChildren ? expanded : undefined}
             aria-label={rowLabel}
             data-bot-folder-row={folder.id}
@@ -107,7 +108,7 @@ export function BotSidebarFolderRow({
               'flex min-h-7 min-w-0 flex-1 items-center gap-1 rounded-md pl-1.25 text-start text-[13px] leading-5 outline-none select-none focus-visible:ring-2 focus-visible:ring-sidebar-ring focus-visible:ring-inset',
               hasChildren && 'cursor-pointer'
             )}
-            onClick={onToggle}
+            onClick={hasChildren ? onToggle : undefined}
           >
             <span className="flex size-4 shrink-0 items-center justify-center text-muted-foreground">
               {hasChildren ? (

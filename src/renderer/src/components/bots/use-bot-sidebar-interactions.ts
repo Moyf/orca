@@ -166,9 +166,13 @@ export function useBotSidebarDragging({
     },
     [entries, manualOrder]
   )
+  const entryDragItems = useMemo(
+    () => new Map([...rows.folderDragItemById, ...rows.dragItemById]),
+    [rows.folderDragItemById, rows.dragItemById]
+  )
   const entryDrag = useProjectGroupHeaderDrag({
     sidebarProjectGroupHeaderIdsByBucket: rows.botIdsByBucket,
-    projectGroupById: rows.dragItemById,
+    projectGroupById: entryDragItems,
     onCommitProjectGroupTabOrder: commitOrder,
     getScrollContainer: getListScope,
     allowSingleItemDrag: true

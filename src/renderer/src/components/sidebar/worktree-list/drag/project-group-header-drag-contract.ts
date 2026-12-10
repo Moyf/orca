@@ -80,5 +80,10 @@ export function isProjectGroupHeaderActionTarget(
   if (!(target instanceof Element) || target === currentTarget) {
     return false
   }
-  return currentTarget.contains(target) && target.closest(REPO_HEADER_ACTION_SELECTOR) !== null
+  const action = target.closest(REPO_HEADER_ACTION_SELECTOR)
+  return (
+    currentTarget.contains(target) &&
+    action !== null &&
+    !action.matches('button[data-project-group-header-drag-button]')
+  )
 }
