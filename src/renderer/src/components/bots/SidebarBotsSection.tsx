@@ -62,8 +62,7 @@ export function SidebarBotsSection({
     facts,
     savedHomeWorkers,
     treeRows,
-    memberKeysByGroup,
-    groupsByMember
+    memberKeysByGroup
   } = rows
   const savedCollapsed = useAppStore((s) => s.collapsedGroups.has(BOTS_GROUP_KEY))
   const toggleCollapsedGroup = useAppStore((s) => s.toggleCollapsedGroup)
