@@ -99,6 +99,12 @@ export function MobileBotHomeRow({
     !down && !limitText && line?.kind === 'activity' ? (line.place?.source ?? null) : null
   const count = view.lineageChildCount ?? 0
   const Chevron = view.lineageCollapsed ? ChevronRight : ChevronDown
+  // As on the desktop, every bot folds; a down host's bot is its row alone.
+  const foldLabel = view.lineageCollapsed
+    ? t('bots.chats.unfold', 'Unfold {{name}}', { name: item.displayName })
+    : t('bots.chats.fold', 'Fold {{name}}', { name: item.displayName })
+  const fold =
+    !down && onToggle ? { label: foldLabel, run: onToggle, expanded: !view.lineageCollapsed } : null
   return (
     <MobileBotRowView
       avatar={
@@ -137,6 +143,8 @@ export function MobileBotHomeRow({
       disabled={isReadOnly}
       onPress={onPress}
       onLongPress={onLongPress}
+      // The chevron sits inside the row's button, which VoiceOver reads as one element.
+      accessibilityAction={fold}
       titleTrailing={
         <>
           {/* The line already says "N need you": the count once. */}
@@ -263,7 +271,8 @@ export function MobileBotRowView({
   onPress,
   onLongPress,
   titleTrailing = null,
-  titleMark = null
+  titleMark = null,
+  accessibilityAction
 }: {
   avatar: React.ReactNode
   title: string
@@ -290,6 +299,8 @@ export function MobileBotRowView({
   titleTrailing?: React.ReactNode
   /** Right after the title, e.g. a shared agent's people mark. */
   titleMark?: React.ReactNode
+  /** A control inside the row offered as a screen reader action on the row itself. */
+  accessibilityAction?: { label: string; run: () => void; expanded: boolean }
 }) {
   const styles = useThemedStyles(stylesSheet)
   const colors = useMobileColors()
@@ -303,6 +314,17 @@ export function MobileBotRowView({
       onLongPress={onLongPress}
       delayLongPress={400}
       disabled={disabled}
+      accessibilityActions={
+        accessibilityAction ? [{ name: 'rowAction', label: accessibilityAction.label }] : undefined
+      }
+      onAccessibilityAction={(event) => {
+        if (accessibilityAction && event.nativeEvent.actionName === 'rowAction') {
+          accessibilityAction.run()
+        }
+      }}
+      accessibilityState={
+        accessibilityAction ? { expanded: accessibilityAction.expanded } : undefined
+      }
       accessibilityRole="button"
       accessibilityLabel={[
         title,

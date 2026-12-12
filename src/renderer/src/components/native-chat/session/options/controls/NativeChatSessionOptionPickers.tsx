@@ -24,7 +24,6 @@ import { runSessionOptionSurfaceCall } from './native-chat-session-option-surfac
 import { useNativeChatPickerFocusReturn } from '../../../composer/focus/native-chat-picker-focus-return'
 import { structuredAgentLabel } from '@/lib/agent-session/launch/structured-agent-session-launch-label'
 import { NativeChatHarnessSwitcherPopover } from './NativeChatHarnessSwitcherPopover'
-import { HarnessSwitcherWarmUp, requestHarnessWarmUp } from './HarnessSwitcherWarmUp'
 import { harnessSwitchOptionsLabel } from './native-chat-harness-switcher-options'
 import type { NativeChatHarnessSwitchControl } from '../structured/use-native-chat-harness-switch'
 import { NativeChatModelOptionsPanel } from './NativeChatModelOptionsPanel'
@@ -167,6 +166,7 @@ export function SessionOptionPopover(props: {
     effort && effort.valueSource !== 'unknown' ? selectedNativeChatChoice(effort) : null
   const knownModel = model.valueSource !== 'unknown' && selectedNativeChatChoice(model)
   const pendingSwitch = harnessSwitch?.pendingSwitch ?? null
+  const queuedSwitch = harnessSwitch?.queuedSwitch ?? null
   const targetSelection = harnessSwitch?.pickedTargetSelection
   const shownAgent = harnessSwitch ? harnessSwitch.selectedAgent : null
   const shownAgentLabel = shownAgent ? structuredAgentLabel(shownAgent) : null
@@ -194,6 +194,13 @@ export function SessionOptionPopover(props: {
   const modelName =
     knownModel || pendingSwitch ? pillAccessibleName(modelTitle, tooltipLabel, t) : tooltipLabel
   const optionsTitle = nativeChatOptionsPillTitle(options, say)
+  // The switching pill names the target model first, then the agent taking over (the switcher's
+  // row label); the plain pill keeps the AF composed form below.
+  const switchAgentPart = shownAgentLabel && shownAgentLabel !== modelLabel ? shownAgentLabel : null
+  const switchVisible = optionsLabel ? `${modelLabel} ${optionsLabel}` : modelLabel
+  const switchAccessibleName = switchAgentPart
+    ? `${switchVisible}, ${switchAgentPart}`
+    : switchVisible
   const modelReason = nativeChatSessionOptionDisabledReason(model.disabledReason, say)
   const optionsReason =
     options.length > 0 && options.every((descriptor) => !descriptor.settable)
@@ -247,9 +254,6 @@ export function SessionOptionPopover(props: {
   return (
     <div ref={rootRef}>
       <Popover open={open} onOpenChange={(next) => setOpen(next && canOpen)}>
-        {harnessSwitch && !harnessSwitch.entries ? (
-          <HarnessSwitcherWarmUp harnessSwitch={harnessSwitch} />
-        ) : null}
         {harnessSwitch ? (
           <NativeChatSessionOptionPickerTrigger
             agentIcon={shownAgent}
@@ -263,13 +267,18 @@ export function SessionOptionPopover(props: {
                     'Switches to {{agent}} for your next message',
                     { agent: structuredAgentLabel(pendingSwitch.agent) }
                   )
-                : null
+                : queuedSwitch
+                  ? t(
+                      'components.native-chat.harnessSwitch.queuedMessageSwitchesTo',
+                      'Queued message switches to {{agent}}',
+                      { agent: structuredAgentLabel(queuedSwitch.agent) }
+                    )
+                  : null
             }
-            accessibleName={modelName}
+            accessibleName={switchAccessibleName}
             disabled={!canOpen}
             disabledReason={null}
             dispatched={false}
-            onWarm={requestHarnessWarmUp}
             triggerRef={focusReturn.triggerRef}
             onKeyDown={(event) => {
               if (event.key === 'ArrowDown' && canOpen) {

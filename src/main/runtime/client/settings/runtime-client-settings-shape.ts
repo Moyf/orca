@@ -46,6 +46,7 @@ export function projectRuntimeTaskSourceSettings(
 export type RuntimeClientSettings = Pick<
   GlobalSettings,
   | 'defaultTuiAgent'
+  | 'defaultWorktreeHostId'
   | 'newWorkspaceSetupOnly'
   | 'disabledTuiAgents'
   | 'agentCmdOverrides'

@@ -112,10 +112,9 @@ export function RuntimeServerRow({
 }: RuntimeServerRowProps): React.JSX.Element {
   const t = useTranslate()
   const intlLocale = useIntlLocale()
-  const [repairOpen, setRepairOpen] = useState(false)
+  const [dialog, setDialog] = useState<'repair' | 'appearance' | null>(null)
   const repairTriggerRef = useRef<HTMLButtonElement>(null)
   const menuTriggerRef = useRef<HTMLButtonElement>(null)
-  const [appearanceOpen, setAppearanceOpen] = useState(false)
   const [sshDialogOpen, setSshDialogOpen] = useState(false)
   const [expanded, setExpanded] = useState(false)
   const row = useRuntimeServerRowState(environment, details)
@@ -155,7 +154,8 @@ export function RuntimeServerRow({
       connecting,
       disconnecting,
       remoteUpdate,
-      managedNotRunning: Boolean(managed?.status && !managed.status.activeVersion)
+      managedNotRunning: Boolean(managed?.status && !managed.status.activeVersion),
+      managedUpdating: managed?.busy === 'update' || managed?.busy === 'forceUpdate'
     },
     t
   )
@@ -173,6 +173,7 @@ export function RuntimeServerRow({
       remoteUpdate,
       managedStatusError: managed?.statusError ?? null,
       managedSummary: managed ? getManagedServerSummary(managed, t) : null,
+      managedUpdateAvailable: Boolean(managed?.status?.availableUpdate),
       address,
       duplicateOfNames
     },
@@ -256,7 +257,7 @@ export function RuntimeServerRow({
         type="button"
         variant="ghost"
         size="xs"
-        onClick={() => setRepairOpen(true)}
+        onClick={() => setDialog('repair')}
         disabled={actionBusy}
       >
         {t('auto.components.settings.RuntimeEnvironmentsPane.repair', 'Re-pair…')}
@@ -380,23 +381,23 @@ export function RuntimeServerRow({
               setSshDialogOpen(true)
             }}
             onToggleDetails={() => setExpanded((v) => !v)}
-            onAppearance={() => setAppearanceOpen(true)}
+            onAppearance={() => setDialog('appearance')}
             onRemove={() => onRemove(environment)}
           />
         }
         footer={footer}
       />
       <RuntimeServerRowRepairDialog
-        open={repairOpen}
-        onOpenChange={setRepairOpen}
+        open={dialog === 'repair'}
+        onOpenChange={(open) => setDialog(open ? 'repair' : null)}
         environmentId={environment.id}
         name={environment.name}
         repairTriggerRef={repairTriggerRef}
         menuTriggerRef={menuTriggerRef}
       />
       <RuntimeServerRowAppearanceDialog
-        open={appearanceOpen}
-        onOpenChange={setAppearanceOpen}
+        open={dialog === 'appearance'}
+        onOpenChange={(open) => setDialog(open ? 'appearance' : null)}
         environmentId={environment.id}
         label={environment.name}
       />

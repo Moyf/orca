@@ -127,7 +127,12 @@ export function AgentLaunchPickerDropdown(props: AgentLaunchPickerDropdownProps)
     defaultAgent: props.defaultAgent,
     onSetDefault: props.onSetDefault,
     matchingAgents: isSwitcher && searching ? matchingAgents : undefined,
+    agentDisabledReason: props.agentDisabledReason,
     onSelect: (next) => {
+      const nextEntry = entries.find((entry) => entry.agent === next)
+      if (nextEntry && props.agentDisabledReason?.(nextEntry)) {
+        return
+      }
       setTerminalPane(false)
       showPane(next)
       if (props.selectAgentOnTab && next !== agent) {
@@ -239,9 +244,11 @@ function AgentLaunchPickerPane({
   onSearchQueryChange,
   onSearchMatches,
   searchPick,
+  agentDisabledReason,
   frame,
   searchSlot,
-  effortSlot
+  effortSlot,
+  effortDefault
 }: AgentLaunchPickerDropdownProps & {
   leadingChoices?: readonly AgentPickerChoice[]
   entry: AgentPickerEntry
@@ -254,6 +261,7 @@ function AgentLaunchPickerPane({
   searchSlot: HTMLElement | null
   effortSlot: HTMLElement | null
 }) {
+  const t = useTranslate()
   const selected = value?.agent === entry.agent ? value : undefined
   const source = draftForEntry?.(entry)
   const setup = useAgentPickerSetup({
@@ -262,7 +270,7 @@ function AgentLaunchPickerPane({
     initial: searchPick ?? source ?? selected,
     seed: searchPick ?? selected ?? source,
     surface: selected?.surface ?? source?.surface ?? searchPick?.surface,
-    draftScope,
+    draftScope: draftScope,
     mode: 'select',
     open: true
   })
@@ -347,6 +355,12 @@ function AgentLaunchPickerPane({
     return frame(null)
   }
   const currentModel = value?.agent === agent ? value?.choices.model : undefined
+  const searchEntries = agentDisabledReason
+    ? entries.filter((candidate) => !agentDisabledReason?.(candidate))
+    : entries
+  const searchPlaceholder = agentDisabledReason
+    ? t('components.native-chat.composer.searchModels', 'Search models…')
+    : undefined
   return (
     <>
       <AgentLaunchSetupPanel
@@ -358,13 +372,15 @@ function AgentLaunchPickerPane({
         autoFocus={false}
         initialQuery={initialQuery}
         searchInputRef={searchInputRef}
+        searchPlaceholder={searchPlaceholder}
         onSearchQueryChange={onSearchQueryChange}
         frame={frame}
         searchSlot={searchSlot}
         effortSlot={effortSlot}
+        effortDefault={effortDefault}
         density={variant === 'switcher' ? 'switcher' : 'model'}
         search={{
-          entries,
+          entries: searchEntries,
           current: agent ? { agent, model: currentModel } : undefined,
           onPick: pickSearchResult,
           onPickAgent: pickAgent,

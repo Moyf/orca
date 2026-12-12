@@ -9,7 +9,6 @@ import {
   CommandList
 } from '@/components/ui/command'
 import { Button } from '@/components/ui/button'
-import { nativeChatModelDescription } from './native-chat-model-description'
 import { useTranslate } from '@/i18n/use-translate'
 import type {
   SessionOptionsCliUpdate,
@@ -25,6 +24,8 @@ import {
 import { sayNativeChatSessionOptionTranslated as say } from './native-chat-session-option-labels-text'
 import { NativeChatSessionOptionChoiceBody } from './NativeChatSessionOptionChoiceBody'
 import { NativeChatSessionOptionWriteGroup } from './NativeChatSessionOptionWriteGroup'
+import { modelPickerSections } from '../../../../../../../shared/agent-session/options/model-catalog/legacy-agent-models'
+import { AgentPickerModelRow } from '../../../../agent/AgentPickerModelRow'
 import { AgentPickerLegacyModelsToggle } from '../../../../agent/AgentPickerLegacyModelsToggle'
 import { useLegacyModelsExpanded } from '../../../../agent/use-legacy-models-expanded'
 import { NativeChatModelNeedsCliUpdateRow } from './NativeChatModelNeedsCliUpdateRow'
@@ -92,19 +93,19 @@ export function NativeChatModelCombobox({
     const text = searchTexts?.get(value) ?? nativeChatModelSearchText([value, ...(keywords ?? [])])
     return matches(text) ? 1 : 0
   }
-  // Membership ignores the selection, so picking a model never moves rows in the open list.
-  const folded = (choice: SessionOptionSelectChoice) => !searching && Boolean(choice.legacy)
-  // The current value stays listed even while a pending pick still carries its hidden flag.
-  const listed = choices.filter(
-    (choice) => searching || !choice.hidden || choice.value === currentValue
-  )
-  const legacyChoices = listed.filter(folded)
+  const sections = modelPickerSections({
+    models: choices,
+    current: currentValue,
+    query: searching ? query : '',
+    expanded: legacyExpanded
+  })
   // A model the CLI already lists is pickable, whatever the list says it needs.
   const needsUpdate = cliUpdate
     ? cliUpdate.models.filter((model) => !choices.some((choice) => choice.value === model.id))
     : []
-  const duplicateDetails = nativeChatModelDuplicateNameDetails(listed, (choice) =>
-    nativeChatSessionChoiceLabel(choice, say)
+  const duplicateDetails = nativeChatModelDuplicateNameDetails(
+    [...sections.rows, ...(sections.legacy?.rows ?? [])],
+    (choice) => nativeChatSessionChoiceLabel(choice, say)
   )
   const renderChoice = (choice: SessionOptionSelectChoice) => {
     const label = nativeChatSessionChoiceLabel(choice, say)
@@ -114,39 +115,19 @@ export function NativeChatModelCombobox({
         className="group/model relative hidden items-center has-[[cmdk-item]]:flex"
         key={choice.value}
       >
-        <CommandItem
-          className="peer min-w-0 flex-1"
+        <AgentPickerModelRow
           value={choice.value}
-          keywords={[label, choice.description ?? '']}
-          selection="palette"
+          label={label}
+          detail={duplicateDetails.get(choice.value)}
+          legacy={Boolean(searching && choice.legacy)}
+          current={current}
           disabled={readOnly}
-          aria-current={current || undefined}
           onSelect={() => {
             if (!current) {
               onSelect(choice.value)
             }
           }}
-        >
-          <NativeChatSessionOptionChoiceBody
-            label={label}
-            description={[
-              nativeChatModelDescription(choice.value, choice.description, t),
-              duplicateDetails.get(choice.value)
-            ]
-              .filter(Boolean)
-              .join(' · ')}
-          />
-          {/* Reserve the check slot so selecting a model cannot rewrap its label. */}
-          <span
-            className={
-              onCreateFavorite
-                ? 'ml-auto flex w-11 shrink-0 justify-end'
-                : 'ml-auto flex w-3.5 shrink-0 justify-end'
-            }
-          >
-            {current ? <Check className="size-3.5 text-muted-foreground" /> : null}
-          </span>
-        </CommandItem>
+        />
         {onCreateFavorite ? (
           <span className="absolute right-7 top-1/2 hidden -translate-y-1/2 text-muted-foreground peer-data-[slot=command-item]:inline-flex pointer-fine:opacity-0 group-hover/model:opacity-100 group-focus-within/model:opacity-100 peer-data-[selected=true]:opacity-100">
             <Button
@@ -274,7 +255,7 @@ export function NativeChatModelCombobox({
         <NativeChatSessionOptionWriteGroup
           busy={busy}
           className={
-            listed.length || needsUpdate.length
+            sections.rows.length || needsUpdate.length
               ? '[&>[cmdk-group]:not([hidden])+[cmdk-group]]:border-t'
               : undefined
           }
@@ -296,11 +277,11 @@ export function NativeChatModelCombobox({
                     />
                   ))
                 : []),
-              ...listed.filter((choice) => !folded(choice)).map(renderChoice),
-              ...(legacyExpanded ? legacyChoices.map(renderChoice) : []),
+              ...sections.rows.map(renderChoice),
+              ...(sections.legacy?.rows ?? []).map(renderChoice),
               <AgentPickerLegacyModelsToggle
                 key="legacy-toggle"
-                total={legacyChoices.length}
+                total={sections.legacy?.count ?? 0}
                 expanded={legacyExpanded}
                 selection="palette"
                 onToggle={toggleLegacy}

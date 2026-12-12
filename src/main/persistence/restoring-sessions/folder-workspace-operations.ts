@@ -224,12 +224,10 @@ export class FolderWorkspacePersistenceOperations {
     if (updates.sortOrder !== undefined && Number.isFinite(updates.sortOrder)) {
       workspace.sortOrder = updates.sortOrder
     }
-    if (updates.manualOrder !== undefined) {
-      if (Number.isFinite(updates.manualOrder)) {
-        workspace.manualOrder = updates.manualOrder
-      } else {
-        delete workspace.manualOrder
-      }
+    if (Number.isFinite(updates.manualOrder)) {
+      workspace.manualOrder = updates.manualOrder
+    } else if ('manualOrder' in updates) {
+      delete workspace.manualOrder
     }
     if (updates.workspaceStatus !== undefined) {
       workspace.workspaceStatus = updates.workspaceStatus
@@ -260,10 +258,11 @@ export class FolderWorkspacePersistenceOperations {
     if (updates.diffComments !== undefined || updates.deliveredDiffCommentSnapshots !== undefined) {
       workspace.diffComments = applyDiffCommentWrite(workspace.diffComments, updates)
     }
-    for (const key of ['externalConversations', 'botOwner'] as const) {
-      if (updates[key] !== undefined) {
-        Object.assign(workspace, { [key]: updates[key] })
-      }
+    if (updates.externalConversations !== undefined) {
+      workspace.externalConversations = updates.externalConversations
+    }
+    if ('botOwner' in updates) {
+      workspace.botOwner = updates.botOwner
     }
     workspace.updatedAt = Date.now()
     this.operations.scheduleSave(

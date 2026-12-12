@@ -3,8 +3,11 @@ import type { HarnessPickerFavorites } from '../native-chat/session/options/cont
 import { createPortal } from 'react-dom'
 import { AgentLaunchTextModelDefault } from './AgentLaunchTextModelDefault'
 import { AgentPickerFavoriteModelRow } from './AgentPickerFavoriteModelRow'
-import { agentLaunchSetupModelRows } from './agent-launch-setup-option-rows'
-import { useAgentLaunchSetupState } from './agent-launch-setup-state'
+import {
+  agentLaunchSetupModelFilter,
+  agentLaunchSetupModelRows
+} from './agent-launch-setup-option-rows'
+import { useAgentLaunchSetupState, useDemandSetupModelEfforts } from './agent-launch-setup-state'
 import { useSetupModelHighlight } from './use-setup-model-highlight'
 import { AgentPickerLegacyModelsToggle } from './AgentPickerLegacyModelsToggle'
 import { useLegacyModelsExpanded } from './use-legacy-models-expanded'
@@ -35,7 +38,7 @@ import {
   applyAgentPickerEdit,
   type AgentPickerEdit
 } from '../../../../shared/agent-launch/picker/agent-launch-picker-edits'
-import { agentPickerCatalogAuthoritative } from '../../../../shared/agent-launch/picker/agent-launch-picker-authority'
+import { agentPickerCatalogAuthoritative as catalogAuthoritative } from '../../../../shared/agent-launch/picker/agent-launch-picker-authority'
 import type {
   AgentPickerDraft,
   AgentPickerEntry,
@@ -70,6 +73,7 @@ export type AgentLaunchSetupPanelProps = {
   searchSlot?: HTMLElement | null
   /** Select mode: a column right of the models that takes effort and speed out of the footer. */
   effortSlot?: HTMLElement | null
+  effortDefault?: boolean
   /** Row and search bar density; `switcher` matches the in-chat switcher mock. */
   density?: 'model' | 'switcher'
   favorites?: HarnessPickerFavorites
@@ -97,6 +101,7 @@ export function AgentLaunchSetupPanel({
   frame = unframed,
   searchSlot,
   effortSlot,
+  effortDefault = true,
   density = 'model',
   favorites
 }: AgentLaunchSetupPanelProps) {
@@ -128,9 +133,9 @@ export function AgentLaunchSetupPanel({
     setModelQuery(query)
     onSearchQueryChange?.(query)
   }
-  const state = useAgentLaunchSetupState(entry, draft, disabled)
-  const { models, currentModel, hasModels, catalogPending, catalogMessage, modelInArguments } =
-    state
+  const state = useAgentLaunchSetupState(entry, draft, disabled, effortDefault)
+  const { models, currentModel, catalogPending, catalogMessage, modelInArguments } = state
+  useDemandSetupModelEfforts(entry, currentModel)
   const installed = entry.surfaces.length > 0
   const { searching, results, agentResults, choices, choiceResults, startKey } =
     useAgentPickerSearch(search, modelQuery)
@@ -165,10 +170,9 @@ export function AgentLaunchSetupPanel({
   const renderModelRow = (model: (typeof modelRows.rows)[number]) => (
     <AgentPickerFavoriteModelRow
       key={model.id}
-      {...{ model }}
+      {...{ model, disabled: state.modelDisabled, create: favorites?.create }}
       detail={modelRows.details.get(model.id)}
       current={model.unlisted || (currentModel === model.id && !modelInArguments)}
-      {...{ disabled: state.modelDisabled, create: favorites?.create }}
       onSelect={() => model.unlisted || pickModel({ kind: 'choice', patch: { model: model.id } })}
     />
   )
@@ -185,7 +189,7 @@ export function AgentLaunchSetupPanel({
       hasGlobalSearch={Boolean(search)}
     />
   )
-  const catalogBannerOutsideList = Boolean(isSwitcher && catalogMessage && !searching && hasModels)
+  const bannerOutsideList = Boolean(isSwitcher && catalogMessage && !searching && state.hasModels)
   const catalogStatus = catalogMessage ? (
     <AgentPickerCatalogStatus
       {...{ entry, message: catalogMessage, retryable: state.catalogRetryable }}
@@ -224,6 +228,7 @@ export function AgentLaunchSetupPanel({
           surface="inline"
           density={density}
           shouldFilter={!search}
+          filter={search ? undefined : agentLaunchSetupModelFilter}
           ref={modelList}
           {...highlight.command}
           onPointerDownCapture={() => {
@@ -280,7 +285,7 @@ export function AgentLaunchSetupPanel({
               className="max-h-56 min-h-0 scroll-py-0"
               data-focus-behavior="page"
             >
-              {!searching && !catalogBannerOutsideList ? catalogStatus : null}
+              {!searching && !bannerOutsideList ? catalogStatus : null}
               {searching &&
               !results.length &&
               !agentResults.length &&
@@ -296,7 +301,7 @@ export function AgentLaunchSetupPanel({
                   {t('agentPicker.noModels', 'No models match your search.')}
                 </div>
               ) : null}
-              {!search && hasModels && modelQuery && agentPickerCatalogAuthoritative(entry) ? (
+              {!search && state.hasModels && modelQuery && catalogAuthoritative(entry) ? (
                 <CommandEmpty>
                   {t('agentPicker.noModels', 'No models match your search.')}
                 </CommandEmpty>
@@ -311,7 +316,7 @@ export function AgentLaunchSetupPanel({
                     current={search?.current}
                     disabled={disabled}
                     query={modelQuery}
-                    showLegacyTag={isSwitcher}
+                    showLegacyTag
                     onPick={(setup) => {
                       const close = takeEnterPick()
                       if (!close) {
@@ -354,9 +359,7 @@ export function AgentLaunchSetupPanel({
           )}
         </Command>
       )}
-      {catalogBannerOutsideList && (
-        <div className="shrink-0 border-t border-border">{catalogStatus}</div>
-      )}
+      {bannerOutsideList && <div className="shrink-0 border-t border-border">{catalogStatus}</div>}
       {mode === 'select' ? (
         <>
           <AgentLaunchSetupSelectFooter

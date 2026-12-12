@@ -1,7 +1,10 @@
 // First-hand writer death evidence ends the child record in finally. Attempt/report every bookkeeping step;
 // expected changes presentation, never whether the dead child remains recorded.
 
-import { takeProviderRelayHandedBack } from '../../../provider-relay/app-provider-relays'
+import {
+  providerRelayHandedOffAtQuit,
+  takeProviderRelayHandedBack
+} from '../../../provider-relay/app-provider-relays'
 import { agentSessionFailureFact } from '../../../../shared/agent-session/failures/agent-session-failure'
 import { PROVIDER_EXIT_ROW_PREFIX } from '../../../../shared/agent-session/lifecycle/stopping/agent-session-stop-row-identity'
 import { isQueuedAgentJournalSubmission } from '../../../../shared/agent-session/requests/agent-session-queued-submission'
@@ -75,6 +78,7 @@ export type StructuredAgentSessionChildExitContext<
     runtimeState: Pick<StructuredAgentSessionHostRuntimeState, 'eventSinkFor' | 'discardEventSink'>
     acknowledgeRelease: (sessionId: string) => Promise<void> | void
   }
+  onChildEnded?: (sessionId: string) => Promise<void>
 }
 
 export function settleStructuredAgentSessionChildExit<
@@ -153,6 +157,9 @@ export async function endExitedStructuredAgentSessionChildUnderSerialize<
         ? ('hostRestarted' as const)
         : ('chatClosed' as const)
       : undefined
+  const outcomeLost = Boolean(
+    exit.outcomeLost || child.outcomeLost || providerRelayHandedOffAtQuit(sessionId)
+  )
   // Publish death before drain/settlement so no frame shows working or answerable prompts; keep the sink to drain tail.
   recordProviderChildEnd(session, {
     generation: child.generation,
@@ -165,6 +172,7 @@ export async function endExitedStructuredAgentSessionChildUnderSerialize<
     rootGone: true,
     observedAt,
     ...(exit.deathEvidenceKind ? { deathEvidenceKind: exit.deathEvidenceKind } : {}),
+    ...(outcomeLost ? { outcomeLost: true as const } : {}),
     ...(expected && close ? { endedAt: close.requestedAt } : {})
   })
   logProviderChildExit(context.logger, sessionId, child, {
@@ -309,12 +317,19 @@ export async function endExitedStructuredAgentSessionChildUnderSerialize<
       context,
       sessionId,
       child.fence,
-      { ...exit, expected },
+      { ...exit, expected, ...(outcomeLost ? { outcomeLost: true as const } : {}) },
       observedAt,
       exitedDuringStartup ? undefined : session.journal,
       cleanIdleEvict
     )
     endChild()
+    if (released && session.child === null && context.onChildEnded) {
+      await context
+        .onChildEnded(sessionId)
+        .catch((error: unknown) =>
+          logExitFailure(context, sessionId, 'exit-chat-file-strip', error)
+        )
+    }
     // Unexpected death rebaselines fences; requested close preserves outstanding Stop replies.
     // Always publish generation end and wake delivery, even when cleanup writes failed.
     context.generationEnded(sessionId, { restate: released && !expected, settled: true })

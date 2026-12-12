@@ -14,6 +14,7 @@ import { useLinearProviderConnected } from '@/lib/work-items/linear/useLinearPro
 import { getClientCreationActionPolicy } from '@/lib/workspace/creation/surface-policy/client-creation-action-policy'
 import { isWebClientLocation } from '@/app-shell/platform/web-client-location'
 import { useAppStore } from '@/store/index'
+import { hasDefaultWorktreeHostChoice } from '@/components/settings/general/default-worktree-host-search'
 import {
   isWorktreeCardStyleInSettings,
   selectDrawsNewWorktreeCards
@@ -84,6 +85,7 @@ export function buildSettingsNavigationMetadata(
     taskIntegrationVisibility,
     accountSelfDeleteAvailable = false,
     mcpServersAvailable = false,
+    defaultWorktreeHostAvailable = false,
     repos,
     bots = [],
     projectGroups,
@@ -133,6 +135,7 @@ export function buildSettingsNavigationMetadata(
     taskIntegrationVisibility,
     accountSelfDeleteAvailable,
     mcpServersAvailable,
+    defaultWorktreeHostAvailable,
     repos,
     bots,
     projectGroups,
@@ -196,6 +199,13 @@ export function useSettingsNavigationMetadata(
   const accountSelfDeleteAvailable = useAppStore(
     (state) => !isWebClient && isOrcaAccountSelfDeleteAvailable(state.orcaProfileAuthStatus)
   )
+  const defaultWorktreeHostAvailable = useAppStore((state) =>
+    hasDefaultWorktreeHostChoice({
+      runtimeEnvironments: state.runtimeEnvironments,
+      sshTargetLabels: state.sshTargetLabels,
+      defaultWorktreeHostId: state.settings?.defaultWorktreeHostId
+    })
+  )
   const defaultHost = defaultScopeHost(settings)
   const windowsTerminalCapabilityOwnerKey = useWindowsTerminalCapabilityOwnerKey(
     runtimeTargetEnvironmentId(pickedHost ?? defaultHost)
@@ -234,6 +244,7 @@ export function useSettingsNavigationMetadata(
               taskIntegrationVisibility: { jiraIntegrationVisible, linearIntegrationVisible },
               accountSelfDeleteAvailable,
               mcpServersAvailable,
+              defaultWorktreeHostAvailable,
               repos,
               bots,
               projectGroups,
@@ -269,6 +280,7 @@ export function useSettingsNavigationMetadata(
       linearIntegrationVisible,
       accountSelfDeleteAvailable,
       mcpServersAvailable,
+      defaultWorktreeHostAvailable,
       repos,
       bots,
       projectGroups,

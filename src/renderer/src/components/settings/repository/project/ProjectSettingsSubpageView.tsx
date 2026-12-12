@@ -204,7 +204,7 @@ export function ProjectSettingsSubpageView(
       )
       break
     case 'hosts':
-      content = !isFolder ? (
+      content = (
         <RepositoryWindowsRuntimeSection
           repo={repo}
           repoDisplayName={repo.displayName}
@@ -220,7 +220,7 @@ export function ProjectSettingsSubpageView(
           searchQuery=""
           searchEntries={props.projectRuntimeEntries}
         />
-      ) : null
+      )
       break
     case 'agents':
       content = (

@@ -63,8 +63,6 @@ export function PickerTrigger({
   dispatched: boolean
   triggerRef: React.Ref<HTMLButtonElement>
   onKeyDown: React.KeyboardEventHandler<HTMLButtonElement>
-  /** A first hover or focus, ahead of an open. */
-  onWarm?: () => void
 }): React.JSX.Element {
   const t = useTranslate()
   return (
@@ -80,8 +78,6 @@ export function PickerTrigger({
             aria-description={props.ariaDescription || undefined}
             aria-disabled={props.disabled || undefined}
             className={props.agentIcon ? 'max-w-72' : 'max-w-64'}
-            onPointerEnter={props.onWarm}
-            onFocus={props.onWarm}
             onClick={(event) => {
               if (props.disabled) {
                 event.preventDefault()

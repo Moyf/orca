@@ -31,10 +31,10 @@ export function useAgentPickerRefusedWake(
       return
     }
     const state = useAppStore.getState()
-    if (!state.isLocalAgentInventoryRefused(worktreeId)) {
+    if (!state.readLocalAgentInventoryRefusal(worktreeId)) {
       return
     }
     wokenFor.current = { worktreeId }
-    void state.ensureDetectedAgentsForPicker(worktreeId)
+    void state.ensureDetectedAgents(worktreeId)
   }, [failed, worktreeId])
 }
