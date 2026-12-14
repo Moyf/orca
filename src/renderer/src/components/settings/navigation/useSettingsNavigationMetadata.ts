@@ -1,4 +1,4 @@
-import { shallow } from 'zustand/shallow'
+import { shallow } from '@/store/shallow'
 import { getProjectGroupingSettings } from '../../../../../shared/project/grouping/project-grouping-settings'
 import { useUserManagedRepos } from '@/store/repos/user-managed-repos'
 import { useAppStoreWithHostStatuses } from '@/store/slices/runtime-status/views/use-runtime-status-view'
@@ -44,6 +44,7 @@ import { useSettingsNavigationHostCapabilities } from './use-settings-navigation
 import { defaultScopeHost } from '@/runtime/hosts/selection/default-creation-host'
 import { runtimeTargetEnvironmentId } from '@/runtime/rpc/targets/runtime-client-target'
 import { useWindowsTerminalCapabilityOwnerKey } from '@/runtime/hosts/capabilities/useWindowsTerminalCapabilityOwnerKey'
+import { usePluginIconThemeStore } from '@/store/plugins/appearance/plugin-icon-themes'
 import {
   getOptInOnlyExperimentVisibility,
   type OptInOnlyExperimentVisibility
@@ -75,6 +76,7 @@ export function buildSettingsNavigationMetadata(
     managedBrowserCreationEnabled = !isWebClient,
     mobileEmulatorCreationEnabled = !isWebClient,
     showWorkspaceCardLayout = true,
+    showPluginIconTheme = false,
     worktreeCardStyleInSettings = false,
     floatingWorkspaceInSettings = false,
     floatingWorkspaceShortcutsActive = false,
@@ -94,11 +96,13 @@ export function buildSettingsNavigationMetadata(
     Pick<SettingsNavigationBuildOptions, 'isMac' | 'isWindows' | 'isWebClient' | 'repos'> & {
       showAgentDashboardExperiment?: boolean
       taskIntegrationVisibility?: TaskIntegrationVisibility
+      /** Whether the default host Settings describes runs Windows terminals. */
+      isWindowsTerminalHost?: boolean
     },
   t?: Translate
 ): SettingsNavSection[] {
   const terminalPaneSearchEntries = getTerminalPaneSearchEntries(
-    { isWindows, isWindowsTerminalHost, isMac },
+    { isWindows, isLocalWindowsHost, isWindowsTerminalHost, isMac },
     t
   )
   const runtimeEnvironmentsSearchEntry = isWebClient
@@ -114,7 +118,6 @@ export function buildSettingsNavigationMetadata(
     isMac,
     isWindows,
     isLocalWindowsHost,
-    isWindowsTerminalHost,
     isWebClient,
     botsEnabled,
     hostQueuesMessages,
@@ -122,6 +125,7 @@ export function buildSettingsNavigationMetadata(
     managedBrowserCreationEnabled,
     mobileEmulatorCreationEnabled,
     showWorkspaceCardLayout,
+    showPluginIconTheme,
     worktreeCardStyleInSettings,
     floatingWorkspaceInSettings,
     floatingWorkspaceShortcutsActive,
@@ -185,6 +189,7 @@ export function useSettingsNavigationMetadata(
       ] as const
     }, shallow)
   const showWorkspaceCardLayout = !useAppStore(selectDrawsNewWorktreeCards)
+  const showPluginIconTheme = usePluginIconThemeStore((state) => state.entries.length > 0)
   const worktreeCardStyleInSettings = isWorktreeCardStyleInSettings(settings)
   const floatingWorkspaceInSettings = isFloatingWorkspaceInSettings(settings)
   const groupingSettings = getProjectGroupingSettings(settings)
@@ -234,6 +239,7 @@ export function useSettingsNavigationMetadata(
               managedBrowserCreationEnabled,
               mobileEmulatorCreationEnabled,
               showWorkspaceCardLayout,
+              showPluginIconTheme,
               worktreeCardStyleInSettings,
               floatingWorkspaceInSettings,
               floatingWorkspaceShortcutsActive,
@@ -270,6 +276,7 @@ export function useSettingsNavigationMetadata(
       managedBrowserCreationEnabled,
       mobileEmulatorCreationEnabled,
       showWorkspaceCardLayout,
+      showPluginIconTheme,
       worktreeCardStyleInSettings,
       floatingWorkspaceInSettings,
       floatingWorkspaceShortcutsActive,

@@ -10,6 +10,8 @@ import {
 } from './NativeChatSessionOptionPickers'
 import { useNativeChatViewGuard } from '../../../pane/ownership/native-chat-view-memory'
 
+const NO_PENDING_PICKS = new Map<string, PendingPick>()
+
 function NativeChatSessionOptionPickersInner({
   surface,
   snapshot,
@@ -21,7 +23,7 @@ function NativeChatSessionOptionPickersInner({
   defaultOpen
 }: NativeChatSessionOptionPickersProps): React.JSX.Element | null {
   useUiLanguageRevision()
-  const [pending, setPending] = useNativeChatViewGuard('session-option-picks', new Map())
+  const [pending, setPending] = useNativeChatViewGuard('session-option-picks', NO_PENDING_PICKS)
   useEffect(() => pickerRequest?.consume(), [pickerRequest])
   const reportedModel = snapshot.find((descriptor) => descriptor.category === 'model')
   if (!surface || !reportedModel) {
@@ -39,7 +41,7 @@ function NativeChatSessionOptionPickersInner({
       } else {
         next.set(id, pick)
       }
-      return next.size === 0 ? new Map() : next
+      return next.size === 0 ? NO_PENDING_PICKS : next
     })
   }
   return (
@@ -48,6 +50,7 @@ function NativeChatSessionOptionPickersInner({
         presetScope={presetScope}
         onApplyPreset={(preset) => applyNativeChatModelPreset(surface, preset, isWorking)}
         demandModelCatalog={surface.demandModelCatalog}
+        checkCliUpdate={surface.checkCliUpdate}
         cliUpdate={surface.cliUpdate}
         model={model}
         options={options}

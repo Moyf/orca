@@ -1,3 +1,4 @@
+import { appStoreActions } from '@/store/actions'
 import React, { useState } from 'react'
 import {
   DEFAULT_HOST_SIDEBAR_APPEARANCE,
@@ -56,7 +57,7 @@ export function HostAppearanceDialog({
 }): React.JSX.Element {
   const t = useTranslate()
   const settings = useAppStore((s) => s.settings)
-  const updateSettings = useAppStore((s) => s.updateSettings)
+  const updateSettings = appStoreActions.updateSettings
   const savedLabel = getHostDisplayLabelOverride(settings, hostId) ?? ''
   const savedAppearance = getHostSidebarAppearance(settings, hostId)
   const [draft, setDraft] = useState({ label: savedLabel, ...savedAppearance })

@@ -30,6 +30,7 @@ export function BotSidebarTreeEntry({
   membersByGroup,
   activeGroupId,
   activeWorkspaceId,
+  isActiveHome,
   pendingRenameKey,
   onRenameConsumed,
   folderSummaries,
@@ -53,6 +54,7 @@ export function BotSidebarTreeEntry({
   membersByGroup: ReadonlyMap<string, readonly Bot[]>
   activeGroupId: string | null
   activeWorkspaceId: string | null
+  isActiveHome?: (bot: Bot, homeId: string) => boolean
   pendingRenameKey: string | null
   onRenameConsumed: (id: string) => void
   folderSummaries: ReadonlyMap<string, BotSidebarFolderSummary>
@@ -137,7 +139,10 @@ export function BotSidebarTreeEntry({
       <BotSidebarEntry
         bot={entry.bot}
         home={entry.home}
-        isActive={activeWorkspaceId === folderWorkspaceKey(entry.home.id)}
+        isActive={
+          isActiveHome?.(entry.bot, entry.home.id) ??
+          activeWorkspaceId === folderWorkspaceKey(entry.home.id)
+        }
         onOpen={onOpen}
         drag={drag}
         selected={selectedEntryKeys.includes(entry.id)}

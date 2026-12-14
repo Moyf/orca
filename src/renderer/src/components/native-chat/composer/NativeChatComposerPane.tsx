@@ -137,7 +137,6 @@ export const NativeChatComposerPane = forwardRef<ComposerHandle, C.NativeChatCom
       caret,
       notices
     })
-    const { autocomplete } = mentions
 
     const resolveTarget = useCallback(
       () => (targetPtyId ? { ptyId: targetPtyId } : null),
@@ -179,6 +178,7 @@ export const NativeChatComposerPane = forwardRef<ComposerHandle, C.NativeChatCom
     const handlePasteEvent = useNativeChatComposerHandle(localHandle, {
       resend: (text, imagePaths) => !structuredTransport && sendPty({ text, imagePaths }),
       attachmentScopeKey: draftScopeKey,
+      acceptsImages: structuredTransport?.acceptsImages !== false,
       textareaRef,
       isComposing: imeEnterGesture.isComposing,
       caret,
@@ -323,7 +323,7 @@ export const NativeChatComposerPane = forwardRef<ComposerHandle, C.NativeChatCom
 
     const handleKeyDown = useNativeChatComposerKeyDown({
       inputRef: textareaRef,
-      autocomplete: autocomplete,
+      autocomplete: mentions.autocomplete,
       mentionFiles: mentions.mentionFiles,
       completeMention: mentions.chooseMention,
       mentionKey: mentions.handleKey,
@@ -346,7 +346,7 @@ export const NativeChatComposerPane = forwardRef<ComposerHandle, C.NativeChatCom
       setCaret
     })
 
-    const steerChord = useSteerPreview(root, sendButton, steerHead, send, autocomplete)
+    const steerChord = useSteerPreview(root, sendButton, steerHead, send, mentions.autocomplete)
 
     const draftEvents = useNativeChatDraftEvents({
       draft,
@@ -375,7 +375,7 @@ export const NativeChatComposerPane = forwardRef<ComposerHandle, C.NativeChatCom
             canSend={canSend}
             placeholderHint={unavailableHint}
             idleHint={afterStop ? undefined : mentions.hint}
-            autocomplete={autocomplete}
+            autocomplete={mentions.autocomplete}
             mentionFiles={mentions.listed}
             activeSuggestion={mentions.activeIndex ?? activeSuggestion}
             notices={mentions.notices}

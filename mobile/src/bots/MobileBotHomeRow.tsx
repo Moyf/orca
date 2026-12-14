@@ -1,5 +1,5 @@
 import type React from 'react'
-import { Pressable, StyleSheet, Text, View } from 'react-native'
+import { Pressable, Text, View } from 'react-native'
 import { ChevronDown, ChevronRight } from 'lucide-react-native'
 import type { BotSearchRange } from '../../../src/shared/bots/bot-sidebar-search'
 import { BoldMatches } from './MobileBotPreviewMatches'
@@ -7,7 +7,7 @@ import type { Worktree, WorktreeRowView } from '../worktree/workspace-list/works
 import { formatTimeAgo } from '../worktree/agent-lineage/agent-row-display'
 import {
   mobileBotGroupLine,
-  mobileBotRowLimitText,
+  mobileBotRowLimitAndPane,
   mobileBotRowLine,
   mobileBotRowLineText,
   mobileBotRowNeedsYou
@@ -17,8 +17,8 @@ import { MotionView } from '../components/motion/css-transition'
 import { pressFeedbackStyle } from '../components/controls/press-feedback'
 import { useReduceMotion } from '../platform/accessibility/use-reduced-motion'
 import { triggerMediumImpact } from '../platform/haptics/haptics'
-import { spacing, type } from '../theme/mobile-theme'
-import { themedStyleSheet, useThemedStyles } from '../theme/themed-styles'
+import { spacing } from '../theme/mobile-theme'
+import { useThemedStyles } from '../theme/themed-styles'
 import { AgentSpinner } from '../agents/presentation/AgentSpinner'
 import { intlLocaleFor } from '../i18n/ui-intl-locale'
 import { useMobileTranslation, useMobileUiLocale } from '../i18n/use-mobile-translation'
@@ -36,6 +36,7 @@ import { MobileBotFoldButton, MobileBotGroupFoldButton } from './MobileBotFoldBu
 import type { MobileBotGroupRowFacts } from './host-bot-row-facts'
 import { useMobileColors } from '../theme/use-mobile-color-scheme'
 import { mobileBotTreeInset } from './mobile-bot-tree-depth'
+import { mobileBotHomeRowStyles } from './mobile-bot-home-row-styles'
 
 /** The bot's home opens through the same workspace control as every other row. */
 export function MobileBotHomeRow({
@@ -52,12 +53,12 @@ export function MobileBotHomeRow({
   isReadOnly: boolean
   /** The paired computer, whose status feed says which of its sessions stopped on a usage limit. */
   pairedHostId: string | null
-  onPress: () => void
+  onPress: (previewPaneKey?: string) => void
   onLongPress?: () => void
   onToggle?: () => void
 }) {
   const colors = useMobileColors()
-  const styles = useThemedStyles(stylesSheet)
+  const styles = useThemedStyles(mobileBotHomeRowStyles)
   const t = useMobileTranslation()
   const intlLocale = intlLocaleFor(useMobileUiLocale())
   const now = useSharedNow(30_000)
@@ -73,13 +74,14 @@ export function MobileBotHomeRow({
   // A server's sessions aren't on its paired computer's feed; a search's purpose line keeps its place.
   const feedHost = down || bot.host || bot.searchPurpose ? null : pairedHostId
   const stop = useMobileBotUsageLimitStop(feedHost, bot.workspaceIds, now)
-  const limitText = mobileBotRowLimitText(
+  const { limitText, previewPaneKey } = mobileBotRowLimitAndPane(
     stop,
     line,
     { ...bot.line, dot: bot.dot },
     now,
     t,
-    intlLocale
+    intlLocale,
+    { down, homeWorktreeId: item.worktreeId }
   )
   const lineText =
     limitText ??
@@ -141,10 +143,10 @@ export function MobileBotHomeRow({
       dimmed={view.dimmed}
       divider={view.botDivider === true}
       disabled={isReadOnly}
-      onPress={onPress}
+      onPress={() => onPress(previewPaneKey)}
       onLongPress={onLongPress}
       // The chevron sits inside the row's button, which VoiceOver reads as one element.
-      accessibilityAction={fold}
+      accessibilityAction={fold ?? undefined}
       titleTrailing={
         <>
           {/* The line already says "N need you": the count once. */}
@@ -302,7 +304,7 @@ export function MobileBotRowView({
   /** A control inside the row offered as a screen reader action on the row itself. */
   accessibilityAction?: { label: string; run: () => void; expanded: boolean }
 }) {
-  const styles = useThemedStyles(stylesSheet)
+  const styles = useThemedStyles(mobileBotHomeRowStyles)
   const colors = useMobileColors()
   const reduceMotion = useReduceMotion()
   const t = useMobileTranslation()
@@ -387,40 +389,3 @@ export function MobileBotRowView({
     </Pressable>
   )
 }
-
-const stylesSheet = themedStyleSheet((colors) => ({
-  row: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.md,
-    paddingHorizontal: spacing.lg,
-    paddingVertical: spacing.sm,
-    minHeight: 64
-  },
-  avatar: { position: 'relative', flexShrink: 0 },
-  divider: {
-    position: 'absolute',
-    top: 0,
-    right: 0,
-    // The title's edge: the row's padding, the 32 pt picture and its gap.
-    left: spacing.lg + 32 + spacing.md,
-    height: StyleSheet.hairlineWidth,
-    backgroundColor: colors.separator
-  },
-  main: { flex: 1, minWidth: 0 },
-  titleRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs },
-  title: { ...type.rowTitle, flex: 1, fontWeight: '500', color: colors.textPrimary },
-  titleMarked: { flexGrow: 0, flexShrink: 1, flexBasis: 'auto' },
-  fill: { flex: 1 },
-  unread: { fontWeight: '600' },
-  // Paused or offline: greyer text at full opacity, the line naming the state.
-  titleDimmed: { color: colors.textSecondary },
-  count: { ...type.meta, color: colors.textMuted },
-  activity: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, marginTop: spacing.xxs },
-  folderPath: { ...type.meta, maxWidth: '50%', color: colors.textMuted },
-  preview: { ...type.rowSubtitle, flex: 1, color: colors.textSecondary },
-  previewDimmed: { color: colors.textMuted },
-  previewAsking: { color: colors.agentQuestion },
-  age: { ...type.meta, color: colors.textMuted },
-  active: { backgroundColor: colors.bgPanel }
-}))

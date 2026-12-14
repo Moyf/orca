@@ -1,4 +1,4 @@
-import { useAppStore } from '@/store'
+import { appStoreActions } from '@/store/actions'
 import { useTranslate } from '@/i18n/use-translate'
 import { RepoMarkTile, useRepoMarkAppearance } from '@/components/repo/RepoMark'
 import { RepositoryIconImageInput } from '@/components/settings/repository/identity/RepositoryIconImageInput'
@@ -14,7 +14,7 @@ export function WorktreeProjectIconField({
 }): React.JSX.Element {
   const t = useTranslate()
   const appearance = useRepoMarkAppearance(repo)
-  const updateRepo = useAppStore((state) => state.updateRepo)
+  const updateRepo = appStoreActions.updateRepo
   return (
     <div className="space-y-2">
       <div className="flex items-center gap-2.5">

@@ -41,6 +41,12 @@ import { getBotSidebarGroupFoldKey } from '../../../../shared/bots/bot-sidebar-g
 import { getBotSidebarFolderGroupKey } from '../../../../shared/bots/bot-sidebar-folders'
 import { moveBotGroupInSidebar, unfoldBotSidebarEntry } from './unfold-bot-sidebar-folders'
 import { useBotSidebarDragging, useBotSidebarSelection } from './use-bot-sidebar-interactions'
+import { appStoreActions } from '@/store/actions'
+import {
+  useBotsActiveHome,
+  useBotsKeyboardCyclePublication
+} from './bots-keyboard-cycle-publication'
+
 /** Lists bots from this computer and paired servers in the sidebar. */
 export function SidebarBotsSection({
   onOpenBot,
@@ -65,7 +71,7 @@ export function SidebarBotsSection({
     memberKeysByGroup
   } = rows
   const savedCollapsed = useAppStore((s) => s.collapsedGroups.has(BOTS_GROUP_KEY))
-  const toggleCollapsedGroup = useAppStore((s) => s.toggleCollapsedGroup)
+  const toggleCollapsedGroup = appStoreActions.toggleCollapsedGroup
   const botSidebarFolders = useAppStore((s) => s.botSidebarFolders)
   const activeRoomId = useAppStore(selectActiveBotGroupRoomId)
   const activeGroup = activeRoomId ? findBotGroupRoom(groups, activeRoomId)?.group : undefined
@@ -142,6 +148,12 @@ export function SidebarBotsSection({
   const groupEndIndices = useMemo(() => getBotSidebarGroupEndIndices(treeRows), [treeRows])
   const listShown = !collapsed && treeRows.length > 0
   const reveal = useBotsSidebarReveal(listRef, listShown, savedEntries, search.endForReveal)
+  const keyboardEntries = useMemo(
+    () => treeRows.flatMap((row) => (row.kind === 'entry' ? [row.entry] : [])),
+    [treeRows]
+  )
+  useBotsKeyboardCyclePublication({ entries: keyboardEntries, listRef, listShown, onOpenBot })
+  const { keyboardPreview, isActiveHome } = useBotsActiveHome(activeWorkspaceId, keyboardEntries)
   const handleRenameFromPreview = useCallback((entryKey: string) => {
     setPendingRenameKey(entryKey)
     unfoldBotSidebarEntry(entryKey)
@@ -272,6 +284,7 @@ export function SidebarBotsSection({
                   entries={treeRows}
                   draggingId={entryDrag.state.draggingGroupId ?? folderDrag.state.draggingGroupId}
                   revealId={pendingRenameKey ?? reveal.request?.target.entryKey}
+                  previewId={keyboardPreview?.botEntryKey}
                   groupEndIndices={manualOrder ? groupEndIndices : undefined}
                   renderEntry={(row, _index, sectionBottom) => (
                     <BotSidebarTreeEntry
@@ -288,8 +301,9 @@ export function SidebarBotsSection({
                       onMoveGroup={setMovingGroup}
                       onDeleteGroup={(group) => void deleteGroup(group)}
                       membersByGroup={membersByGroup}
-                      activeGroupId={activeGroupId}
+                      activeGroupId={keyboardPreview ? null : activeGroupId}
                       activeWorkspaceId={activeWorkspaceId}
+                      isActiveHome={isActiveHome}
                       pendingRenameKey={pendingRenameKey}
                       onRenameConsumed={(id) =>
                         setPendingRenameKey((current) => (current === id ? null : current))

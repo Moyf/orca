@@ -7,6 +7,7 @@ export function AgentPickerFavoriteModelRow({
   model,
   detail,
   current,
+  legacy,
   disabled,
   create,
   onSelect
@@ -14,6 +15,7 @@ export function AgentPickerFavoriteModelRow({
   model: { id: string; label: string; unlisted?: boolean }
   detail?: string
   current: boolean
+  legacy?: boolean
   disabled?: boolean
   create?: (id: string) => void
   onSelect: () => void
@@ -26,6 +28,7 @@ export function AgentPickerFavoriteModelRow({
         label={model.label}
         detail={detail}
         current={current}
+        legacy={legacy}
         disabled={disabled}
         onSelect={onSelect}
       />
@@ -38,6 +41,7 @@ export function AgentPickerFavoriteModelRow({
         label={model.label}
         detail={detail}
         current={current}
+        legacy={legacy}
         disabled={disabled}
         onSelect={onSelect}
       />

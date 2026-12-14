@@ -5,6 +5,7 @@ import { workerTabPerson } from '../../../../../../../bots/team-share/chat-tab-p
 import type { AgentLaunchSurfaceFactory } from '../../../../../../../agent-launch/agent-launch-surface-factories'
 import type { OrcaRuntimeService } from '../../../../../../orca-runtime'
 import type { OrchestrationDb } from '../../../../../../orchestration/db/orchestration-db'
+import { OrchestrationError } from '../../../../../../orchestration/orchestration-error'
 import type { CoordinatorChatPermission } from '../worker-chat-permission'
 import {
   createExistingWorktreeWorkerTerminal,
@@ -65,6 +66,12 @@ export function workerSurfaceFactory(
       }
     },
     createTerminalAgent: async ({ worktreeId }) => {
+      if (args.parentPermission?.mode === 'read-only') {
+        throw new OrchestrationError(
+          'permission_denied',
+          'Read-only chats cannot start terminal workers.'
+        )
+      }
       recordSurfaceStage(worktreeId)
       const dispatch = args.db.getDispatchContextById(args.dispatchId)
       const terminal = await createExistingWorktreeWorkerTerminal({

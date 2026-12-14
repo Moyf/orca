@@ -12,6 +12,7 @@ import {
   filterAvailableTaskProviders,
   isTaskIntegrationVisible,
   normalizeVisibleTaskProviders,
+  type TaskIntegrationVisibility,
   type TaskProvider
 } from '../../../../../src/shared/work-items/task-providers'
 import {
@@ -133,9 +134,10 @@ export function useNewWorkspaceRuntimeContext(
           const settingsResult = optionalSettingsRead.interpret(reply)
           const value = settingsResult.accepted
             ? // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: Preserve the established response shape at this boundary.
-              (settingsResult.value as NewWorktreeRuntimeSettings & {
-                visibleTaskProviders?: unknown
-              })
+              (settingsResult.value as NewWorktreeRuntimeSettings &
+                TaskIntegrationVisibility & {
+                  visibleTaskProviders?: unknown
+                })
             : null
           // Refresh the per-host cache from an accepted desktop reply even if repoServer switched mid-open.
           if (!serverId && hostId && settingsResult.accepted) {

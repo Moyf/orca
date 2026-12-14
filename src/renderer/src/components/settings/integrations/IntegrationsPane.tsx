@@ -1,3 +1,4 @@
+import { appStoreActions } from '@/store/actions'
 import {
   AzureDevOpsIntegrationCard,
   GiteaIntegrationCard
@@ -54,7 +55,7 @@ function TaskIntegrationRow({
 }): React.JSX.Element {
   const t = useTranslate()
   const visible = useAppStore((s) => isTaskIntegrationVisible(s.settings, provider))
-  const updateSettings = useAppStore((s) => s.updateSettingsOrThrow)
+  const updateSettings = appStoreActions.updateSettingsOrThrow
 
   return (
     <ProviderRow id={INTEGRATION_SETTING_TARGET_IDS[provider]}>
@@ -93,7 +94,7 @@ export function IntegrationsPane({
 
   return (
     <IntegrationCardPresentationProvider value="setup-guide">
-      <div className="space-y-8">
+      <div className="space-y-10">
         <SettingsGroup
           title={t('auto.components.settings.IntegrationsPane.298c65ecac', 'Review providers')}
           description={t(

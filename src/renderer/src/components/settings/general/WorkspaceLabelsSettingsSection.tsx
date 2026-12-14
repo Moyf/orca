@@ -1,3 +1,4 @@
+import { appStoreActions } from '@/store/actions'
 import { Pencil, Trash2 } from 'lucide-react'
 import { useState } from 'react'
 import { Button } from '@/components/ui/button'
@@ -15,8 +16,8 @@ import { SettingsGroup } from '../section-layout/SettingsGroup'
 function LabelRow({ label }: { label: WorkspaceLabel }): React.JSX.Element {
   const t = useTranslate()
   const labels = useAppStore((state) => state.workspaceLabels)
-  const setLabels = useAppStore((state) => state.setWorkspaceLabels)
-  const updateWorktreeMeta = useAppStore((state) => state.updateWorktreeMeta)
+  const setLabels = appStoreActions.setWorkspaceLabels
+  const updateWorktreeMeta = appStoreActions.updateWorktreeMeta
   const [editing, setEditing] = useState(false)
   const [name, setName] = useState(label.name)
   const [color, setColor] = useState(label.color)
@@ -120,7 +121,7 @@ function LabelRow({ label }: { label: WorkspaceLabel }): React.JSX.Element {
 export function WorkspaceLabelsSettingsSection(): React.JSX.Element {
   const t = useTranslate()
   const labels = useAppStore((state) => state.workspaceLabels)
-  const addLabel = useAppStore((state) => state.addWorkspaceLabel)
+  const addLabel = appStoreActions.addWorkspaceLabel
   const [creating, setCreating] = useState(false)
   return (
     <div data-settings-section="workspace-labels" className="scroll-mt-6">

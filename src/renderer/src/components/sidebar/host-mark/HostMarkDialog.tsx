@@ -1,3 +1,4 @@
+import { appStoreActions } from '@/store/actions'
 import React, { useState } from 'react'
 import { Sparkles } from 'lucide-react'
 import {
@@ -66,7 +67,7 @@ function HostMarkDialogContent({
 }): React.JSX.Element {
   const t = useTranslate()
   const settings = useAppStore((s) => s.settings)
-  const updateSettings = useAppStore((s) => s.updateSettings)
+  const updateSettings = appStoreActions.updateSettings
   const autoColor = useHostAutoMarkColor(hostId) ?? DEFAULT_REPO_BADGE_COLOR
   const resolvedMonogram = useHostMarkAppearances().get(hostId)?.monogram ?? '?'
 

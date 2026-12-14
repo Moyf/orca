@@ -39,6 +39,7 @@ import {
 } from './integration-card-connection'
 import { usePickedHostJiraConnection } from './task-tracker-host-adapters'
 import { useTranslate } from '@/i18n/use-translate'
+import { appStoreActions } from '@/store/actions'
 
 type VerificationResult = { state: 'ok' | 'error'; error?: string }
 type JiraCardConnection = IntegrationCardConnection<
@@ -72,9 +73,9 @@ function useDefaultHostJiraConnection(
   const jiraStatus = useAppStore((s) => s.jiraStatus)
   const jiraStatusChecked = useAppStore((s) => s.jiraStatusChecked)
   const jiraStatusContextKey = useAppStore((s) => s.jiraStatusContextKey)
-  const checkJiraConnection = useAppStore((s) => s.checkJiraConnection)
-  const disconnectJira = useAppStore((s) => s.disconnectJira)
-  const testJiraConnection = useAppStore((s) => s.testJiraConnection)
+  const checkJiraConnection = appStoreActions.checkJiraConnection
+  const disconnectJira = appStoreActions.disconnectJira
+  const testJiraConnection = appStoreActions.testJiraConnection
   const settings = useAppStore((s) => s.settings)
   const providerRuntimeSessionGeneration = useProviderRuntimeSessionGeneration()
   const providerRuntimeContextKey = recomputeOn([providerRuntimeSessionGeneration], () =>
