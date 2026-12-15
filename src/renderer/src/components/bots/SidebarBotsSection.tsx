@@ -16,7 +16,7 @@ import { useBotGroupDelete } from './use-bot-group-delete'
 import type { BotGroup } from '../../../../shared/bots/bot-group'
 import { BotSidebarSectionHeader } from './BotSidebarSectionHeader'
 
-import { useBotShortcutTargets, visibleTreeBots } from './bot-number-shortcuts'
+import { useBotShortcutTargets, visibleShortcutBots } from './BotShortcutModel'
 import {
   LazyBotGroupMembersDialog,
   LazyImportBotDialog,
@@ -139,7 +139,10 @@ export function SidebarBotsSection({
   // (another writer) still leaves the results showing until the search ends.
   const collapsed = showSectionBar ? savedCollapsed && !searchOpen : false
   const onShortcutWorkersChange = useBotWindowShortcutTargetsSync(windowScoped, entries, collapsed)
-  const shortcutBots = useMemo(() => visibleTreeBots(treeRows, collapsed), [treeRows, collapsed])
+  const shortcutBots = useMemo(
+    () => visibleShortcutBots(entries, treeRows, { collapsed, windowScoped }),
+    [entries, treeRows, collapsed, windowScoped]
+  )
   useBotShortcutTargets(shortcutBots, onOpenBot)
   // The + menu unmounts with the folded header's controls; a fold it didn't see must not reopen it on unfold.
   if (collapsed && newMenuOpen) {

@@ -8,10 +8,7 @@ export function resolveIndexShortcut(
   overrides: KeybindingOverrides | undefined,
   options: KeybindingMatchOptions
 ): WindowShortcutAction | null {
-  const bot = matchKeybindingDigitIndex('bot.selectByIndex', input, platform, overrides, options)
-  if (bot !== null) {
-    return { type: 'jumpToBotIndex', index: bot }
-  }
+  // Preserve the existing Workspace and Tab ranges if a Bot binding overlaps them.
   const workspace = matchKeybindingDigitIndex(
     'workspace.selectByIndex',
     input,
@@ -23,5 +20,9 @@ export function resolveIndexShortcut(
     return { type: 'jumpToWorktreeIndex', index: workspace }
   }
   const tab = matchKeybindingDigitIndex('tab.selectByIndex', input, platform, overrides, options)
-  return tab === null ? null : { type: 'jumpToTabIndex', index: tab }
+  if (tab !== null) {
+    return { type: 'jumpToTabIndex', index: tab }
+  }
+  const bot = matchKeybindingDigitIndex('bot.selectByIndex', input, platform, overrides, options)
+  return bot === null ? null : { type: 'jumpToBotIndex', index: bot }
 }

@@ -28,6 +28,7 @@ import type { TerminalTab } from '../../../../shared/workspace-layout/terminal-t
 import type { AgentStatusEntry } from '../../../../shared/agent-status/contracts/agent-status-types'
 import type { Worktree } from '../../../../shared/worktree/types'
 import { SidebarBotsSection } from './SidebarBotsSection'
+import { visibleShortcutBots } from './BotShortcutModel'
 
 const mockedBots: Bot[] = []
 let mockedChatTree: BotChatTreeRead = { chats: [], workspaceChats: {} }
@@ -114,6 +115,27 @@ function makeTerminalTab(id: string, worktreeId: string, ptyId: string): Termina
 
 const decline = async (): Promise<boolean> => false
 const FIXED_NOW = 1_700_000_000_000
+
+it('numbers the displayed scoped entries instead of the main-window tree', () => {
+  const ada = { kind: 'bot' as const, id: 'ada', bot: makeBot('ada', 'Ada', 'fw-ada') }
+  const bea = { kind: 'bot' as const, id: 'bea', bot: makeBot('bea', 'Bea', 'fw-bea') }
+  const group = { kind: 'group' as const, id: 'room' }
+  const rows = [
+    { kind: 'entry' as const, id: 'ada', entry: ada, depth: 0, parentId: null, bucketIndex: 0 },
+    { kind: 'member' as const, id: 'ada-link', entry: ada, depth: 1, parentId: 'room' }
+  ]
+  const entries = [group, bea, ada]
+  expect(
+    visibleShortcutBots(entries, rows, { collapsed: false, windowScoped: true }).map(
+      (bot) => bot.id
+    )
+  ).toEqual(['bea', 'ada'])
+  expect(
+    visibleShortcutBots(entries, rows, { collapsed: false, windowScoped: false }).map(
+      (bot) => bot.id
+    )
+  ).toEqual(['ada'])
+})
 
 describe('bot window shortcut targets match rendered rows (renderer#4)', () => {
   beforeEach(() => {

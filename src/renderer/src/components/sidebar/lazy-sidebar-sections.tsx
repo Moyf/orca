@@ -1,3 +1,4 @@
+import { Suspense } from 'react'
 import { lazyWithRetry } from '@/app-shell/startup/lazy-with-retry'
 export const SidebarBotsSection = lazyWithRetry(() =>
   import('@/components/bots/SidebarBotsSection').then((module) => ({
@@ -5,7 +6,7 @@ export const SidebarBotsSection = lazyWithRetry(() =>
   }))
 )
 export const BotShortcutModel = lazyWithRetry(() =>
-  import('@/components/bots/bot-number-shortcuts').then((module) => ({
+  import('@/components/bots/BotShortcutModel').then((module) => ({
     default: module.BotShortcutModel
   }))
 )
@@ -13,3 +14,17 @@ export const BotShortcutModel = lazyWithRetry(() =>
 export const AgentDashboardSidebarHost = lazyWithRetry(
   () => import('../dashboard/sidebar/AgentDashboardSidebarHost')
 )
+
+export function SidebarBotShortcuts({
+  onOpenBot,
+  windowScoped
+}: {
+  onOpenBot: () => void
+  windowScoped: boolean
+}) {
+  return (
+    <Suspense fallback={null}>
+      <BotShortcutModel onOpenBot={onOpenBot} windowScoped={windowScoped} />
+    </Suspense>
+  )
+}

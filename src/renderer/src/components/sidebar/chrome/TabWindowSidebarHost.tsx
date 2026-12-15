@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useState, useSyncExternalStore } from 'react'
 import { Archive, Bot as BotIcon, FolderX, Terminal } from 'lucide-react'
-import { lazyWithRetry } from '@/app-shell/startup/lazy-with-retry'
+import { BotShortcutModel, SidebarBotsSection } from '../lazy-sidebar-sections'
 import { useTranslate } from '@/i18n/use-translate'
 import { useBots, useBotsEnabled } from '@/lib/bot-catalog'
 import {
@@ -32,12 +32,6 @@ import { LOCAL_EXECUTION_HOST_ID } from '../../../../../shared/execution-host/ex
 import type { ProjectGroup } from '../../../../../shared/project/groups/project-group-types'
 import { createHostScopedRepoOf } from '../../../../../shared/sidebar-list/feed/sidebar-feed-index'
 import { ScopedWindowSidebarList } from './ScopedWindowSidebarList'
-
-const SidebarBotsSection = lazyWithRetry(() =>
-  import('@/components/bots/SidebarBotsSection').then((module) => ({
-    default: module.SidebarBotsSection
-  }))
-)
 
 const EMPTY_PROJECT_GROUPS: readonly ProjectGroup[] = []
 
@@ -102,17 +96,19 @@ function TabWindowFallbackSidebar({
 /** Dispatches popped-out tab, workspace, and project sidebars without mounting tab hooks in non-tab windows. */
 export function ScopedWindowSidebarHost({
   isTab,
+  shortcutsOnly = false,
   projectRepoId,
   onOpenBot,
   ...listProps
 }: {
   isTab: boolean
+  shortcutsOnly?: boolean
   projectRepoId?: string
   onOpenBot: () => void
-} & React.ComponentProps<typeof ScopedWindowSidebarList>): React.JSX.Element {
+} & React.ComponentProps<typeof ScopedWindowSidebarList>): React.JSX.Element | null {
   return isTab ? (
-    <TabWindowSidebarHost onOpenBot={onOpenBot} {...listProps} />
-  ) : (
+    <TabWindowSidebarHost onOpenBot={onOpenBot} shortcutsOnly={shortcutsOnly} {...listProps} />
+  ) : shortcutsOnly ? null : (
     <ScopedWindowSidebarList projectRepoId={projectRepoId} {...listProps} />
   )
 }
@@ -120,6 +116,7 @@ export function ScopedWindowSidebarHost({
 /** Routes a popped-out tab window's sidebar to its source bot, workspace, floating terminal, or unavailable fallback. */
 export function TabWindowSidebarHost({
   onOpenBot,
+  shortcutsOnly = false,
   worktreeScrollOffsetRef,
   worktreeScrollAnchorRef,
   workspaceBoardOpen,
@@ -132,6 +129,7 @@ export function TabWindowSidebarHost({
   onProjectsCollapseTargetChange
 }: {
   onOpenBot: () => void
+  shortcutsOnly?: boolean
   worktreeScrollOffsetRef: React.RefObject<number>
   worktreeScrollAnchorRef: React.RefObject<VirtualizedScrollAnchor>
   workspaceBoardOpen: boolean
@@ -142,7 +140,7 @@ export function TabWindowSidebarHost({
   onWorkspaceBoardDragPreviewCancel: () => void
   projectsCollapseTarget: HTMLDivElement | null
   onProjectsCollapseTargetChange: React.Ref<HTMLDivElement>
-}): React.JSX.Element {
+}): React.JSX.Element | null {
   const snapshot = useWindowOwnershipSnapshot()
   const tabRef = useMemo(() => currentWindowWorkspaceRef(snapshot), [snapshot])
   const botsEnabled = useBotsEnabled()
@@ -246,6 +244,19 @@ export function TabWindowSidebarHost({
   }, [tabIdentity, scope])
 
   const botScopedClaims = useMemo(() => (scope.kind === 'bot' ? [scope.claim] : undefined), [scope])
+
+  if (shortcutsOnly) {
+    return botScopedClaims ? (
+      <React.Suspense fallback={null}>
+        <BotShortcutModel
+          onOpenBot={onOpenBot}
+          windowScoped
+          tabScoped
+          scopedClaims={botScopedClaims}
+        />
+      </React.Suspense>
+    ) : null
+  }
 
   if (scope.kind === 'pending') {
     return <div data-scoped-window-sidebar="" className="flex min-h-0 flex-1 flex-col pt-1" />

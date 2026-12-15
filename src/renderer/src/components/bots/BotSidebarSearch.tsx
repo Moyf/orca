@@ -22,7 +22,7 @@ import {
 } from './BotSearchResultRow'
 import { useBotSearchViewport } from './use-bot-search-viewport'
 import { setBotSidebarSearchHasQuery } from './reveal-bot-sidebar-row'
-import { setBotSearchShortcutTargets } from './bot-number-shortcuts'
+import { useBotSearchShortcutTargets } from './BotShortcutModel'
 import { appStoreActions } from '@/store/actions'
 import type { BotSidebarSearchState } from './use-bot-sidebar-search'
 
@@ -207,14 +207,7 @@ function BotSidebarSearchPanel({
     [readRowPurpose, rosterPurposes]
   )
   const result = useMemo(() => search(query, readPurpose), [search, query, readPurpose])
-  useLayoutEffect(() => {
-    setBotSearchShortcutTargets(
-      hasQuery
-        ? result.matches.flatMap(({ entry }) => (entry.kind === 'bot' ? [entry.bot] : []))
-        : null
-    )
-    return () => setBotSearchShortcutTargets(null)
-  }, [hasQuery, result])
+  useBotSearchShortcutTargets(hasQuery, result.matches, onSelect)
   // Before the first paint, so the open field never shows at a height typing would then change.
   useLayoutEffect(() => {
     const input = inputRef.current

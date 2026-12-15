@@ -45,6 +45,7 @@ import { textInputOwnsComposition } from '../../../../shared/keybindings/text-in
 import { selectFloatingWorkspaceShortcutsActive } from '@/store/slices/keybindings/floating-workspace-shortcuts-selector'
 import { isAgentTerminalPreviewTarget } from '../../components/dashboard/terminal-preview/agent-terminal-preview-target'
 import { isModalBackdropShown } from '@/lib/overlay-interaction/visible-overlay'
+import { dispatchSecondaryBotShortcut } from '@/components/bots/bot-number-shortcuts'
 
 /** Register window listeners once; each key event reads the latest committed shortcut state through a ref. */
 export function useGlobalKeybindings(args: {
@@ -205,6 +206,9 @@ export function useGlobalKeybindings(args: {
       }
 
       const matchOptions = { context, terminalShortcutPolicy }
+      if (dispatchSecondaryBotShortcut(input, keybindings, matchOptions, notifyTerminalCapture)) {
+        return
+      }
       const targetYields = (actionId?: KeybindingActionId): boolean =>
         globalShortcutTargetYields(
           input,

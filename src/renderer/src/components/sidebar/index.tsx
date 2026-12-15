@@ -40,7 +40,7 @@ import { resolveLeftSidebarStyleVariables } from '@/app-shell/appearance/left-si
 import { isPairedWebClientWindow } from '@/app-shell/chrome/desktop-window-chrome'
 import {
   SidebarBotsSection,
-  BotShortcutModel,
+  SidebarBotShortcuts,
   AgentDashboardSidebarHost
 } from './lazy-sidebar-sections'
 import { SidebarActivityBody } from './sidebar-activity-body'
@@ -87,7 +87,6 @@ function Sidebar({
   const hiddenByRailPage = useAppStore(selectRailPageHidesWorkspaceList)
   useRailPageListFocusRelease(hiddenByRailPage)
   const sidebarWidth = useAppStore((s) => s.sidebarWidth)
-  const setSidebarWidth = appStoreActions.setSidebarWidth
   const repoCount = useAppStore((s) => s.repos.length)
   const startupWorktreeRefreshCompleted = useAppStore((s) => s.startupWorktreeRefreshCompleted)
   const settings = useAppStore((s) => s.settings)
@@ -187,7 +186,7 @@ function Sidebar({
     minWidth: MIN_WIDTH,
     maxWidth: MAX_WIDTH,
     deltaSign: 1,
-    setWidth: setSidebarWidth,
+    setWidth: appStoreActions.setSidebarWidth,
     onDraftWidthChange: setSidebarLiveWidth
   })
 
@@ -196,7 +195,6 @@ function Sidebar({
 
   useWorkspaceRevealBodyRedirect(sidebarOpen && sidebarBody === 'agents')
   const projectsFirst = useAppStore((s) => s.sidebarProjectsFirst)
-  const setProjectsFirst = appStoreActions.setSidebarProjectsFirst
   const sidebarSectionDragSensors = useSensors(
     useSensor(MouseSensor, { activationConstraint: { distance: 4 } }),
     useSensor(TouchSensor, { activationConstraint: { delay: 200, tolerance: 6 } })
@@ -302,7 +300,24 @@ function Sidebar({
       )}
     </React.Fragment>
   )
-  const sections = projectsFirst ? [projectsSection, botsSection] : [botsSection, projectsSection]
+  const scopedSidebar = (
+    <ScopedWindowSidebarHost
+      isTab={tabWindow}
+      shortcutsOnly={!rowsMounted}
+      projectRepoId={projectClaim?.repoId}
+      onOpenBot={closeWorkspaceBoard}
+      worktreeScrollOffsetRef={worktreeScrollOffsetRef}
+      worktreeScrollAnchorRef={worktreeScrollAnchorRef}
+      workspaceBoardOpen={workspaceBoardOpen}
+      onWorktreeCardClick={closeWorkspaceBoard}
+      onWorkspaceBoardMenuOpenChange={setWorkspaceBoardMenuOpen}
+      onWorkspaceBoardDragPreviewStart={previewWorkspaceBoardFromDrag}
+      onWorkspaceBoardDragPreviewCommit={solidifyWorkspaceBoardFromDrag}
+      onWorkspaceBoardDragPreviewCancel={cancelWorkspaceBoardDragPreview}
+      projectsCollapseTarget={projectsCollapseTarget}
+      onProjectsCollapseTargetChange={setProjectsCollapseTarget}
+    />
+  )
 
   return (
     <TooltipProvider>
@@ -321,7 +336,7 @@ function Sidebar({
           aria-hidden={hiddenByRailPage || undefined}
           {...(setScoped ? {} : dropHandlers)}
         >
-          {rowsMounted && (
+          {rowsMounted ? (
             <>
               <DndContext
                 sensors={sidebarSectionDragSensors}
@@ -329,7 +344,7 @@ function Sidebar({
                 collisionDetection={pointerWithin}
                 onDragEnd={({ active, over }) => {
                   if (botsShown && over && active.id !== over.id) {
-                    setProjectsFirst(!projectsFirst)
+                    appStoreActions.setSidebarProjectsFirst(!projectsFirst)
                   }
                 }}
               >
@@ -339,28 +354,16 @@ function Sidebar({
                       <SidebarBotsSection onOpenBot={closeWorkspaceBoard} windowScoped />
                     </React.Suspense>
                   ) : workspaceScoped || projectScoped ? (
-                    <ScopedWindowSidebarHost
-                      isTab={tabWindow}
-                      projectRepoId={projectClaim?.repoId}
-                      onOpenBot={closeWorkspaceBoard}
-                      worktreeScrollOffsetRef={worktreeScrollOffsetRef}
-                      worktreeScrollAnchorRef={worktreeScrollAnchorRef}
-                      workspaceBoardOpen={workspaceBoardOpen}
-                      onWorktreeCardClick={closeWorkspaceBoard}
-                      onWorkspaceBoardMenuOpenChange={setWorkspaceBoardMenuOpen}
-                      onWorkspaceBoardDragPreviewStart={previewWorkspaceBoardFromDrag}
-                      onWorkspaceBoardDragPreviewCommit={solidifyWorkspaceBoardFromDrag}
-                      onWorkspaceBoardDragPreviewCancel={cancelWorkspaceBoardDragPreview}
-                      projectsCollapseTarget={projectsCollapseTarget}
-                      onProjectsCollapseTargetChange={setProjectsCollapseTarget}
-                    />
+                    scopedSidebar
                   ) : (
                     <>
                       {/* The inbox lists only what needs you; workspace search stays with Workspaces. */}
                       {activityInbox && sidebarBody === 'agents' ? null : (
                         <SidebarNav projectScoped={false} />
                       )}
-                      {sections}
+                      {projectsFirst
+                        ? [projectsSection, botsSection]
+                        : [botsSection, projectsSection]}
                     </>
                   )}
                 </SidebarContentViewport>
@@ -383,11 +386,10 @@ function Sidebar({
                 </div>
               )}
             </>
-          )}
-          {!rowsMounted && botsShown ? (
-            <React.Suspense fallback={null}>
-              <BotShortcutModel />
-            </React.Suspense>
+          ) : tabWindow ? (
+            scopedSidebar
+          ) : botsShown || botScoped ? (
+            <SidebarBotShortcuts onOpenBot={closeWorkspaceBoard} windowScoped={botScoped} />
           ) : null}
 
           {!setScoped && sidebarOpen && affordance.visible ? (

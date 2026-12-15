@@ -110,13 +110,7 @@ export function registerWorkspaceShortcutIpcBridge(unsubs: (() => void)[]): void
     })
   )
 
-  unsubs.push(
-    window.api.ui.onJumpToBotIndex((index) => {
-      if (useAppStore.getState().activeModal !== 'worktree-palette') {
-        activateBotNumberShortcut(index)
-      }
-    })
-  )
+  unsubs.push(window.api.ui.onJumpToBotIndex(activateBotNumberShortcut))
 
   unsubs.push(
     window.api.ui.onJumpToTabIndex((index) => {
