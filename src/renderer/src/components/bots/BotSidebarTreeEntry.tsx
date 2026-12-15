@@ -113,6 +113,8 @@ export function BotSidebarTreeEntry({
         <BotSidebarDragFrame id={entry.id} drag={drag}>
           <BotGroupRow
             group={group}
+            beginRename={pendingRenameKey === entry.id}
+            onBeginRenameConsumed={() => onRenameConsumed(entry.id)}
             home={entry.home}
             members={membersByGroup.get(entry.id) ?? []}
             isActive={activeGroupId === entry.id}

@@ -19,6 +19,7 @@ import {
   type TrackedNativeChatSessionOption
 } from './native-chat-session-option-state'
 import { nativeChatOptionsWithoutModel } from './native-chat-session-option-values-without-model'
+import { disambiguateModelChoiceLabels } from './native-chat-model-choice-labels'
 
 export type NativeChatSessionOptionMode = 'draft' | 'live'
 
@@ -167,10 +168,10 @@ export function withTrackedNativeChatModel(
   catalog: AgentSessionOptionCatalog,
   models: readonly CatalogModel[],
   record: Pick<NativeChatSessionOptionRecord, 'agent' | 'model'>
-): CatalogModel[] {
+): readonly CatalogModel[] {
   const trackedId = typeof record.model?.value === 'string' ? record.model.value : null
   if (!trackedId || models.some((model) => model.id === trackedId)) {
-    return [...models]
+    return models
   }
   const seeded = catalog.models.find((model) => model.id === trackedId)
   return [
@@ -234,14 +235,15 @@ export function nativeChatSessionOptionDescriptors(args: {
   // Callers reconcile tracked models into choices first; the trigger must never show an unlisted selection.
   // Legacy rows fold away like the launch picker's; a picker opens the section when the chat is on one.
   const { legacy, hidden } = classifyAgentModels(agent, args.legacyInventory ?? models)
-  const modelChoices = models.map(({ id, label, description, options }) => {
+  const labels = disambiguateModelChoiceLabels(models)
+  const modelChoices = models.map(({ id, description, options }, index) => {
     const effort = options.find((option) => option.id === 'effort')?.kind
     return {
       ...(effort?.type === 'select'
         ? { modelEffort: { choices: effort.choices, defaultValue: effort.defaultValue } }
         : {}),
       value: id,
-      label,
+      label: labels[index] ?? id,
       ...(description ? { description } : {}),
       ...(legacy.has(id) ? { legacy: true as const } : {}),
       ...(hidden.has(id) && id !== model.currentId ? { hidden: true as const } : {})

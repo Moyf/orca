@@ -98,9 +98,8 @@ export function createUiPreferenceActions(set: UISliceSet, get: UISliceGet): Par
     },
     automationHostFilter: ALL_AUTOMATION_HOSTS_FILTER,
     setAutomationHostFilter: (filter) => {
-      window.api.ui
-        .set({ automationHostFilter: toPersistedAutomationHostFilter(filter) })
-        .catch(console.error)
+      const automationHostFilter = toPersistedAutomationHostFilter(filter)
+      window.api.ui.set({ automationHostFilter }).catch(console.error)
       set({ automationHostFilter: filter })
     },
     manualRepoOrder: [],
@@ -115,6 +114,8 @@ export function createUiPreferenceActions(set: UISliceSet, get: UISliceGet): Par
     setHideDetachedHeadWorkspaces: (v) => set({ hideDetachedHeadWorkspaces: v }),
     hideWorkspacesFromOtherDevices: false,
     setHideWorkspacesFromOtherDevices: (v) => set({ hideWorkspacesFromOtherDevices: v }),
+    hidePoppedOutWorkspaces: false,
+    setHidePoppedOutWorkspaces: (v) => set({ hidePoppedOutWorkspaces: v }),
     alwaysShowDefaultBranchWorkspace: true,
     setAlwaysShowDefaultBranchWorkspace: (v) => set({ alwaysShowDefaultBranchWorkspace: v }),
     ...createUiBotPreferenceActions(set, get),

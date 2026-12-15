@@ -228,7 +228,7 @@ export function RuntimeServerRow({
       ) : null}
       {availableVersion ? (
         <span
-          className="max-w-full shrink-0 truncate text-status-warning"
+          className="max-w-full shrink-0 truncate text-status-warning-text"
           title={availableText ?? undefined}
         >
           {t('auto.components.settings.serverList.updateArrow', '→ {{version}}', {
@@ -236,7 +236,10 @@ export function RuntimeServerRow({
           })}
         </span>
       ) : availableText ? (
-        <span className="max-w-full shrink-0 truncate text-status-warning" title={availableText}>
+        <span
+          className="max-w-full shrink-0 truncate text-status-warning-text"
+          title={availableText}
+        >
           {availableText}
         </span>
       ) : null}
@@ -340,10 +343,7 @@ export function RuntimeServerRow({
             ) : null}
           </>
         }
-        meta={meta}
-        status={status}
-        primaryAction={primaryAction}
-        menuTriggerRef={menuTriggerRef}
+        {...{ meta, status, primaryAction, menuTriggerRef }}
         menuItems={
           <RuntimeServerRowMenuItems
             showUpdate={updateActionable}
@@ -392,8 +392,7 @@ export function RuntimeServerRow({
         onOpenChange={(open) => setDialog(open ? 'repair' : null)}
         environmentId={environment.id}
         name={environment.name}
-        repairTriggerRef={repairTriggerRef}
-        menuTriggerRef={menuTriggerRef}
+        {...{ repairTriggerRef, menuTriggerRef }}
       />
       <RuntimeServerRowAppearanceDialog
         open={dialog === 'appearance'}

@@ -31,6 +31,7 @@ export function BotSidebarNewMenu({
   open,
   onOpenChange,
   canCreateGroup,
+  hideNewGroupWhenUnavailable = false,
   onNewBot,
   onImport,
   onNewGroup,
@@ -39,10 +40,11 @@ export function BotSidebarNewMenu({
   open: boolean
   onOpenChange: (open: boolean) => void
   canCreateGroup: boolean
+  hideNewGroupWhenUnavailable?: boolean
   onNewBot: () => void
   onImport: () => void
   onNewGroup: () => void
-  onNewFolder: () => void
+  onNewFolder?: () => void
 }): React.JSX.Element {
   const t = useTranslate()
   const newBotLabel = t('bots.section.newBot', 'New bot')
@@ -116,19 +118,22 @@ export function BotSidebarNewMenu({
           </DropdownMenuSubContent>
         </DropdownMenuSub>
         {/* A group needs two bots to talk to each other. */}
-        <DropdownMenuItem disabled={!canCreateGroup} onSelect={onNewGroup}>
-          <span className={BOT_MENU_ROW}>
-            <Users className="size-3.5" />
-            {t('bots.groups.newGroup', 'New group chat')}
-          </span>
-        </DropdownMenuItem>
-        <DropdownMenuSeparator />
-        <DropdownMenuItem onSelect={onNewFolder}>
-          <span className={BOT_MENU_ROW}>
-            <FolderPlus className="size-3.5" />
-            {t('bots.folders.createTitle', 'New folder')}
-          </span>
-        </DropdownMenuItem>
+        {hideNewGroupWhenUnavailable && !canCreateGroup ? null : (
+          <DropdownMenuItem disabled={!canCreateGroup} onSelect={onNewGroup}>
+            <span className={BOT_MENU_ROW}>
+              <Users className="size-3.5" />
+              {t('bots.groups.newGroup', 'New group chat')}
+            </span>
+          </DropdownMenuItem>
+        )}
+        {onNewFolder ? (
+          <DropdownMenuItem onSelect={onNewFolder}>
+            <span className={BOT_MENU_ROW}>
+              <FolderPlus className="size-3.5" />
+              {t('bots.folders.createTitle', 'New folder')}
+            </span>
+          </DropdownMenuItem>
+        ) : null}
       </DropdownMenuContent>
     </DropdownMenu>
   )

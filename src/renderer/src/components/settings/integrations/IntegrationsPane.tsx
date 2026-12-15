@@ -1,4 +1,8 @@
 import { appStoreActions } from '@/store/actions'
+import { useState } from 'react'
+import { Collapsible } from '../../ui/collapsible'
+import { IntegrationRowOpen } from '../../integrations/presentation/integration-card-shell'
+import { useSettingsTargetReveal } from '../section-layout/settings-target-highlight'
 import {
   AzureDevOpsIntegrationCard,
   GiteaIntegrationCard
@@ -24,31 +28,39 @@ import {
 import { SettingsSwitchRow } from '../form-controls/SettingsFormControls'
 import type { SettingsHostScope } from '../host-scope/settings-host-scope'
 
-// Flat presentation turns each provider into one row: -mx-4 cancels its inset, and inner rules are dropped so only rows divide.
 function ProviderRow({
   id,
+  expanded,
+  setExpanded,
   children
 }: {
-  id?: string
+  expanded: string | null
+  setExpanded: (id: string | null) => void
+  id: string
   children: React.ReactNode
 }): React.JSX.Element {
+  const reveal = useSettingsTargetReveal<HTMLDivElement>(() => setExpanded(id))
+  const open = expanded === id
   return (
-    <div
+    <Collapsible
+      ref={reveal}
       id={id}
-      data-settings-section={id}
-      data-settings-row=""
-      className="scroll-mt-6 [&_.border-t]:border-t-0 [&>*]:-mx-4"
+      open={open}
+      onOpenChange={(next) => setExpanded(next ? id : null)}
+      className="scroll-mt-6 @container"
     >
-      {children}
-    </div>
+      <IntegrationRowOpen value={open}>{children}</IntegrationRowOpen>
+    </Collapsible>
   )
 }
 
 function TaskIntegrationRow({
+  directory,
   provider,
   label,
   children
 }: {
+  directory: { expanded: string | null; setExpanded: (id: string | null) => void }
   provider: TaskIntegrationProvider
   label: string
   children: React.ReactNode
@@ -58,7 +70,7 @@ function TaskIntegrationRow({
   const updateSettings = appStoreActions.updateSettingsOrThrow
 
   return (
-    <ProviderRow id={INTEGRATION_SETTING_TARGET_IDS[provider]}>
+    <ProviderRow {...directory} id={INTEGRATION_SETTING_TARGET_IDS[provider]}>
       <SettingsSwitchRow
         className="px-4"
         label={label}
@@ -89,6 +101,8 @@ export function IntegrationsPane({
   /** The host the Settings Host menu names; the cards that follow it read and change that host. */
   hostScope: SettingsHostScope
 }): React.JSX.Element {
+  const [expanded, setExpanded] = useState<string | null>(null)
+  const directory = { expanded, setExpanded }
   const t = useTranslate()
   useIntegrationProviderStatusRefresh(hostScope)
 
@@ -102,19 +116,19 @@ export function IntegrationsPane({
             'Connect the source hosts Orca can use for pull requests, merge requests, checks, and review status.'
           )}
         >
-          <ProviderRow id={INTEGRATION_SETTING_TARGET_IDS.github}>
+          <ProviderRow {...directory} id={INTEGRATION_SETTING_TARGET_IDS.github}>
             <GitHubIntegrationCard />
           </ProviderRow>
-          <ProviderRow id={INTEGRATION_SETTING_TARGET_IDS.gitlab}>
+          <ProviderRow {...directory} id={INTEGRATION_SETTING_TARGET_IDS.gitlab}>
             <GitLabIntegrationCard />
           </ProviderRow>
-          <ProviderRow id={INTEGRATION_SETTING_TARGET_IDS.bitbucket}>
+          <ProviderRow {...directory} id={INTEGRATION_SETTING_TARGET_IDS.bitbucket}>
             <BitbucketIntegrationCard />
           </ProviderRow>
-          <ProviderRow id={INTEGRATION_SETTING_TARGET_IDS.azuredevops}>
+          <ProviderRow {...directory} id={INTEGRATION_SETTING_TARGET_IDS.azuredevops}>
             <AzureDevOpsIntegrationCard />
           </ProviderRow>
-          <ProviderRow id={INTEGRATION_SETTING_TARGET_IDS.gitea}>
+          <ProviderRow {...directory} id={INTEGRATION_SETTING_TARGET_IDS.gitea}>
             <GiteaIntegrationCard />
           </ProviderRow>
         </SettingsGroup>
@@ -127,12 +141,14 @@ export function IntegrationsPane({
           )}
         >
           <TaskIntegrationRow
+            directory={directory}
             provider="linear"
             label={t('settings.integrations.showLinear', 'Show Linear in Orca')}
           >
             <LinearIntegrationCard hostScope={hostScope} />
           </TaskIntegrationRow>
           <TaskIntegrationRow
+            directory={directory}
             provider="jira"
             label={t('settings.integrations.showJira', 'Show Jira in Orca')}
           >

@@ -623,9 +623,11 @@ export function main(
     )
   }
 
-  const astGrepFindings = runAstGrepScan(root, files).filter((diagnostic) =>
-    diagnosticTouchesAddedLines(diagnostic, rangesByFile, root, baseBlocks, movedCodeMatcher)
-  )
+  const astGrepFindings = chunkForCommandLine(files)
+    .flatMap((chunk) => runAstGrepScan(root, chunk))
+    .filter((diagnostic) =>
+      diagnosticTouchesAddedLines(diagnostic, rangesByFile, root, baseBlocks, movedCodeMatcher)
+    )
   for (const diagnostic of astGrepFindings) {
     printDiagnostic(diagnostic, root)
   }

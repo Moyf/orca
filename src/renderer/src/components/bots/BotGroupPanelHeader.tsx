@@ -308,7 +308,7 @@ export function BotGroupPanelHeader({
             </DropdownMenuItem>
             <DropdownMenuItem variant="destructive" onSelect={() => void deleteGroup(group)}>
               <Trash2 />
-              {t('bots.groups.deleteGroupMenu', 'Delete group chat…')}
+              {t('bots.groups.deleteGroupMenu', 'Delete group…')}
             </DropdownMenuItem>
           </DropdownMenuContent>
         </DropdownMenu>

@@ -1,5 +1,5 @@
 import type { HarnessPickerFavorites } from '../native-chat/session/options/controls/use-harness-picker-favorites'
-import { renderAgentLaunchSetupModelRow } from './agent-launch-setup-model-row'
+import { AgentLaunchSetupModelRow } from './agent-launch-setup-model-row'
 import { useRef, useState, type ReactNode, type Ref } from 'react'
 import { createPortal } from 'react-dom'
 import { AgentLaunchTextModelDefault } from './AgentLaunchTextModelDefault'
@@ -165,17 +165,14 @@ export function AgentLaunchSetupPanel(props: AgentLaunchSetupPanelProps) {
     mode === 'select' ? handleUse(surface) : footer.current?.launch(surface)
   // Enter opens the surface switched on under Open in; the launch card's filled button is its default.
   const enterSurface = offeredSurface(entry, mode === 'select' ? draft.surface : undefined)
-  const renderModelRow = (model: (typeof modelRows.rows)[number]) =>
-    renderAgentLaunchSetupModelRow(model, {
-      currentModel,
-      modelQuery,
-      modelInArguments,
-      modelRows,
-      browsing,
-      disabled: state.modelDisabled,
-      create: props.favorites?.create,
-      pickModel
-    })
+  const renderModelRow = (model: (typeof modelRows.rows)[number]) => (
+    <AgentLaunchSetupModelRow
+      key={model.id}
+      {...{ model, currentModel, modelQuery, modelInArguments, modelRows, browsing, pickModel }}
+      disabled={state.modelDisabled}
+      create={props.favorites?.create}
+    />
+  )
   // Hidden while searching in the launch picker; the switcher keeps its effort footer fixed.
   const optionRows = installed && (isSwitcher || !searching) ? state.optionRows : []
   const searchInput = (

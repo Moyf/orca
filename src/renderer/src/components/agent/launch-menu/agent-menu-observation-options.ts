@@ -8,4 +8,6 @@ export type AgentMenuObservationOptions = {
   wakeOnOpen?: boolean
   /** The tab group whose launch surface this is; its observed hosts survive a layout remount. */
   observationGroup?: AgentObservationGroup
+  /** Set false for non-picker observers (e.g. ChecksPanel) that stay mounted across worktree switches. */
+  revalidateStaleInventory?: boolean
 }

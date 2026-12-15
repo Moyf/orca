@@ -12,6 +12,11 @@ import {
 import { selectSidebarChildrenByParentIdentity } from '@/store/slices/worktrees/metadata/cross-store-lineage-parents'
 import { useWorktreeActivityStatuses } from '@/components/sidebar/workspace-card/activity/use-worktree-activity-statuses'
 import {
+  canHidePoppedOut,
+  useWindowOwnershipSnapshot
+} from '@/lib/workspace/ownership/window-ownership-client'
+import { useUnownedBotHomeFeedActivityFlags } from './bot-feed-home-status'
+import {
   selectBotStoreInstallationId,
   selectStampedBotWorktrees,
   useBotWorkerWorkspaceStatuses
@@ -24,7 +29,10 @@ import { getFolderWorkspaceHostIdentity } from '../../../../shared/folder-worksp
 import type { FolderWorkspace } from '../../../../shared/folder-workspaces/folder-workspace-types'
 import { folderWorkspaceKey } from '../../../../shared/workspace/identity/workspace-scope'
 import type { Worktree } from '../../../../shared/worktree/types'
-import type { WorktreeStatus } from '../../../../shared/worktree/row-display/worktree-status-rollup'
+import {
+  rankWorktreeStatus,
+  type WorktreeStatus
+} from '../../../../shared/worktree/row-display/worktree-status-rollup'
 import {
   botPreviewFacts,
   botPreviewSignal,
@@ -33,6 +41,7 @@ import {
 import { botGroupStatus } from '../../../../shared/bots/bot-group-status'
 import {
   arrangeBotSidebarEntries,
+  withoutPoppedOutBots,
   withoutSharedBots
 } from '../../../../shared/bots/bot-sidebar-view'
 import { filterBotSidebarEntriesByHost } from '../../../../shared/bots/bot-sidebar-host-filter'
@@ -43,8 +52,6 @@ import {
 import type { BotSidebarEntry } from '../../../../shared/bots/bot-sidebar-entries'
 import type { Bot } from '../../../../shared/bot-types'
 import type { BotGroup } from '../../../../shared/bots/bot-group'
-import { useBotPreviewFacts, type BotPreviewRowFacts } from './BotCollapsedPreview'
-import { botSidebarEntryKey } from './bot-sidebar-entry-keys'
 import type { ExecutionHostId } from '../../../../shared/execution-host/execution-host'
 
 export type BotHomeWorkersEntry = {
@@ -98,18 +105,25 @@ export function useBotHomeWorkers(
     [statusWorkersByHome]
   )
   const own = useWorktreeActivityStatuses(homeIds)
+  const ownershipSnapshot = useWindowOwnershipSnapshot()
+  const feedFlags = useUnownedBotHomeFeedActivityFlags(homes, ownershipSnapshot)
   const workerStatuses = useBotWorkerWorkspaceStatuses(workerIds)
   return useMemo(
     () =>
-      homes.map(({ home }, index) => ({
-        own: own.get(folderWorkspaceKey(home.id)) ?? 'inactive',
-        allWorkers: workersByHome[index]!,
-        workers: statusWorkersByHome[index]!,
-        workerStatuses: statusWorkersByHome[index]!.map(
-          (worker) => workerStatuses.get(worker.id) ?? 'inactive'
-        )
-      })),
-    [homes, workersByHome, statusWorkersByHome, own, workerStatuses]
+      homes.map(({ home }, index) => {
+        const homeKey = folderWorkspaceKey(home.id)
+        const localStatus = own.get(homeKey) ?? 'inactive'
+        const flags = feedFlags.get(homeKey)
+        return {
+          own: flags ? rankWorktreeStatus(localStatus, flags) : localStatus,
+          allWorkers: workersByHome[index]!,
+          workers: statusWorkersByHome[index]!,
+          workerStatuses: statusWorkersByHome[index]!.map(
+            (worker) => workerStatuses.get(worker.id) ?? 'inactive'
+          )
+        }
+      }),
+    [homes, workersByHome, statusWorkersByHome, own, feedFlags, workerStatuses]
   )
 }
 
@@ -137,18 +151,33 @@ export function useBotSidebarArrangement(
   entries: readonly Entry[],
   homeWorkers: readonly BotHomeWorkersEntry[],
   asleepIds: ReadonlySet<string>,
-  sortSignals: ReadonlyMap<string, BotPreviewSignal>
+  sortSignals: ReadonlyMap<string, BotPreviewSignal>,
+  poppedOutIds?: ReadonlySet<string>,
+  options?: { readonly ignoreFilters?: boolean }
 ): Entry[] {
+  const ignoreFilters = options?.ignoreFilters === true
   const view = useAppStore((s) => s.botSidebarView)
   // Read so a share coming or going re-arranges the list.
   const anyShared = useSharedBotHosts().length > 0
   const visibleHostIds = useAppStore((s) => s.botsVisibleHostIds)
+  const canHide = !ignoreFilters && canHidePoppedOut()
   // The Hosts filter picks among this account's own computers; a shared agent is never filtered by it.
   const isShared = (hostId: ExecutionHostId): boolean => anyShared && isSharedBotHost(hostId)
-  // Why gated: Manual and Name order read no activity, so stamps must not rerank them.
-  const readsActivity = view.sortBy !== 'manual' && view.sortBy !== 'name'
+  const effectiveView = ignoreFilters
+    ? {
+        ...view,
+        hideSleepingBots: false,
+        hideSharedBots: false,
+        hidePoppedOutBots: false
+      }
+    : view
+  const effectiveVisibleHostIds = ignoreFilters ? null : visibleHostIds
+  // Why gated: empty lists and Manual/Name order read no activity, so stamps must not rerank them.
+  const readsActivity = entries.length > 0 && view.sortBy !== 'manual' && view.sortBy !== 'name'
+  const readsWorktreeActivity =
+    readsActivity && homeWorkers.some((entry) => entry.workers.length > 0)
   const worktreeActivityStamps = useAppStore((s) =>
-    readsActivity ? s.worktreeActivityStamps : NO_ACTIVITY_STAMPS
+    readsWorktreeActivity ? s.worktreeActivityStamps : NO_ACTIVITY_STAMPS
   )
   const folderActivityStamps = useAppStore((s) =>
     readsActivity ? s.folderActivityStamps : NO_ACTIVITY_STAMPS
@@ -169,16 +198,20 @@ export function useBotSidebarArrangement(
   )
   const activityStamps = { worktreeActivityStamps, folderActivityStamps }
   const ranked = arrangeBotSidebarEntries(
-    withoutSharedBots(
-      filterBotSidebarEntriesByHost(
-        entries.map((entry, index) => ({ ...entry, index })),
-        visibleHostIds,
-        isShared
+    withoutPoppedOutBots(
+      withoutSharedBots(
+        filterBotSidebarEntriesByHost(
+          entries.map((entry, index) => ({ ...entry, index })),
+          effectiveVisibleHostIds,
+          isShared
+        ),
+        effectiveView,
+        (entry) => entry.kind === 'bot' && isShared(entry.bot.hostId)
       ),
-      view,
-      (entry) => entry.kind === 'bot' && isShared(entry.bot.hostId)
+      canHide ? effectiveView : { ...effectiveView, hidePoppedOutBots: false },
+      (entry) => poppedOutIds?.has(entry.id) === true
     ),
-    view,
+    effectiveView,
     ({ index, ...entry }) => {
       const { own, workers, workerStatuses } = homeWorkers[index]!
       const room = roomStatuses.get(entry.id)
@@ -222,71 +255,3 @@ export function useBotSidebarArrangement(
 /** The Bots section's entries as the Bot options list them, with the row facts the folded
  *  header and folders draw from; the facts are computed once over the saved entries and
  *  shared with the arrangement's sleeping-bot filter. */
-export function useArrangedBotSidebarEntries(
-  savedEntries: readonly Entry[],
-  activeWorkspaceId: string | null
-): {
-  entries: Entry[]
-  asleepIds: ReadonlySet<string>
-  factsByEntryKey: ReadonlyMap<string, BotPreviewRowFacts>
-  facts: BotPreviewRowFacts[]
-  savedHomeWorkers: ReturnType<typeof useBotHomeWorkers>
-} {
-  // Compute home & worker statuses once and share across sorting and folded preview.
-  const savedHomes = useMemo(() => savedEntries.map((entry) => entry.home), [savedEntries])
-  const savedHomeBots = useMemo(
-    () =>
-      savedEntries.map((entry) => ({
-        home: entry.home,
-        bot: entry.kind === 'bot' ? entry.bot : null
-      })),
-    [savedEntries]
-  )
-  const savedHomeWorkers = useBotHomeWorkers(savedHomeBots)
-  const homeWorkersByHostIdentity = useMemo(
-    () =>
-      new Map(
-        savedHomes.map((home, index) => [
-          getFolderWorkspaceHostIdentity(home),
-          savedHomeWorkers[index]!
-        ])
-      ),
-    [savedHomes, savedHomeWorkers]
-  )
-  const savedRows = useMemo(
-    () => savedEntries.flatMap((entry) => (entry.kind === 'bot' ? [entry] : [])),
-    [savedEntries]
-  )
-  const savedFacts = useBotPreviewFacts(savedRows, homeWorkersByHostIdentity)
-  // Hide sleeping bots keeps the open bot, as the projects' Hide sleeping keeps the open workspace.
-  const asleepIds = useMemo(
-    () =>
-      new Set(
-        savedFacts
-          .filter(
-            (fact) =>
-              botPreviewSignal(fact) === null &&
-              activeWorkspaceId !== folderWorkspaceKey(fact.home.id) &&
-              !homeWorkersByHostIdentity
-                .get(getFolderWorkspaceHostIdentity(fact.home))
-                ?.workers.some((worker) => worker.id === activeWorkspaceId)
-          )
-          .map((fact) => botSidebarEntryKey(fact.bot))
-      ),
-    [savedFacts, activeWorkspaceId, homeWorkersByHostIdentity]
-  )
-  const sortSignals = useMemo(
-    () => new Map(savedFacts.map((fact) => [botSidebarEntryKey(fact.bot), fact.sortSignal])),
-    [savedFacts]
-  )
-  const entries = useBotSidebarArrangement(savedEntries, savedHomeWorkers, asleepIds, sortSignals)
-  const factsByEntryKey = useMemo(
-    () => new Map(savedFacts.map((fact) => [botSidebarEntryKey(fact.bot), fact])),
-    [savedFacts]
-  )
-  const facts = useMemo(
-    () => entries.flatMap((entry) => factsByEntryKey.get(entry.id) ?? []),
-    [factsByEntryKey, entries]
-  )
-  return { entries, asleepIds, factsByEntryKey, facts, savedHomeWorkers }
-}

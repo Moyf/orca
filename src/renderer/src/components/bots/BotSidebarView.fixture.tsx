@@ -180,6 +180,7 @@ export const compactHidden = defineFixture({
       hideSleepingBots: false,
       hideSleepingWorkers: false,
       hideSharedBots: false,
+      hidePoppedOutBots: false,
       compactRows: true
     }
   }

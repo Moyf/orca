@@ -5,24 +5,22 @@ import type { AgentPickerEdit } from '../../../../shared/agent-launch/picker/age
 
 type SetupModelRows = ReturnType<typeof agentLaunchSetupModelRows>
 
-export function renderAgentLaunchSetupModelRow(
-  model: SetupModelRows['rows'][number],
-  opts: {
-    currentModel?: string | null
-    modelQuery: string
-    modelInArguments: boolean
-    modelRows: SetupModelRows
-    browsing: boolean
-    disabled: boolean
-    create?: HarnessPickerFavorites['create']
-    pickModel: (edit: AgentPickerEdit) => unknown
-  }
-): React.JSX.Element {
+export function AgentLaunchSetupModelRow(opts: {
+  model: SetupModelRows['rows'][number]
+  currentModel?: string | null
+  modelQuery: string
+  modelInArguments: boolean
+  modelRows: SetupModelRows
+  browsing: boolean
+  disabled: boolean
+  create?: HarnessPickerFavorites['create']
+  pickModel: (edit: AgentPickerEdit) => unknown
+}): React.JSX.Element {
+  const { model } = opts
   const current =
     !opts.browsing && (model.unlisted || (opts.currentModel === model.id && !opts.modelInArguments))
   return (
     <AgentPickerFavoriteModelRow
-      key={model.id}
       model={model}
       create={opts.create}
       detail={opts.modelRows.details.get(model.id)}
