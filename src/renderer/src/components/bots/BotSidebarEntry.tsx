@@ -105,8 +105,7 @@ export function BotSidebarEntry({
   const newCardStyle = useAppStore(selectDrawsNewWorktreeCards)
   const { ordered, workspaces, lineageChildrenByParentIdentity, activeLine } =
     useBotSidebarEntryWorkspaces(bot, home, ignoreSleepingWorkers)
-  const hideChats =
-    useAppStore((s) => shouldHideBotSidebarChats(s.botSidebarView)) && !alwaysExpanded
+  const hideChats = useAppStore((s) => shouldHideBotSidebarChats(s.botSidebarView))
   // The fold lists every worker; its counts are the viewer's own work alone.
   const statusWorkspaces = useBotStatusWorkers(windowMarkerKey ? null : bot, workspaces)
   const workspaceIds = useMemo(
@@ -189,7 +188,6 @@ export function BotSidebarEntry({
         >
           <BotSidebarList
             bot={bot}
-            hideChats={hideChats}
             workspaces={workspaces}
             allWorkspaces={ordered}
             lineageChildrenByParentIdentity={lineageChildrenByParentIdentity}
@@ -208,9 +206,8 @@ export function BotSidebarEntry({
 
 /** An unfolded bot's chats with their workspaces; with no chats read, its workspaces flat.
  *  Nothing until the first read lands, so the workers never flash unfolded before their folded chats. */
-export function BotSidebarList({
+function BotSidebarList({
   bot,
-  hideChats,
   workspaces,
   allWorkspaces,
   lineageChildrenByParentIdentity,
@@ -222,7 +219,6 @@ export function BotSidebarList({
   onShortcutWorkersChange
 }: {
   bot: Bot
-  hideChats: boolean
   workspaces: Worktree[]
   /** Every worker line, sleeping ones too, for what the fold of old chats must see. */
   allWorkspaces: readonly Worktree[]
@@ -235,13 +231,13 @@ export function BotSidebarList({
   onShortcutWorkersChange?: BotWindowEntryWorkersHandler
 }): React.JSX.Element | null {
   const t = useTranslate()
-  const chatTree = useBotOwnChatTree(hideChats ? null : bot)
+  const chatTree = useBotOwnChatTree(bot)
   const entryKey = botSidebarEntryKey(bot)
   useEffect(() => {
-    if (!hideChats && chatTree.state === 'ready') {
+    if (chatTree.state === 'ready') {
       setBotSidebarChildren(entryKey, { chats: chatTree.chats.length > 0 })
     }
-  }, [entryKey, hideChats, chatTree.state, chatTree.chats.length])
+  }, [entryKey, chatTree.state, chatTree.chats.length])
   const {
     showAllWorkspaces,
     toggleWorkspaces,
@@ -251,9 +247,9 @@ export function BotSidebarList({
     toggleOlderChats
   } = useBotSidebarPaging(entryKey)
   // Once the host answers (or can't), the rows a reveal waits for are as listed as they will get.
-  useBotsRevealSettle(entryKey, hideChats || chatTree.state !== 'loading')
-  const loading = !hideChats && chatTree.state === 'loading'
-  const hasChats = !hideChats && chatTree.chats.length > 0
+  useBotsRevealSettle(entryKey, chatTree.state !== 'loading')
+  const loading = chatTree.state === 'loading'
+  const hasChats = chatTree.chats.length > 0
   const capped = !loading && !hasChats ? capBotWorkspaceLines(workspaces, activeLine) : null
   const shown = capped ? (showAllWorkspaces ? workspaces : capped.visible) : null
   useBotExpandedShortcutWorkersReport(

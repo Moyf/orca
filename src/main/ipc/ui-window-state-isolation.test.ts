@@ -5,6 +5,7 @@ import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { BrowserWindow, Display } from 'electron'
 import { getDefaultSettings, getDefaultUIState } from '../../shared/orca-profiles/constants'
+import { DEFAULT_BOT_SIDEBAR_VIEW } from '../../shared/bots/bot-sidebar-view'
 import type { PersistedUIState } from '../../shared/orca-profiles/persisted-ui-state-types'
 import { MAIN_WINDOW_KEY } from '../../shared/window-ownership/window-claims'
 import type { Store } from '../persistence/loading-store/store'
@@ -555,10 +556,11 @@ describe('multi-window per-window UI state isolation and restore', () => {
     const main1 = openRegisteredWindow('main', MAIN_WINDOW_KEY)
     const projA1 = openRegisteredWindow('project', 'proj-a')
     const wsB1 = openRegisteredWindow('workspace', 'ws-b')
+    const bot1 = openRegisteredWindow('bot', 'bot-c')
 
-    invokeGetUI(main1)
-    invokeGetUI(projA1)
-    invokeGetUI(wsB1)
+    for (const win of [main1, projA1, wsB1, bot1]) {
+      invokeGetUI(win)
+    }
 
     invokeSetUI(main1, {
       rightSidebarOpen: false,
@@ -569,7 +571,11 @@ describe('multi-window per-window UI state isolation and restore', () => {
       activityBarPosition: 'top',
       statusBarVisible: true,
       uiZoomLevel: 0.5,
-      editorFontZoomLevel: 1
+      editorFontZoomLevel: 1,
+      botSidebarView: { ...DEFAULT_BOT_SIDEBAR_VIEW, compactRows: true }
+    })
+    invokeSetUI(bot1, {
+      botSidebarView: { ...DEFAULT_BOT_SIDEBAR_VIEW, compactRows: true, hideBotChats: false }
     })
     invokeSetUI(projA1, {
       rightSidebarOpen: true,
@@ -616,20 +622,17 @@ describe('multi-window per-window UI state isolation and restore', () => {
     registerUIHandlers(store, { windowUIStore: session2.ui })
 
     const restoredByKey = new Map<string, FakeBrowserWindow>()
-    session2.registerSecondaryWindowOpener('project', (planned) => {
-      const win = openRegisteredWindow('project', planned.windowKey)
-      restoredByKey.set(planned.windowKey, win)
-      return asBrowserWindow(win)
-    })
-    session2.registerSecondaryWindowOpener('workspace', (planned) => {
-      const win = openRegisteredWindow('workspace', planned.windowKey)
-      restoredByKey.set(planned.windowKey, win)
-      return asBrowserWindow(win)
-    })
+    for (const kind of ['project', 'workspace', 'bot'] as const) {
+      session2.registerSecondaryWindowOpener(kind, (planned) => {
+        const win = openRegisteredWindow(kind, planned.windowKey)
+        restoredByKey.set(planned.windowKey, win)
+        return asBrowserWindow(win)
+      })
+    }
 
     const main2 = openRegisteredWindow('main', MAIN_WINDOW_KEY)
     const restoreResult = await session2.restoreSecondaryWindowsAfterPrimary(asBrowserWindow(main2))
-    expect(restoreResult.restoredKeys).toEqual(['proj-a', 'ws-b'])
+    expect(restoreResult.restoredKeys).toEqual(['proj-a', 'bot-c', 'ws-b'])
 
     const mainUI = invokeGetUI(main2)
     const projAUI = invokeGetUI(restoredByKey.get('proj-a')!)
@@ -650,6 +653,11 @@ describe('multi-window per-window UI state isolation and restore', () => {
     expect(mainUI.collapsedGroups).toEqual([])
     expect(mainUI.botChatFolds).toEqual({})
     expect(mainUI.hideSleepingWorkspaces).toBe(false)
+    expect(mainUI.botSidebarView).toMatchObject({ compactRows: true, hideBotChats: true })
+    expect(invokeGetUI(restoredByKey.get('bot-c')!).botSidebarView).toMatchObject({
+      compactRows: true,
+      hideBotChats: false
+    })
 
     expect(projAUI.rightSidebarOpen).toBe(true)
     expect(projAUI.rightSidebarWidth).toBe(480)
