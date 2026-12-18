@@ -107,6 +107,52 @@ jobs:
           RELEASE_COMMIT: ${{ steps.upstream.outputs.commit }}
         run: |
           set -euo pipefail
+          # An older release can become newest again if a newer release is withdrawn.
+          # Its tag may be on a release-only line not visible to the main ancestry check.
+          stable_version='^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$'
+          requested_version=${TARGET#v}
+          initial_version=$(git show HEAD:package.json | jq -er '.version | select(type == "string")')
+          if [[ ! "$requested_version" =~ $stable_version || ! "$initial_version" =~ $stable_version ]]; then
+            echo "::error::Stable target or current AllFeats package version is malformed; refusing release."
+            exit 1
+          fi
+          highest_version=$initial_version
+          highest_source='current package.json'
+          fork_tags=$(git for-each-ref --format='%(refname)' 'refs/tags/allfeats-v*')
+          while IFS= read -r ref; do
+            [ -n "$ref" ] || continue
+            if ! tag_commit=$(git rev-parse --verify "$ref^{commit}"); then
+              echo "::error::AllFeats tag has no verifiable commit; refusing release."
+              exit 1
+            fi
+            if git merge-base --is-ancestor "$tag_commit" HEAD; then
+              :
+            else
+              status=$?
+              # 1 means Git proved this valid tag is not on the current lineage.
+              if [ "$status" -ne 1 ]; then exit "$status"; fi
+              continue
+            fi
+            tag_version=${ref#refs/tags/allfeats-v}
+            if [[ ! "$tag_version" =~ $stable_version ]]; then
+              echo "::error::A stable-provenance tag on AllFeats has a malformed version; refusing release."
+              exit 1
+            fi
+            if [ "$(printf '%s\n%s\n' "$highest_version" "$tag_version" | LC_ALL=C sort -V | tail -1)" = "$tag_version" ]; then
+              highest_version=$tag_version
+              highest_source=$ref
+            fi
+          done <<< "$fork_tags"
+          if [ "$highest_version" != "$requested_version" ] &&
+             [ "$(printf '%s\n%s\n' "$highest_version" "$requested_version" | LC_ALL=C sort -V | tail -1)" = "$highest_version" ]; then
+            echo "blocked=version" >> "$GITHUB_OUTPUT"
+            printf 'Current AllFeats stable version %s (%s) is newer than requested %s.\n' \
+              "$highest_version" "$highest_source" "$TARGET" > "$RUNNER_TEMP/allfeats-blocked.txt"
+            printf 'version\0%s\0%s\0%s\0' "$TARGET" "$RELEASE_COMMIT" "$highest_version" |
+              sha256sum | cut -d' ' -f1 > "$RUNNER_TEMP/allfeats-fingerprint.txt"
+            exit 0
+          fi
+
           # Daily Sync may already have merged commits newer than this release.
           # Check all shared upstream ancestors; do not tag an ahead-of-release tree.
           bases=$(git merge-base --all HEAD upstream/main)
