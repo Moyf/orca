@@ -1,7 +1,7 @@
 name: AllFeats Release Follow
 
 # When stablyai/orca publishes a new stable desktop release, mirror it: merge
-# upstream main into all-feats, align package.json with the release version, and
+# its exact stable tag into all-feats, align package.json with that version, and
 # push an allfeats-v* tag so AllFeats Build packages and publishes it.
 # Shares the allfeats-sync concurrency group so the daily sync and this run
 # serialize instead of racing on all-feats. This file must stay on the default
@@ -55,70 +55,135 @@ jobs:
           fetch-depth: 0
           persist-credentials: false
 
-      - name: Skip when already following
+      - name: Check whether already following
         id: gate
         shell: bash
+        env:
+          TARGET: v${{ steps.target.outputs.version }}
         run: |
           set -euo pipefail
-          if git ls-remote --tags origin "refs/tags/allfeats-v${{ steps.target.outputs.version }}" | grep -q "refs/tags"; then
+          if git ls-remote --exit-code --refs origin "refs/tags/allfeats-$TARGET"; then
             echo "already=true" >> "$GITHUB_OUTPUT"
+            echo "allfeats-$TARGET already exists; nothing to follow." >> "$GITHUB_STEP_SUMMARY"
           else
+            status=$?
+            # Only exit 2 means the remote was reachable but the tag is missing.
+            if [ "$status" -ne 2 ]; then exit "$status"; fi
             echo "already=false" >> "$GITHUB_OUTPUT"
           fi
 
-      - name: Report already following
-        if: steps.gate.outputs.already == 'true'
-        shell: bash
-        run: echo "allfeats-v${{ steps.target.outputs.version }} already exists; nothing to follow." >> "$GITHUB_STEP_SUMMARY"
-
-      - name: Fetch upstream
+      - name: Fetch and verify the upstream release tag
         if: steps.gate.outputs.already == 'false'
+        id: upstream
         shell: bash
+        env:
+          TARGET: v${{ steps.target.outputs.version }}
         run: |
           set -euo pipefail
+          expected=$(gh api "repos/stablyai/orca/git/ref/tags/$TARGET" --jq '.object.sha')
+          if [[ ! "$expected" =~ ^[0-9a-f]{40}$ ]]; then
+            echo "::error::No verified Git object for stable tag $TARGET."
+            exit 1
+          fi
           git remote add upstream https://github.com/stablyai/orca
-          git fetch upstream main --quiet
+          git fetch --no-tags upstream \
+            "+refs/heads/main:refs/remotes/upstream/main" \
+            "refs/tags/$TARGET:refs/allfeats/release-target"
+          fetched=$(git rev-parse --verify refs/allfeats/release-target)
+          if [ "$fetched" != "$expected" ]; then
+            echo "::error::Stable tag $TARGET changed during resolution; refusing to publish."
+            exit 1
+          fi
+          release=$(git rev-parse --verify 'refs/allfeats/release-target^{commit}')
+          echo "commit=$release" >> "$GITHUB_OUTPUT"
+          echo "Verified release tag $TARGET at $release."
 
-      - name: Merge upstream/main
+      - name: Merge the verified release commit
         id: merge
         if: steps.gate.outputs.already == 'false'
         shell: bash
-        run: |
-          set -uo pipefail
-          git config user.name 'github-actions[bot]'
-          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
-          if git merge upstream/main --no-edit -m "Merge upstream/main into all-feats (release follow v${{ steps.target.outputs.version }})"; then
-            echo "merged=true" >> "$GITHUB_OUTPUT"
-          else
-            git diff --name-only --diff-filter=U > conflicted.txt || true
-            git merge --abort
-            echo "merged=false" >> "$GITHUB_OUTPUT"
-          fi
-
-      - name: Open an issue on conflicts
-        if: steps.merge.outputs.merged == 'false'
-        shell: bash
+        env:
+          TARGET: v${{ steps.target.outputs.version }}
+          RELEASE_COMMIT: ${{ steps.upstream.outputs.commit }}
         run: |
           set -euo pipefail
-          open_issues=$(gh issue list --repo "$GITHUB_REPOSITORY" --state open --search "allfeats-sync in:title" --json number --jq 'length')
-          if [ "$open_issues" != "0" ]; then
-            echo "An open allfeats-sync issue already exists; not duplicating."
-            exit 1
+          # Daily Sync may already have merged commits newer than this release.
+          # Check all shared upstream ancestors; do not tag an ahead-of-release tree.
+          bases=$(git merge-base --all HEAD upstream/main)
+          while IFS= read -r base; do
+            if git merge-base --is-ancestor "$base" "$RELEASE_COMMIT"; then
+              continue
+            else
+              status=$?
+              if [ "$status" -ne 1 ]; then exit "$status"; fi
+            fi
+            echo "blocked=ahead" >> "$GITHUB_OUTPUT"
+            printf 'Shared upstream ancestor %s is outside the stable tag %s.\n' \
+              "$base" "$RELEASE_COMMIT" > "$RUNNER_TEMP/allfeats-blocked.txt"
+            printf 'ahead\0%s\0%s\0' "$TARGET" "$RELEASE_COMMIT" |
+              sha256sum | cut -d' ' -f1 > "$RUNNER_TEMP/allfeats-fingerprint.txt"
+            exit 0
+          done <<< "$bases"
+
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          if git merge --no-edit -m "Merge upstream $TARGET into all-feats (release follow)" "$RELEASE_COMMIT"; then
+            git merge-base --is-ancestor "$RELEASE_COMMIT" HEAD
+            echo "merged=true" >> "$GITHUB_OUTPUT"
+          else
+            status=$?
+            git ls-files -u -z > "$RUNNER_TEMP/allfeats-unmerged.bin"
+            # Authentication, Git plumbing, hooks, etc. must not look like a conflict.
+            if [ "$status" -ne 1 ] || [ ! -s "$RUNNER_TEMP/allfeats-unmerged.bin" ]; then
+              exit "$status"
+            fi
+            git diff --name-only --diff-filter=U > "$RUNNER_TEMP/allfeats-blocked.txt"
+            {
+              printf 'conflict\0%s\0%s\0' "$TARGET" "$RELEASE_COMMIT"
+              cat "$RUNNER_TEMP/allfeats-unmerged.bin"
+            } | sha256sum | cut -d' ' -f1 > "$RUNNER_TEMP/allfeats-fingerprint.txt"
+            git merge --abort
+            echo "blocked=conflict" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Report a blocked stable release
+        if: steps.merge.outputs.blocked != ''
+        shell: bash
+        env:
+          TARGET: v${{ steps.target.outputs.version }}
+          BLOCKED: ${{ steps.merge.outputs.blocked }}
+        run: |
+          set -euo pipefail
+          fingerprint=$(cat "$RUNNER_TEMP/allfeats-fingerprint.txt")
+          title="[allfeats-release-follow] $TARGET $BLOCKED $fingerprint"
+          # Search exact open bot issue titles through the API, not the delayed search index.
+          issues=$(gh api --paginate "repos/$GITHUB_REPOSITORY/issues?state=open&per_page=100")
+          existing=$(printf '%s\n' "$issues" | jq -sr --arg title "$title" \
+            '[.[][] | select(.pull_request == null and .user.login == "github-actions[bot]" and .title == $title)][0].html_url // empty')
+          {
+            printf '## Stable release %s blocked (%s)\n\n' "$TARGET" "$BLOCKED"
+            echo 'No branch, tag, or release was pushed. Review the blocker before publishing.'
+            if [ -n "$existing" ]; then
+              printf '\nAlready reported: %s\n' "$existing"
+            fi
+          } >> "$GITHUB_STEP_SUMMARY"
+          if [ -n "$existing" ]; then
+            echo "::notice::Stable release $TARGET remains blocked; see $existing."
+            exit 0
           fi
           {
-            echo "## Upstream merge conflicts (release follow v${{ steps.target.outputs.version }})"
+            printf '## Stable release %s blocked (%s)\n\n' "$TARGET" "$BLOCKED"
+            echo 'No branch, tag, or release was pushed.'
             echo
-            echo "Auto-sync of stablyai/orca main into all-feats hit conflicts; nothing was pushed."
-            echo
-            echo '```'
-            cat conflicted.txt
-            echo '```'
+            echo '~~~text'
+            sed -n '1,250p' "$RUNNER_TEMP/allfeats-blocked.txt"
+            echo '~~~'
             echo
             echo "Run: $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
-          } > issue-body.md
-          gh issue create --repo "$GITHUB_REPOSITORY" \
-            --title "[allfeats-sync] upstream merge conflicts need manual resolution" \
-            --body-file issue-body.md
+          } > "$RUNNER_TEMP/allfeats-blocked-issue.md"
+          issue=$(gh issue create --repo "$GITHUB_REPOSITORY" --title "$title" \
+            --body-file "$RUNNER_TEMP/allfeats-blocked-issue.md")
+          printf '\nOpened: %s\n' "$issue" >> "$GITHUB_STEP_SUMMARY"
           exit 1
 
       - name: Setup pnpm
@@ -214,7 +279,7 @@ jobs:
           ssh-keyscan -t ed25519 github.com >> ~/.ssh/known_hosts 2>/dev/null
           git tag "allfeats-v$target"
           GIT_SSH_COMMAND='ssh -i ~/.ssh/id_ed25519 -o IdentitiesOnly=yes' \
-            git push "git@github.com:$GITHUB_REPOSITORY.git" HEAD:all-feats "allfeats-v$target"
+            git push --atomic "git@github.com:$GITHUB_REPOSITORY.git" HEAD:all-feats "refs/tags/allfeats-v$target"
           {
             echo "## Following upstream v$target"
             echo
