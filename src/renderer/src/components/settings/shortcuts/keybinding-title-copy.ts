@@ -19,6 +19,11 @@ type StaticKeybindingActionId = Exclude<
 
 // Literal keys keep extraction and coverage gates aware of every shortcut title.
 const STATIC_TITLE_COPY = {
+  'chat.openModelPicker': () =>
+    translate('keybindings.title.chatOpenModelPicker', 'Open model picker'),
+  'chat.modelPreset1': () => translate('keybindings.title.chatModelPreset1', 'Use model preset 1'),
+  'chat.modelPreset2': () => translate('keybindings.title.chatModelPreset2', 'Use model preset 2'),
+  'chat.modelPreset3': () => translate('keybindings.title.chatModelPreset3', 'Use model preset 3'),
   'worktree.quickOpen': () => translate('keybindings.title.1d1d2ec47b', 'Go to file'),
   'app.settings': () => translate('keybindings.title.e316152321', 'Open settings'),
   'app.forceReload': () => translate('keybindings.title.8a1982d598', 'Force reload'),
