@@ -219,6 +219,7 @@ function modelOptionSnapshot(state: StructuredAgentSessionOptionState): SessionO
     models.length === 0
       ? []
       : nativeChatSessionOptionDescriptors({
+          fastModeRestricted: state.fastModeRestricted,
           agent: state.record.agent,
           catalog,
           models,

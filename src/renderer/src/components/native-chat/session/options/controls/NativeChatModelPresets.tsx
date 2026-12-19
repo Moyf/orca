@@ -4,11 +4,16 @@ import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { useTranslate } from '@/i18n/use-translate'
 import { toast } from 'sonner'
+import { sessionModelSpeed } from '../../../../../../../shared/native-chat/input/native-chat-session-options'
 import type {
   SessionOptionDescriptor,
   SessionOptionSelectChoice
 } from '../../../../../../../shared/native-chat/input/native-chat-session-options'
-import type { NativeChatModelFavorite, NativeChatModelPreset } from './native-chat-model-presets'
+import {
+  presetSpeedLabel,
+  type NativeChatModelFavorite,
+  type NativeChatModelPreset
+} from './native-chat-model-presets'
 import { NativeChatFavoriteEditor } from './NativeChatFavoriteEditor'
 
 export function NativeChatModelPresets(props: {
@@ -28,18 +33,25 @@ export function NativeChatModelPresets(props: {
   const [selected, setSelected] = useState<NativeChatModelFavorite | null>(
     props.initialFavorite ?? null
   )
+  const liveSpeed = sessionModelSpeed(
+    props.options.find((row) => row.id === 'fastMode' || row.id === 'serviceTier')
+  )
   const liveEffort = props.options.find((row) => row.id === 'effort')?.kind
   const currentId = props.model.kind.type === 'select' ? props.model.kind.currentValue : undefined
   const models =
     props.model.kind.type === 'select'
       ? props.model.kind.choices.map((choice) =>
-          choice.value === currentId && liveEffort?.type === 'select'
+          choice.value === currentId
             ? {
                 ...choice,
-                modelEffort: {
-                  choices: liveEffort.choices,
-                  defaultValue: choice.modelEffort?.defaultValue
-                }
+                modelSpeed: liveSpeed,
+                modelEffort:
+                  liveEffort?.type === 'select'
+                    ? {
+                        choices: liveEffort.choices,
+                        defaultValue: choice.modelEffort?.defaultValue
+                      }
+                    : choice.modelEffort
               }
             : choice
         )
@@ -113,7 +125,11 @@ export function NativeChatModelPresets(props: {
                 <div className="min-w-0 flex-1">
                   <div className="truncate text-sm">{favorite.name ?? favorite.modelLabel}</div>
                   <div className="truncate text-xs text-muted-foreground">
-                    {[favorite.modelLabel, favorite.effortLabel ?? favorite.effort]
+                    {[
+                      favorite.modelLabel,
+                      favorite.effortLabel ?? favorite.effort,
+                      presetSpeedLabel(favorite.speed)
+                    ]
                       .filter(Boolean)
                       .join(' · ')}
                   </div>

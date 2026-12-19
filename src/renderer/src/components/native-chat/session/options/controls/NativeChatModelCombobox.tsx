@@ -27,7 +27,12 @@ import { NativeChatSessionOptionWriteGroup } from './NativeChatSessionOptionWrit
 import { AgentPickerLegacyModelsToggle } from '../../../../agent/AgentPickerLegacyModelsToggle'
 import { useLegacyModelsExpanded } from '../../../../agent/use-legacy-models-expanded'
 import { NativeChatModelNeedsCliUpdateRow } from './NativeChatModelNeedsCliUpdateRow'
-import type { NativeChatModelFavorite, NativeChatModelPreset } from './native-chat-model-presets'
+import {
+  sameNativeChatModelPreset,
+  presetSpeedLabel,
+  type NativeChatModelFavorite,
+  type NativeChatModelPreset
+} from './native-chat-model-presets'
 
 const noFavorites: readonly NativeChatModelFavorite[] = []
 
@@ -166,11 +171,7 @@ export function NativeChatModelCombobox({
     choices.some((choice) => choice.value === favorite.model)
   )
   const renderFavorite = (favorite: NativeChatModelFavorite) => {
-    const current =
-      favorite.model === currentPreset?.model &&
-      favorite.effort === currentPreset.effort &&
-      favorite.speed?.id === currentPreset.speed?.id &&
-      favorite.speed?.value === currentPreset.speed?.value
+    const current = sameNativeChatModelPreset(favorite, currentPreset)
     return (
       <div
         key={`favorite:${favorite.id}`}
@@ -195,7 +196,11 @@ export function NativeChatModelCombobox({
         >
           <NativeChatSessionOptionChoiceBody
             label={favorite.name ?? favorite.modelLabel}
-            description={[favorite.modelLabel, favorite.effortLabel ?? favorite.effort]
+            description={[
+              favorite.modelLabel,
+              favorite.effortLabel ?? favorite.effort,
+              presetSpeedLabel(favorite.speed)
+            ]
               .filter(Boolean)
               .join(' · ')}
           />
