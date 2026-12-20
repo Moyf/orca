@@ -3,15 +3,20 @@ import { mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
 import type * as FsPromises from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
-import { afterEach, expect, it, vi } from 'vitest'
+import { beforeEach, expect, it, vi } from 'vitest'
 import type { Repo } from '../../../shared/repository/repo-types'
 import type { Worktree } from '../../../shared/worktree/types'
+import * as gitCommands from '../../git/command-runner/git-exec-file'
 import type {
   WorkspaceCleanupLocalGitEvidence,
   WorkspaceCleanupRefGitEvidence
 } from './workspace-cleanup-git-evidence'
 import { WorkspaceCleanupGitEvidenceReuse } from './workspace-cleanup-git-evidence-reuse'
 import { createWorkspaceCleanupRepoRefs } from './workspace-cleanup-merge-evidence'
+import {
+  WORKSPACE_CLEANUP_GIT_READ_TIMEOUT_MS,
+  withWorkspaceCleanupTimeout
+} from './workspace-cleanup-scan-primitives'
 
 const NOW = 1_800_000_000_000
 const tempDirs: string[] = []
@@ -32,13 +37,44 @@ vi.mock('node:fs/promises', async (importOriginal) => {
   }
 })
 
-afterEach(() => {
-  hungStat.path = ''
-  hungStat.calls = 0
-  hungStat.entered = Promise.withResolvers<void>()
-  vi.useRealTimers()
-  for (const dir of tempDirs.splice(0)) {
-    rmSync(dir, { recursive: true, force: true, maxRetries: 3 })
+beforeEach(() => {
+  const execute = gitCommands.gitExecFileAsync
+  const calls: Promise<unknown>[] = []
+  const closed: Promise<void>[] = []
+  const observer = vi.spyOn(gitCommands, 'gitExecFileAsync').mockImplementation((args, options) => {
+    const call = execute(args, {
+      ...options,
+      observeChildTermination(terminated, writes) {
+        closed.push(terminated)
+        options.observeChildTermination?.(terminated, writes)
+      }
+    })
+    calls.push(call)
+    return call
+  })
+
+  return async () => {
+    const dirs = tempDirs.splice(0)
+    try {
+      hungStat.path = ''
+      hungStat.calls = 0
+      hungStat.entered = Promise.withResolvers<void>()
+      vi.useRealTimers()
+      await withWorkspaceCleanupTimeout(
+        async () => {
+          // Callers handle Git errors, but an aborted call can settle before its pipes close.
+          await Promise.allSettled(calls)
+          await Promise.all(closed)
+        },
+        WORKSPACE_CLEANUP_GIT_READ_TIMEOUT_MS,
+        'Timed out waiting for Git to close before fixture cleanup.'
+      )
+      for (const dir of dirs) {
+        rmSync(dir, { recursive: true, force: true, maxRetries: 3 })
+      }
+    } finally {
+      observer.mockRestore()
+    }
   }
 })
 
