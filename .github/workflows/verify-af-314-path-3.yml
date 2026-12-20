@@ -1,0 +1,159 @@
+name: AllFeats 314 synthetic path and preflight
+on:
+  push:
+    branches: ['verify/af-314-path-3']
+
+permissions:
+  contents: read
+
+jobs:
+  contracts:
+    if: github.repository == 'Moyf/orca' && github.ref == 'refs/heads/verify/af-314-path-3'
+    runs-on: windows-2022
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - lane: synthetic
+            revision: efb037b75afbee9bddd68a228ec52dba05c6500d
+            tree: a11b967e6aa8b2f65edb4a497191885f6185c340
+    name: ${{ matrix.lane }}
+    env:
+      ORCA_BACKGROUND_LAUNCH: '1'
+      LANE: ${{ matrix.lane }}
+      REVISION: ${{ matrix.revision }}
+      EXPECTED_TREE: ${{ matrix.tree }}
+    steps:
+      - name: Configure Windows checkout
+        run: |
+          git config --global core.longpaths true
+          git config --global core.autocrlf false
+      - uses: actions/checkout@v6
+        with:
+          ref: ${{ matrix.revision }}
+          fetch-depth: 2
+          persist-credentials: false
+          show-progress: false
+      - name: Verify isolated source
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$REVISION"
+          test "$(git rev-parse HEAD^{tree})" = "$EXPECTED_TREE"
+          test ! -e .github/workflows/verify-af-314-path-3.yml
+          if [[ "$LANE" == synthetic ]]; then
+            test "$(git show -s --format=%P HEAD)" = ed108b8db3f56c2ef871ea46574f82884350f5ef
+          fi
+      - uses: ./.github/actions/setup-pnpm
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '24'
+          package-manager-cache: false
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6
+        with:
+          bun-version-file: config/.bun-version
+      - name: Prepare pinned runtime
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(node -p 'process.versions.node.split(".")[0]')" = 24
+          test "$(pnpm --version)" = 12.18.0
+          test "$(bun --version)" = 1.4.5
+          pnpm install --frozen-lockfile > "$RUNNER_TEMP/root-install.log" 2>&1
+          (cd mobile && pnpm install --frozen-lockfile) > "$RUNNER_TEMP/mobile-install.log" 2>&1
+          node config/scripts/workspace-package-build/build-workspace-packages.mjs > "$RUNNER_TEMP/packages.log" 2>&1
+          node config/scripts/native-build/node-addons/ensure-native-runtime.mjs --runtime=node > "$RUNNER_TEMP/native.log" 2>&1
+          git diff --quiet HEAD --
+      - name: Synthetic path and preflight observations
+        shell: bash
+        run: |
+          set -euo pipefail
+          file=src/main/bots/team-share/windows-path-preflight.synthetic.test.ts
+          test ! -e "$file"
+          cat > "$file" <<'TS'
+          import {it,vi} from 'vitest'
+          import * as fs from 'node:fs'
+          import {join,dirname,basename} from 'node:path'
+          import {tmpdir} from 'node:os'
+          import {execFileSync} from 'node:child_process'
+          import {rig,settleTeammateRig} from './teammate-tabs.test-support'
+          import {structuredAgentRuntimeMetadata} from '../../runtime/agent-session/installation/structured-agent-runtime-metadata'
+          import {preflightWorkerAgentOnHost} from '../../runtime/rpc/methods/orchestration/worker/start/launch/worker-agent-host-preflight'
+          import {readStructuredCreateSupport} from '../../agent-launch/agent-launch-support-place'
+          import {gitListingDrivePathSpelling as spell} from '../../git/worktrees/catalog/worktree-path-comparison'
+          import {composeWorktreeId} from '../../../shared/worktree/id'
+          import {listRepoWorktreeGraph} from '../../workspaces/catalog/repo-worktrees'
+          const emit=(a,b)=>fs.appendFileSync(process.env.SAFE_TRACE,a+' '+b+'\n')
+          const native=fs.realpathSync.native
+          const fold=x=>spell(x).toLowerCase()
+          const short=x=>/~[0-9]/.test(x)
+          const junction=x=>{for(;dirname(x)!==x;x=dirname(x))if(fs.lstatSync(x).isSymbolicLink())return true;return false}
+          async function sample(label,dir,canonical){
+            const raw=fs.mkdtempSync(join(dir,'orca-temp-probe-'))
+            const root=canonical(raw),repo=join(root,'repo'),wt=spell(join(root,'wt-bot'))
+            const git=(cwd,...args)=>execFileSync('git',args,{cwd,encoding:'utf8',stdio:'pipe',windowsHide:true})
+            git(root,'init','-b','main',repo)
+            git(repo,'-c','user.name=Test','-c','user.email=test@example.com','commit','--allow-empty','-m','base')
+            git(repo,'worktree','add','-b','feature',wt,'main')
+            const out=git(repo,'worktree','list','--porcelain','-z')
+            const rows=out.split('\0').filter(x=>x.startsWith('worktree ')).map(x=>x.slice(9))
+            const p=(name,value)=>emit(label+'-'+name,value)
+            p('two',rows.length===2)
+            p('tempShort',short(raw));p('legacyShort',short(fs.realpathSync(raw)));p('nativeShort',short(native(raw)))
+            p('alias',fold(fs.realpathSync(raw))!==fold(native(raw)));p('junction',junction(raw))
+            const listed=rows.find(x=>basename(x)==='wt-bot')
+            p('leaf',!!listed)
+            if(!listed)return
+            p('listedShort',short(listed));p('exact',wt===listed);p('folded',fold(wt)===fold(listed))
+            p('drive',wt[0]===listed[0]);p('slash',listed.includes('\\'));p('nativeExact',spell(native(wt))===listed)
+            p('canonicalSame',fold(native(wt))===fold(native(listed)))
+            p('sameFile',fs.statSync(wt,{bigint:true}).ino===fs.statSync(listed,{bigint:true}).ino)
+            p('topExact',git(wt,'rev-parse','--show-toplevel').trim()===listed)
+            const meta={id:'repo-1',path:repo,displayName:'app',badgeColor:'',addedAt:0}
+            const graph=await listRepoWorktreeGraph(meta)
+            const item=graph.find(x=>x.branch==='refs/heads/feature')
+            p('graph',!!item)
+            if(item){
+              const id=composeWorktreeId(meta.id,item.path)
+              p('listedID',id==='repo-1::'+listed);p('fixtureID',id==='repo-1::'+wt)
+              p('nativeID',id==='repo-1::'+spell(native(wt)))
+            }
+          }
+          it('synthetic path observations',async()=>{
+           for(const [key,dir,fn] of [['legacy',tmpdir(),fs.realpathSync],['native',tmpdir(),native],['runner',process.env.RUNNER_TEMP,fs.realpathSync]]){
+            try{await sample(key,dir,fn);emit(key+'-done',true)}catch{emit(key+'-done',false)}
+           }
+          })
+          it('synthetic host preflight',async()=>{
+           const r=await rig()
+           try{
+            r.profile.updateSettings({agentDefaultSurface:'chat'})
+            const runtime=r.runtime
+            const wt=await runtime.showManagedTerminalWorkspace('id:'+r.home)
+            emit('home-match',wt.id===r.home);emit('repo-set',!!wt.repoId)
+            for(const key of ['stock','fixed']){
+             const spy=key==='fixed'?vi.spyOn(structuredAgentRuntimeMetadata('codex').chatProgram,'resolve').mockResolvedValue({command:process.execPath,prefixArgs:[],env:{}}):null
+             try{
+              const support=await readStructuredCreateSupport(runtime,{worktreeId:wt.id},'codex',false)
+              emit(key+'-support',support?.supported?'supported':support?.reason==='chat-program'?'chat-program':support===null?'unknown':'other')
+              const result=await preflightWorkerAgentOnHost({runtime,agent:'codex',resolvedWorktree:wt,mode:{mode:'structured',preferred:'structured',reason:'user_default',detail:'chat'}})
+              emit(key+'-mode',result.mode==='structured'?'structured':result.mode==='terminal'?'terminal':'other')
+             }catch(e){emit(key+'-mode',e?.code==='worker_agent_unavailable'?'worker-unavailable':'other')}
+             finally{spy?.mockRestore()}
+            }
+           }finally{await settleTeammateRig()}
+          })
+          TS
+          node --input-type=commonjs <<'JS'
+          const fs=require('node:fs'),path=require('node:path')
+          const trace=path.join(process.env.RUNNER_TEMP,'safe.txt')
+          const fd=fs.openSync(path.join(process.env.RUNNER_TEMP,'private.log'),'w')
+          const r=require('node:child_process').spawnSync(process.execPath,['config/scripts/test-runtime/execution-policy/run-vitest.mjs','run','--config','config/vitest.config.ts','src/main/bots/team-share/windows-path-preflight.synthetic.test.ts','--maxWorkers=1'],{env:{...process.env,SAFE_TRACE:trace},stdio:['ignore',fd,fd],windowsHide:true})
+          fs.closeSync(fd)
+          const lines=fs.existsSync(trace)?fs.readFileSync(trace,'utf8').split('\n'):[]
+          for(const line of lines){
+            if(/^(?:(?:legacy|native|runner)-(?:two|tempShort|legacyShort|nativeShort|alias|junction|leaf|listedShort|exact|folded|drive|slash|nativeExact|canonicalSame|sameFile|topExact|graph|listedID|fixtureID|nativeID|done)|home-match|repo-set) (?:true|false)$/.test(line)||/^(?:stock|fixed)-(?:mode|support) (?:supported|chat-program|unknown|other|structured|terminal|worker-unavailable)$/.test(line))console.log(line)
+          }
+          if(r.status!==0||!['legacy','native','runner'].every(k=>lines.includes(k+'-done true'))||!lines.some(l=>l.startsWith('fixed-mode ')))process.exitCode=1
+          JS
