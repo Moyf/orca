@@ -1,0 +1,259 @@
+name: Verify AllFeats 314 aligned-4
+on:
+  push:
+    branches: ['verify/af-314-aligned-4']
+
+permissions:
+  contents: read
+
+jobs:
+  targeted:
+    if: github.repository == 'Moyf/orca' && github.ref == 'refs/heads/verify/af-314-aligned-4'
+    runs-on: windows-2022
+    timeout-minutes: 240
+    env:
+      ORCA_BACKGROUND_LAUNCH: '1'
+      BASE: 822f479c1040e6e534018c9a62a35640fd69a00a
+      CANDIDATE: 81c986bfdd8aa9085bfbc6155a2fa4da1dcc7c5f
+      EXPECTED_TREE: b58d1b7dd76e329d0d82157cb8ddbeaf018d5e32
+    steps:
+      - name: Configure checkout on Windows
+        run: |
+          git config --global core.longpaths true
+          git config --global core.autocrlf false
+      - uses: actions/checkout@v6
+        with:
+          ref: 81c986bfdd8aa9085bfbc6155a2fa4da1dcc7c5f
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Verify candidate identity and parents
+        shell: bash
+        run: |
+          set -euo pipefail
+          git show -s --format='%H %T %P %s' HEAD
+          test "$(git rev-parse HEAD)" = "$CANDIDATE"
+          test "$(git rev-parse HEAD^{tree})" = "$EXPECTED_TREE"
+          test "$(git show -s --format=%P HEAD)" = "8a0957b96a30d38e709f6e9517eff36968496905"
+          test "$(git rev-parse HEAD~2)" = efb037b75afbee9bddd68a228ec52dba05c6500d
+          test "$(git rev-parse HEAD~3)" = ed108b8db3f56c2ef871ea46574f82884350f5ef
+          test "$(git show -s --format=%P HEAD~3)" = "e1eabf1eac480adccbf2cdf9011c89a69f2532a7 $BASE"
+          test "$(git merge-base HEAD "$BASE")" = "$BASE"
+          test ! -e .github/workflows/verify-af-314-aligned-4.yml
+      - uses: ./.github/actions/setup-pnpm
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '24'
+          package-manager-cache: false
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6
+        with:
+          bun-version-file: config/.bun-version
+      - name: Install pinned root dependencies
+        shell: bash
+        run: |
+          set -euo pipefail
+          node --version
+          pnpm --version
+          bun --version
+          test "$(node -p 'process.versions.node.split(".")[0]')" = 24
+          test "$(pnpm --version)" = 12.18.0
+          test "$(bun --version)" = 1.4.5
+          pnpm install --frozen-lockfile > "$RUNNER_TEMP/root-install.log" 2>&1
+          (cd mobile && pnpm install --frozen-lockfile) > "$RUNNER_TEMP/mobile-install.log" 2>&1
+          node config/scripts/workspace-package-build/build-workspace-packages.mjs > "$RUNNER_TEMP/packages.log" 2>&1
+          node config/scripts/native-build/node-addons/ensure-native-runtime.mjs --runtime=node > "$RUNNER_TEMP/native.log" 2>&1
+          git diff --quiet HEAD --
+      - name: Run selected contracts and publish allowlisted observations only
+        shell: bash
+        run: |
+          set -euo pipefail
+          canonical="$(node -e 'const fs=require("node:fs"),p=require("node:path");const dir=fs.mkdtempSync(p.join(process.env.RUNNER_TEMP,"af314-"));process.stdout.write(fs.realpathSync.native(dir))')"
+          export TEMP="$canonical" TMP="$canonical" TMPDIR="$canonical" AF_TEMP_ROOT="$canonical"
+          probe=src/main/workspaces/cleanup/hosted-path-alignment.test.ts
+          test ! -e "$probe"
+          cat > "$probe" <<'TS'
+          import { it, expect } from 'vitest'
+          import { tmpdir } from 'node:os'
+          import { join, relative, isAbsolute } from 'node:path'
+          import { mkdtempSync, realpathSync, writeFileSync } from 'node:fs'
+          import { execFileSync } from 'node:child_process'
+          import { gitListingDrivePathSpelling } from '../../git/worktrees/catalog/worktree-path-comparison'
+          import { composeWorktreeId } from '../../../shared/worktree/id'
+          it('hosted temp identity',()=>{
+            const temp=tmpdir()
+            const rel=relative(process.env.AF_TEMP_ROOT,temp)
+            expect(!isAbsolute(rel)&&!rel.startsWith('..')&&!/~\d/.test(temp)).toBe(true)
+            expect([process.env.TMP,process.env.TEMP,process.env.TMPDIR,realpathSync.native(temp)].every(x=>x===temp)).toBe(true)
+            const root=realpathSync(mkdtempSync(join(temp,'test-')))
+            const repo=join(root,'repo'), wt=gitListingDrivePathSpelling(join(root,'wt-bot'))
+            const git=(cwd,...args)=>execFileSync('git',args,{cwd,stdio:'pipe',encoding:'utf8',windowsHide:true})
+            git(root,'init','-b','main',repo)
+            git(repo,'-c','user.name=Test','-c','user.email=test@example.com','commit','--allow-empty','-m','base')
+            git(repo,'worktree','add','-b','feature',wt,'main')
+            const ids=git(repo,'worktree','list','--porcelain','-z').split('\0').filter(s=>s.startsWith('worktree ')).map(s=>composeWorktreeId('repo-1',s.slice(9)))
+            expect(ids.includes('repo-1::'+wt)).toBe(true)
+            writeFileSync(join(process.env.RUNNER_TEMP,'alignment.ok'),'yes')
+          })
+          TS
+          rc=0
+          node config/scripts/test-runtime/execution-policy/run-vitest.mjs run --config config/vitest.config.ts "$probe" --maxWorkers=1 > "$RUNNER_TEMP/alignment.log" 2>&1 || rc=$?
+          echo "Vitest temp alignment exit $rc"
+          test "$rc" = 0
+          test -f "$RUNNER_TEMP/alignment.ok"
+          node -e 'require("node:fs").unlinkSync(process.argv[1])' "$probe"
+          echo "Vitest subprocess temp and exact Git ID aligned"
+          git diff --quiet HEAD --
+          node --input-type=commonjs <<'JS'
+          (function hosted(){
+          const fs=require('node:fs'), path=require('node:path'), {spawnSync}=require('node:child_process')
+          const tmp=process.env.RUNNER_TEMP
+          const report=path.join(tmp,'assertions.json')
+          const raw=path.join(tmp,'private.log')
+          const codes=['agent_launch_surface_unavailable','worker_agent_unavailable','invalid_params','internal_error','method_not_found','forbidden','not_found','unauthorized','agent_launch_failed','worker_start_failed','worker_start_unavailable','agent_unavailable','workspace_not_found','unsupported','invalid_request','permission_denied']
+          const tags=['no-rule-matched','bot-workspace','bot-storage-unverified','git-status-error','unpushed-commits','unknown-base','uncommitted-changes','merged','unchanged','dirty-files','ignored-files','delete','keep','TestTimeoutError','AssertionError','TypeError','ENOENT','EACCES','EPERM','EINVAL','ETIMEDOUT','EBUSY','TimeoutError','SQLITE_CORRUPT','hostMachine','readHostMachineWithin',...codes]
+          const emit=(msg)=>{console.log(msg);fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY,'- '+msg+'\n')}
+          const cases=[
+           ['worker','teammate-own-workspace-writes',"keeps a teammate's chat worker in the Home, resting in their own workspace, held by its worker"],
+           ['focus','teammate-focus-isolation','moves no one else’s tab or window when a teammate opens a launched chat in a worker workspace'],
+           ['clean','workspace-cleanup-bot-auto-cleanup','qualifies clean no-change and closed-pushed bot workers while excluding human and handed-over worktrees'],
+           ['settled','workspace-cleanup-bot-auto-cleanup','removes 8-day settled unmerged and ignored-only bot worktrees while keeping branches, detached commits, edits, and late recheck mutations'],
+           ['recheck','workspace-cleanup-bot-auto-cleanup','rechecks bot work before removal with no change'],
+           ['safety2','workspace-cleanup-bot-safety-holds','Safety #2: never bypasses fail-closed protections for shared-folder members on SQLITE_CORRUPT'],
+           ['safety4','workspace-cleanup-bot-safety-holds','Safety #4: unfinished bot automations block general merged cleanup even with no live agent row'],
+           ['save','workspace-cleanup-progress','durably saves the new rules before deleting only the confirmed workspace'],
+           ['dirty','workspace-cleanup-progress','never removes a dirty workspace that a saved answer calls clean'],
+           ['pair','teammate-view-paired-parity','leaves normal paired-server connect, getStatus, call and subscribe byte-identical'],
+           ['launch','teammate-own-workspace-writes',"launches a teammate's chat agent in the Home in their own workspace, never the owner's"]
+          ]
+          function run(){
+           const files=[...new Set(cases.map(([,f])=>'src/main/'+(f.startsWith('workspace')?'workspaces/cleanup/':f.includes('paired-parity')?'ipc/runtime-environments/teammate-view/':'bots/team-share/')+f+'.test.ts'))]
+           const pattern='('+cases.map(([,f,title])=>title.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')).join('|')+')$'
+           const fd=fs.openSync(raw,'w')
+           const r=spawnSync(process.execPath,['config/scripts/test-runtime/execution-policy/run-vitest.mjs','run','--config','config/vitest.config.ts',...files,'--maxWorkers=1','--testNamePattern',pattern,'--reporter=json','--outputFile='+report],{env:process.env,windowsHide:true,stdio:['ignore',fd,fd]})
+           fs.closeSync(fd)
+           emit('Vitest exit '+(Number.isInteger(r.status)?r.status:'unavailable'))
+           let failed=r.status!==0
+           const data=JSON.parse(fs.readFileSync(report,'utf8'))
+           const rows=data.testResults.flatMap(s=>s.assertionResults.filter(a=>!['skipped','pending','todo'].includes(a.status)))
+           emit('Selected '+rows.length+' of 11 original cases')
+           if(rows.length!==11||cases.length!==11)failed=true
+           for(const [id,f,title] of cases){
+           const a=rows.find(x=>x.title===title)
+           const status=['passed','failed'].includes(a?.status)?a.status:'missing'
+           if(status!=='passed')failed=true
+           const text=(a?.failureMessages??[]).join('\n')
+           const matches=tags.filter(t=>text.includes(t))
+           const sides=['-','+'].map(sign=>{
+            const lines=text.split('\n').filter(line=>line.trimStart().startsWith(sign)).join('\n')
+            return tags.filter(t=>lines.includes(t)).join(',')
+           })
+           const line=text.match(/\.test\.ts:(\d{1,5}):\d+/)?.[1]
+           const length=text.match(/length of (\d{1,3}) but got \+?(\d{1,3})/)
+           emit(id+' '+status+' ms='+Math.round(Number(a?.duration??0))+' line='+(line??'-')+' markers='+matches.join(',')+' expected='+sides[0]+' received='+sides[1]+(length?' expected-count='+length[1]+' actual-count='+length[2]:''))
+           }
+           if(failed)process.exitCode=1
+          }
+          try{run()}catch{console.log('Isolated observation or report unavailable');process.exitCode=1}
+          })()
+          JS
+          git diff --quiet HEAD --
+  full:
+    needs: targeted
+    if: needs.targeted.result == 'success' && github.repository == 'Moyf/orca' && github.ref == 'refs/heads/verify/af-314-aligned-4'
+    runs-on: windows-2022
+    timeout-minutes: 240
+    env:
+      ORCA_BACKGROUND_LAUNCH: '1'
+      BASE: 822f479c1040e6e534018c9a62a35640fd69a00a
+      CANDIDATE: 81c986bfdd8aa9085bfbc6155a2fa4da1dcc7c5f
+      EXPECTED_TREE: b58d1b7dd76e329d0d82157cb8ddbeaf018d5e32
+    steps:
+      - name: Configure checkout on Windows
+        run: |
+          git config --global core.longpaths true
+          git config --global core.autocrlf false
+      - uses: actions/checkout@v6
+        with:
+          ref: 81c986bfdd8aa9085bfbc6155a2fa4da1dcc7c5f
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Verify candidate identity and parents
+        shell: bash
+        run: |
+          set -euo pipefail
+          git show -s --format='%H %T %P %s' HEAD
+          test "$(git rev-parse HEAD)" = "$CANDIDATE"
+          test "$(git rev-parse HEAD^{tree})" = "$EXPECTED_TREE"
+          test "$(git show -s --format=%P HEAD)" = "8a0957b96a30d38e709f6e9517eff36968496905"
+          test "$(git rev-parse HEAD~2)" = efb037b75afbee9bddd68a228ec52dba05c6500d
+          test "$(git rev-parse HEAD~3)" = ed108b8db3f56c2ef871ea46574f82884350f5ef
+          test "$(git show -s --format=%P HEAD~3)" = "e1eabf1eac480adccbf2cdf9011c89a69f2532a7 $BASE"
+          test "$(git merge-base HEAD "$BASE")" = "$BASE"
+          test ! -e .github/workflows/verify-af-314-aligned-4.yml
+      - uses: ./.github/actions/setup-pnpm
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '24'
+          package-manager-cache: false
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6
+        with:
+          bun-version-file: config/.bun-version
+      - name: Install pinned root dependencies
+        shell: bash
+        run: |
+          set -euo pipefail
+          node --version
+          pnpm --version
+          bun --version
+          test "$(node -p 'process.versions.node.split(".")[0]')" = 24
+          test "$(pnpm --version)" = 12.18.0
+          test "$(bun --version)" = 1.4.5
+          pnpm install --frozen-lockfile > "$RUNNER_TEMP/root-install.log" 2>&1
+      - uses: ./.github/actions/install-mobile-dependencies
+      - name: Confirm both regression files are in the gate
+        shell: bash
+        run: |
+          set -euo pipefail
+          git diff --quiet HEAD --
+          test -z "$(git ls-files --others --exclude-standard)"
+          node --input-type=module <<'JS'
+          import { readFileSync, readdirSync } from 'node:fs'
+          import { collectChangedFiles } from './config/scripts/preflight/changed-checks/check-changed-pass-cache.mjs'
+          import { splitUnitTestInputs } from './config/scripts/preflight/changed-checks/check-changed-selection.mjs'
+          import { buildTasks } from './config/scripts/preflight/changed-checks/check-changed.mjs'
+          const root = process.cwd()
+          const mergeBase = process.env.BASE
+          const files = collectChangedFiles(root, mergeBase)
+          const unitTests = splitUnitTestInputs(files, dir => readdirSync(dir || "."))
+          const selectionOnly = { typecheckProjects: [], unitTests, checks: [] }
+          const jobs = buildTasks(root, selectionOnly, { files, mergeBase, bun: () => 'bun', transitive: false })
+          const args = jobs.find(j => j.name === 'unit tests')?.groups.flat().flatMap(s => s.args ?? []) ?? []
+          for (const [path, title] of [
+            ['src/main/ipc/runtime-environments/teammate-view/teammate-view-paired-parity.test.ts', 'leaves normal paired-server connect, getStatus, call and subscribe byte-identical'],
+            ['src/main/ipc/workspace-cleanup/workspace-cleanup-git-evidence-budget.performance.test.ts', 'reads at most one budget of a 750-worktree fleet per pass']
+          ]) {
+            if (!args.includes(path) || !readFileSync(path, 'utf8').includes(title)) throw Error('Missing gate coverage: ' + path)
+            console.log('Selected:', path, title)
+          }
+          JS
+      - name: Run full changed checks
+        shell: bash
+        run: |
+          set -euo pipefail
+          canonical="$(node -e 'const fs=require("node:fs"),p=require("node:path");const dir=fs.mkdtempSync(p.join(process.env.RUNNER_TEMP,"af314-"));process.stdout.write(fs.realpathSync.native(dir))')"
+          export TEMP="$canonical" TMP="$canonical" TMPDIR="$canonical" AF_TEMP_ROOT="$canonical"
+          rc=0
+          pnpm check:changed --base=822f479c1040e6e534018c9a62a35640fd69a00a > "$RUNNER_TEMP/gate.log" 2>&1 || rc=$?
+          echo "check:changed exit $rc"
+          node --input-type=commonjs <<'JS'
+          const log=require('node:fs').readFileSync(require('node:path').join(process.env.RUNNER_TEMP,'gate.log'),'utf8').replace(/\x1b\[[0-9;]*m/g,'')
+          for(const key of ['unit tests','typecheck','oxlint','oxfmt','teammate-view-paired-parity.test.ts','teammate-own-workspace-writes.test.ts','teammate-focus-isolation.test.ts','workspace-cleanup-bot-auto-cleanup.test.ts','workspace-cleanup-bot-safety-holds.test.ts','workspace-cleanup-progress.test.ts','workspace-cleanup-git-evidence-budget.performance.test.ts','TestTimeoutError','AssertionError','agent_launch_surface_unavailable','git-status-error','no-rule-matched']){
+            const hits=log.split(key).length-1
+            if(hits)console.log(key+' mentions='+hits)
+          }
+          if(process.env.GITHUB_ACTIONS && !log.includes('✓ unit tests ('))process.exitCode=1
+          JS
+          test "$rc" = 0
+          git diff --quiet HEAD --
+          test -z "$(git ls-files --others --exclude-standard)"
+          test "$(git rev-parse HEAD)" = "$CANDIDATE"
+          test "$(git rev-parse HEAD^{tree})" = "$EXPECTED_TREE"
