@@ -5,7 +5,8 @@
 import { randomUUID } from 'node:crypto'
 import { mkdir, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
-import { afterEach, expect, it } from 'vitest'
+import { afterEach, expect, it, vi } from 'vitest'
+import { structuredAgentRuntimeMetadata } from '../../runtime/agent-session/installation/structured-agent-runtime-metadata'
 import { chatTabCommandsSettled } from '../../runtime/terminal/layout/session-layout-apply.test-fixture'
 import type { RuntimeNotifier } from '../../runtime/client/events/runtime-notifier-contract'
 import { setRuntimeBrowserCommandsFactory } from '../../runtime/browser/installation/runtime-browser-commands-factory'
@@ -95,13 +96,24 @@ const ACTS: Record<
   'a terminal': (r, worktree) => r.call('mate-desk', 'session.tabs.createTerminal', { worktree }),
   'a terminal by handle': (r, worktree) => r.call('mate-desk', 'terminal.create', { worktree }),
   'a chat': (r, worktree) => r.create('mate-desk', worktree),
-  'a launched chat': (r, worktree) =>
-    r.call('mate-desk', 'agent.launch', {
-      agent: 'codex',
-      target: { kind: 'existing', worktree },
-      surface: 'chat',
-      operationId: `${Date.now()}-${randomUUID().replaceAll('-', '')}`
-    }),
+  'a launched chat': async (r, worktree) => {
+    const program = structuredAgentRuntimeMetadata('codex')?.chatProgram
+    const resolution = vi.spyOn(program!, 'resolve').mockResolvedValue({
+      command: process.execPath,
+      prefixArgs: [],
+      env: {}
+    })
+    try {
+      return await r.call('mate-desk', 'agent.launch', {
+        agent: 'codex',
+        target: { kind: 'existing', worktree },
+        surface: 'chat',
+        operationId: `${Date.now()}-${randomUUID().replaceAll('-', '')}`
+      })
+    } finally {
+      resolution.mockRestore()
+    }
+  },
   'a file tab': (r, worktree) =>
     r.call('mate-desk', 'session.tabs.openFile', { worktree, relativePath: 'notes/plan.md' }),
   'a file': (r, worktree) =>
