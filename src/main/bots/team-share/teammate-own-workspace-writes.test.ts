@@ -6,6 +6,7 @@ import { mkdir, readFile, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { afterEach, expect, it, vi } from 'vitest'
 import { z } from 'zod'
+import { structuredAgentRuntimeMetadata } from '../../runtime/agent-session/installation/structured-agent-runtime-metadata'
 import { chatTabCommandsSettled } from '../../runtime/terminal/layout/session-layout-apply.test-fixture'
 import {
   physicalReload,
@@ -605,6 +606,12 @@ it("keeps a teammate's own workspace whole when the owner's window syncs the Hom
 it("launches a teammate's chat agent in the Home in their own workspace, never the owner's", async () => {
   const { r, probe } = await teammateHome()
   stubUserData()
+  const program = structuredAgentRuntimeMetadata('codex')?.chatProgram
+  const resolution = vi.spyOn(program!, 'resolve').mockResolvedValue({
+    command: process.execPath,
+    prefixArgs: [],
+    env: {}
+  })
   try {
     const before = await probe.ownerState()
     const hostChats = await r.hostChats()
@@ -629,6 +636,7 @@ it("launches a teammate's chat agent in the Home in their own workspace, never t
     expect(probe.relays.filter((relay) => relay.name !== 'sleepingMailChanged')).toEqual([])
     expect(await probe.ownerState()).toBe(before)
   } finally {
+    resolution.mockRestore()
     probe.close()
   }
 })

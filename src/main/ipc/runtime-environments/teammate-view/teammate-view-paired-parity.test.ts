@@ -22,6 +22,7 @@ import {
 import { setTeammateViewHost } from './teammate-view-channel'
 import { subscribeRuntimeEnvironmentFromPreload } from '../../../../preload/runtime/runtime-environment-subscriptions'
 import { addEnvironmentFromPairingCode } from '../../../../shared/remote-runtime/host-store/runtime-environment-store'
+import * as machineProbe from '../../../runtime/hosts/platform-probe/runtime-host-machine'
 import { OrcaRuntimeService } from '../../../runtime/orca-runtime'
 import { OrcaRuntimeRpcServer } from '../../../runtime/rpc/server/runtime-rpc'
 import { STATUS_METHODS } from '../../../runtime/rpc/methods/host-management/status'
@@ -111,6 +112,8 @@ it('leaves normal paired-server connect, getStatus, call and subscribe byte-iden
     wsPort: 0,
     methods: [...STATUS_METHODS, ...PAIRING_METHODS, ticks]
   })
+  const machine = { kind: 'server', model: null } as const
+  const probe = vi.spyOn(machineProbe, 'readHostMachineWithin').mockResolvedValue(machine)
   let environmentId = ''
   try {
     await server.start()
@@ -223,11 +226,14 @@ it('leaves normal paired-server connect, getStatus, call and subscribe byte-iden
     const withViewHost = await exercisePaired()
     viewSub.unsubscribe()
 
+    expect(baseline.connected).toMatchObject({ result: { hostMachine: machine } })
+    expect(withViewHost.connected).toMatchObject({ result: { hostMachine: machine } })
     expect(normalize(withViewHost.connected)).toBe(normalize(baseline.connected))
     expect(normalize(withViewHost.status)).toBe(normalize(baseline.status))
     expect(normalize(withViewHost.called)).toBe(normalize(baseline.called))
     expect(normalize(withViewHost.frames)).toBe(normalize(baseline.frames))
   } finally {
+    probe.mockRestore()
     if (environmentId) {
       closeRemoteRuntimeRequestConnection(environmentId)
     }
