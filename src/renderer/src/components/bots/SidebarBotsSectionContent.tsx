@@ -7,7 +7,6 @@ import { useBotSidebarList } from './use-bot-sidebar-list'
 import { useReviewFolder } from './use-review-folder'
 import React, { useMemo, useRef, useState } from 'react'
 import { WorktreeSidebarDropIndicator } from '@/components/sidebar/worktree-list/drag/WorktreeSidebarDropIndicator'
-import { selectActiveBotGroupRoomId } from '@/lib/bot-group-catalog'
 import { useTranslate } from '@/i18n/use-translate'
 import { useBotHomeWorkspaces } from '@/lib/bot-catalog'
 import { useKnownNoBot } from '@/lib/bot-known-no-bot'
@@ -41,7 +40,7 @@ import { BotsRevealProvider } from './bots-sidebar-reveal-context'
 import { SidebarBotsEmptyState } from './SidebarBotsEmptyState'
 import { BotSidebarVirtualRows } from './BotSidebarVirtualRows'
 import { useBotSidebarReorder } from './use-bot-sidebar-reorder'
-import { useBotSidebarSelection } from './use-bot-sidebar-selection'
+import { useActiveBotGroupRoomId, useBotSidebarSelection } from './use-bot-sidebar-selection'
 import { BotWindowOfflineStrip, BotWindowUnresolvedBotRow } from './BotWindowOfflineRows'
 import {
   collectUnresolvedBotWindowClaims,
@@ -76,17 +75,7 @@ export function SidebarBotsSectionContent({
   const t = useTranslate()
   const hasRequests = useSharedBotRequests(!windowScoped).length > 0 && !windowScoped
   const savedCollapsed = useAppStoreKey('collapsedGroups', (s) => s.has(group.BOTS_GROUP_KEY))
-  const activeRoomId = useAppStoreFields(
-    [
-      'activeView',
-      'activeWorkspaceKey',
-      'activeWorktreeId',
-      'activeGroupIdByWorktree',
-      'groupsByWorktree',
-      'unifiedTabsByWorktree'
-    ],
-    selectActiveBotGroupRoomId
-  )
+  const activeRoomId = useActiveBotGroupRoomId()
   const cycleOrigin = useAppStoreFields(cycleOriginFields, selectSidebarCycleOrigin)
   const activeWorkspaceId = activeRoomId === null ? cycleOrigin : null
   const botWorkspaceId =

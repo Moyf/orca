@@ -1,12 +1,12 @@
 import { readBotGroups } from '@/lib/bot-group-catalog-snapshot'
 import { sidebarMemberships } from './bot-group-members-dialog-roster'
-import { forgetGroup, groupPath, placeGroup } from './bot-folder-groups'
+import { foldedPath, forgetGroup, groupPath, placeGroup } from './bot-folder-groups'
 import { importFolders } from './import-af-bot-folders'
 import { committedTransaction, indexedDbConnection } from '@/app-shell/storage/indexeddb-connection'
 import { useSyncExternalStore } from 'react'
 import { toast } from 'sonner'
 import { translate } from '@/i18n/i18n'
-import { readFolderLayout, foldedPath, type FolderLayout } from './bot-sidebar-folders'
+import { readFolderLayout, type FolderLayout } from './bot-sidebar-folders'
 import {
   BOT_FOLDER_KEY as key,
   notifyBotFolders,
@@ -131,8 +131,11 @@ export async function saveFolders(
 }
 function revealPath(layout: FolderLayout, entryId: string) {
   const path = groupPath(layout, entryId)
-  if (path.length > 1 || layout.explicitRoot?.includes(entryId) ||
-      layout.folders.some((folder) => folder.keys.includes(entryId))) {
+  if (
+    path.length > 1 ||
+    layout.explicitRoot?.includes(entryId) ||
+    layout.folders.some((folder) => folder.keys.includes(entryId))
+  ) {
     return path
   }
   const group = sidebarMemberships(readBotGroups()).get(entryId)?.[0]
@@ -179,7 +182,7 @@ export function forgetDeletedGroup(key: string) {
 export async function moveBotGroupInSidebar(key: string, parent: string | null): Promise<void> {
   const saved = await saveFolders((layout) => placeGroup(layout, key, parent))
   if (!saved) {
-    throw new Error(translate('bots.folders.invalidGroupParent', 'Could not move this group'))
+    throw new Error(translate('bots.folders.invalidGroupParent', 'Invalid parent group'))
   }
   if (parent) {
     unfoldBotFolder(key, () => true)

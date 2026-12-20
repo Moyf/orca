@@ -302,16 +302,3 @@ export function canParent(folders: BotFolder[], id: string, parent?: string): bo
   }
   return true
 }
-
-export function foldedPath(layout: FolderLayout, key: string): Set<string> {
-  const ids = new Set<string>()
-  let current = layout.folders.find((f) => f.keys.includes(key))
-  while (current) {
-    if (current.folded) {
-      ids.add(current.id)
-    }
-    const parent: string | undefined = current.parentId
-    current = parent ? layout.folders.find((f) => f.id === parent) : undefined
-  }
-  return ids
-}

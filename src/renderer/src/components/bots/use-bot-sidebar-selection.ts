@@ -1,3 +1,5 @@
+import { selectActiveBotGroupRoomId } from '@/lib/bot-group-catalog'
+import { useAppStoreFields } from '@/store/use-app-store-keys'
 import { useCallback, useLayoutEffect, useMemo, useRef } from 'react'
 import type React from 'react'
 import { useListMultiSelection } from '@/lib/list-interaction/use-list-multi-selection'
@@ -81,5 +83,19 @@ export function useBotSidebarSelection(args: {
       onClearSelection: clear
     }),
     [selectedKeys, updateSelectionForGesture, selectForContextMenu, clear]
+  )
+}
+
+export function useActiveBotGroupRoomId(): string | null {
+  return useAppStoreFields(
+    [
+      'activeView',
+      'activeWorkspaceKey',
+      'activeWorktreeId',
+      'activeGroupIdByWorktree',
+      'groupsByWorktree',
+      'unifiedTabsByWorktree'
+    ],
+    selectActiveBotGroupRoomId
   )
 }

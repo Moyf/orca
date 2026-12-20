@@ -1,3 +1,4 @@
+import { registerBotFolderChanges } from './bot-folder-changes'
 import type { RendererStatusPublication } from '../../shared/agent-status/renderer-status-publication'
 import { BrowserWindow, ipcMain } from 'electron'
 import type { OrcaRuntimeService } from '../runtime/orca-runtime'
@@ -31,11 +32,7 @@ import { WindowAgentSenderDeltaEncoder } from '../../shared/orchestration/mailbo
 
 export function registerRuntimeHandlers(runtime: OrcaRuntimeService): void {
   void ensureBundledMobileWebBundleCheckedAsync().catch(() => {})
-  ipcMain.on('bots:foldersChanged', (event) => {
-    if (windowOfSender(event.sender)) {
-      runtime.notifyBotsChanged({ kinds: ['bot'] })
-    }
-  })
+  registerBotFolderChanges(runtime)
   const terminalFitHandlers = createRuntimeTerminalFitHandlers(runtime)
   const senderDeltaEncoder = new WindowAgentSenderDeltaEncoder()
   const trackedSenderWindowIds = new Set<number>()

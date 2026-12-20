@@ -48,7 +48,7 @@ function BotGroupHierarchyMenu({
             <MessagesSquare className="size-3.5" />
             {t('bots.groups.moveUnder', 'Move under group chat')}
           </ContextMenuSubTrigger>
-          <ContextMenuSubContent className="max-h-80 w-56 overflow-y-auto">
+          <ContextMenuSubContent className="max-h-80 w-56 overflow-y-auto scrollbar-sleek">
             {choices.map((group) => {
               const key = botSidebarEntryKey(group)
               return (

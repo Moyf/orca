@@ -138,3 +138,16 @@ export function projectGroups<T extends { id: string; kind?: string }>(
   }
   return { roots, children, depths, expand, shown: (e: T) => !hidden.has(e.id) }
 }
+
+export function foldedPath(layout: FolderLayout, key: string): Set<string> {
+  const ids = new Set<string>()
+  let current = layout.folders.find((f) => f.keys.includes(key))
+  while (current) {
+    if (current.folded) {
+      ids.add(current.id)
+    }
+    const parent: string | undefined = current.parentId
+    current = parent ? layout.folders.find((f) => f.id === parent) : undefined
+  }
+  return ids
+}

@@ -91,7 +91,10 @@ export function BotSidebarEntry({
   )
   const folded = alwaysExpanded ? false : foldedInStore
   const toggleCollapsedGroup = appStoreActions.toggleCollapsedGroup
-  const newCardStyle = useAppStoreFields(['settings', 'worktreeCardsIntroChoice'], selectDrawsNewWorktreeCards)
+  const newCardStyle = useAppStoreFields(
+    ['settings', 'worktreeCardsIntroChoice'],
+    selectDrawsNewWorktreeCards
+  )
   const { ordered, workspaces, lineageChildrenByParentIdentity, activeLine } =
     useBotSidebarEntryWorkspaces(bot, home, ignoreSleepingWorkers)
   // The fold lists every worker; its counts are the viewer's own work alone.
@@ -103,9 +106,7 @@ export function BotSidebarEntry({
   const entryKey = botSidebarEntryKey(bot)
   const hideChats = useAppStoreKey('botSidebarView', shouldHideBotSidebarChats) && !alwaysExpanded
   const listsUnderRow =
-    !hideChats &&
-    !windowMarkerKey &&
-    botListsUnderRow({ folded, hostDown: offline })
+    !hideChats && !windowMarkerKey && botListsUnderRow({ folded, hostDown: offline })
   useBotEntryShortcutWorkersLifecycle(onShortcutWorkersChange, entryKey, listsUnderRow)
   useEffect(() => {
     setBotSidebarChildren(entryKey, {

@@ -83,14 +83,20 @@ export function useBotSidebarList(
     { ignoreFilters: tabScoped }
   )
   const memberships = useMemo(
-    () => foldersEnabled ? sidebarMemberships(arranged.flatMap((entry) =>
-      entry.kind === 'group' ? [entry.group] : []
-    )) : undefined,
+    () =>
+      foldersEnabled
+        ? sidebarMemberships(
+            arranged.flatMap((entry) => (entry.kind === 'group' ? [entry.group] : []))
+          )
+        : undefined,
     [arranged, foldersEnabled]
   )
   const grouped = useMemo(
     () =>
-      memberships?.size || layout.groupParents || layout.folders.length || (manual && layout.loose.length)
+      memberships?.size ||
+      layout.groupParents ||
+      layout.folders.length ||
+      (manual && layout.loose.length)
         ? arrangeFolders(arranged, layout, manual, memberships)
         : null,
     [arranged, layout, manual, memberships]

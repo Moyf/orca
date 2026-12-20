@@ -1,14 +1,7 @@
-import { placeGroup, forgetGroup, groupPath, toggleGroup } from './bot-folder-groups'
+import { foldedPath, placeGroup, forgetGroup, groupPath, toggleGroup } from './bot-folder-groups'
 import { importFolders } from './import-af-bot-folders'
 import { expect, it } from 'vitest'
-import {
-  arrangeFolders,
-  foldedPath,
-  reorderFolder,
-  deleteBotFolder,
-  moveToFolder,
-  readFolderLayout
-} from './bot-sidebar-folders'
+import { arrangeFolders, reorderFolder, deleteBotFolder, moveToFolder, readFolderLayout } from './bot-sidebar-folders'
 
 it('keeps a disconnected host’s placement through a partial roster move and reload', () => {
   const saved = readFolderLayout(
@@ -285,11 +278,15 @@ it('keeps explicit root separate from automatic group placement across AF import
 })
 
 it('keeps automatic membership separate from persisted folder and group placements', () => {
-  const layout = importFolders(readFolderLayout(null), {
-    folders: [{ id: 'work', name: 'Work', parentId: null }],
-    placements: { 'local/parent': 'work', 'peer/a': null },
-    groupParents: { 'local/room': 'local/parent' }
-  }, ['bot-group:local/room'])
+  const layout = importFolders(
+    readFolderLayout(null),
+    {
+      folders: [{ id: 'work', name: 'Work', parentId: null }],
+      placements: { 'local/parent': 'work', 'peer/a': null },
+      groupParents: { 'local/room': 'local/parent' }
+    },
+    ['bot-group:local/room']
+  )
   const entries = [
     { kind: 'group', id: 'local/parent' },
     { kind: 'group', id: 'local/room' },

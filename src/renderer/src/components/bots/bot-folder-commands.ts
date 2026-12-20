@@ -1,3 +1,4 @@
+import { translate } from '@/i18n/i18n'
 import type {
   BotFolderOperation,
   BotFolderResult,
@@ -41,16 +42,16 @@ function change(layout: FolderLayout, op: BotFolderOperation): FolderLayout {
   if (op.kind === 'group') {
     const next = placeGroup(layout, op.groupKey, op.parentKey)
     if (next === layout) {
-      throw new Error('A group cannot move inside itself')
+      throw new Error(translate('bots.folders.cycleGroup', 'A group cannot move inside itself'))
     }
     return next
   }
   if (op.kind === 'create') {
     if (find(op.id)) {
-      throw new Error('Duplicate folder id')
+      throw new Error(translate('bots.folders.duplicateId', 'Duplicate folder id'))
     }
     if (op.parentId !== null && !find(op.parentId)) {
-      throw new Error('Folder not found')
+      throw new Error(translate('bots.folders.notFound', 'Folder not found'))
     }
     return {
       ...layout,
@@ -69,7 +70,7 @@ function change(layout: FolderLayout, op: BotFolderOperation): FolderLayout {
   }
   if (op.kind === 'place') {
     if (op.folderId != null && !find(op.folderId)) {
-      throw new Error('Folder not found')
+      throw new Error(translate('bots.folders.notFound', 'Folder not found'))
     }
     const moved = moveToFolder(layout, [op.entryKey], { folder: op.folderId ?? null })
     const roots = new Set(moved.explicitRoot)
@@ -94,10 +95,10 @@ function change(layout: FolderLayout, op: BotFolderOperation): FolderLayout {
       : { ...next, explicitRoot: [...new Set([...(next.explicitRoot ?? []), ...folder.keys])] }
   }
   if (!folder) {
-    throw new Error('Folder not found')
+    throw new Error(translate('bots.folders.notFound', 'Folder not found'))
   }
   if (op.kind === 'move' && !canParent(layout.folders, folder.id, op.parentId ?? undefined)) {
-    throw new Error('A folder cannot move inside itself')
+    throw new Error(translate('bots.folders.cycleFolder', 'A folder cannot move inside itself'))
   }
   const patch = op.kind === 'rename' ? { name: op.name } : { parentId: op.parentId ?? undefined }
   return { ...layout, folders: layout.folders.map((f) => (f === folder ? { ...f, ...patch } : f)) }
@@ -113,16 +114,19 @@ export async function runFolderCommand(
   let result: BotFolderResult | undefined
   await transactFolders((layout) => {
     if (signal?.aborted) {
-      throw new Error('Window closed')
+      throw new Error(translate('bots.folders.closed', 'Window closed'))
     }
     if (Date.now() >= request.expiresAt) {
-      throw new Error('Bot folder request expired')
+      throw new Error(translate('bots.folders.expired', 'Bot folder request expired'))
     }
     const before = importFolders(layout, legacy, collapsed)
     const next = change(before, op)
     const state = snapshot(next)
     result = { botSidebarFolders: state }
     switch (op.kind) {
+      case 'list':
+      case 'forget':
+        break
       case 'create':
       case 'move':
       case 'rename': {
@@ -143,12 +147,12 @@ export async function runFolderCommand(
         break
     }
     if (Date.now() >= request.expiresAt) {
-      throw new Error('Bot folder request expired')
+      throw new Error(translate('bots.folders.expired', 'Bot folder request expired'))
     }
     return next
   })
   if (!result) {
-    throw new Error('Bot folder storage unavailable')
+    throw new Error(translate('bots.folders.storageUnavailable', 'Bot folder storage unavailable'))
   }
   return result
 }

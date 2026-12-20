@@ -274,6 +274,7 @@ describe('the desktop channel table', () => {
     browserPageId: 'page'
   }
   const CHANNELS: Record<string, { kind: 'notice' | 'act'; fields: string[] }> = {
+    'bots:folderRequest': { kind: 'act', fields: [] },
     'terminal:requestTabMount': { kind: 'act', fields: ['worktreeId', 'ptyId'] },
     'terminal:requestTabCreate': { kind: 'act', fields: ['worktreeId'] },
     'browser:requestTabCreate': {

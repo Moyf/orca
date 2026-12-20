@@ -158,6 +158,8 @@ export function botGroupMemberBots(group: BotGroup, bots: readonly Bot[]): Bot[]
 
 export function sidebarMemberships(groups: readonly BotGroup[]) {
   return getBotSidebarMemberships(
-    new Map(groups.map((group) => [botSidebarEntryKey(group), groupMemberKeys(group, botSidebarEntryKey)]))
+    new Map(
+      groups.map((group) => [botSidebarEntryKey(group), groupMemberKeys(group, botSidebarEntryKey)])
+    )
   )
 }

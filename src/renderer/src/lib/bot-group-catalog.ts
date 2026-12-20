@@ -132,7 +132,7 @@ export async function openBotGroupRoom(
       facts: { label },
       shown: (shownId) => {
         if (!signal?.aborted) {
-          showRoomTab(workspace, shownId, group.hostId)
+          showRoomTab(workspace, shownId)
         }
       },
       drawHere: () => (signal?.aborted ? null : drawHere(tabId))
