@@ -1,0 +1,202 @@
+name: Verify AllFeats 314 acp-9
+on:
+  push:
+    branches: ['verify/af-314-acp-9']
+
+permissions:
+  contents: read
+
+jobs:
+  observations:
+    if: github.repository == 'Moyf/orca' && github.ref == 'refs/heads/verify/af-314-acp-9'
+    runs-on: windows-2022
+    timeout-minutes: 90
+    env:
+      ORCA_BACKGROUND_LAUNCH: '1'
+      BASE: 822f479c1040e6e534018c9a62a35640fd69a00a
+      CANDIDATE: 4ef129bdc95b7ed84f0317617cdece00b9a7baed
+      EXPECTED_TREE: 2c092bf5ec96faf0c82230326bab527f46233d43
+    steps:
+      - name: Configure checkout on Windows
+        run: |
+          git config --global core.longpaths true
+          git config --global core.autocrlf false
+      - uses: actions/checkout@v6
+        with:
+          ref: 4ef129bdc95b7ed84f0317617cdece00b9a7baed
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Verify candidate identity and parents
+        shell: bash
+        run: |
+          set -euo pipefail
+          git show -s --format='%H %T %P %s' HEAD
+          test "$(git rev-parse HEAD)" = "$CANDIDATE"
+          test "$(git rev-parse HEAD^{tree})" = "$EXPECTED_TREE"
+          test "$(git show -s --format=%P HEAD)" = "487dfb15ed9c46756e3b3d3a9efb6afe45511ae1"
+          test "$(git rev-parse HEAD~2)" = 81c986bfdd8aa9085bfbc6155a2fa4da1dcc7c5f
+          test "$(git rev-parse HEAD~3)" = 8a0957b96a30d38e709f6e9517eff36968496905
+          test "$(git rev-parse HEAD~4)" = efb037b75afbee9bddd68a228ec52dba05c6500d
+          test "$(git rev-parse HEAD~5)" = ed108b8db3f56c2ef871ea46574f82884350f5ef
+          test "$(git show -s --format=%P HEAD~5)" = "e1eabf1eac480adccbf2cdf9011c89a69f2532a7 $BASE"
+          test "$(git merge-base HEAD "$BASE")" = "$BASE"
+          test ! -e .github/workflows/verify-af-314-acp-9.yml
+      - uses: ./.github/actions/setup-pnpm
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '24'
+          package-manager-cache: false
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6
+        with:
+          bun-version-file: config/.bun-version
+      - name: Install pinned root dependencies
+        shell: bash
+        run: |
+          set -euo pipefail
+          node --version
+          pnpm --version
+          bun --version
+          test "$(node -p 'process.versions.node.split(".")[0]')" = 24
+          test "$(pnpm --version)" = 12.18.0
+          test "$(bun --version)" = 1.4.5
+          pnpm install --frozen-lockfile > "$RUNNER_TEMP/root-install.log" 2>&1
+          (cd mobile && pnpm install --frozen-lockfile) > "$RUNNER_TEMP/mobile-install.log" 2>&1
+          node config/scripts/workspace-package-build/build-workspace-packages.mjs > "$RUNNER_TEMP/packages.log" 2>&1
+          node config/scripts/native-build/node-addons/ensure-native-runtime.mjs --runtime=node > "$RUNNER_TEMP/native.log" 2>&1
+          git diff --quiet HEAD --
+      - name: Observe selected ACP files in original chunk order
+        shell: bash
+        run: |
+          set -euo pipefail
+          canonical="$(node -e 'const fs=require("node:fs"),p=require("node:path");const dir=fs.mkdtempSync(p.join(process.env.RUNNER_TEMP,"af314-"));process.stdout.write(fs.realpathSync.native(dir))')"
+          export TEMP="$canonical" TMP="$canonical" TMPDIR="$canonical" AF_TEMP_ROOT="$canonical"
+          test -z "$(git ls-files --others --exclude-standard)"
+          export ORCA_CODE_QUALITY_BASE="$BASE"
+          rc=0
+          node --input-type=module > "$RUNNER_TEMP/selection-private.log" 2>&1 <<'JS' || rc=$?
+          import fs from 'node:fs'
+          import path from 'node:path'
+          import {spawnSync} from 'node:child_process'
+          import {availableParallelism} from 'node:os'
+          import {collectChangedFiles} from './config/scripts/preflight/changed-checks/check-changed-pass-cache.mjs'
+          import {planChangedChecks} from './config/scripts/preflight/changed-checks/check-changed-selection.mjs'
+          import {buildTasks} from './config/scripts/preflight/changed-checks/check-changed.mjs'
+          const root=process.cwd(),tmp=process.env.RUNNER_TEMP,mergeBase=process.env.BASE
+          const emit=line=>{fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY,'- '+line+'\n');fs.appendFileSync(path.join(tmp,'safe9.txt'),line+'\n')}
+          const idle='src/main/acp/session/acp-antigravity-idle-confirmation.test.ts'
+          const restart='src/main/acp/session/acp-antigravity-restart-model.test.ts'
+          const files=collectChangedFiles(root,mergeBase)
+          const plan=planChangedChecks(files,{
+           scriptsDir:path.join(root,'config','scripts'),
+           listDirectory:dir=>{try{return fs.readdirSync(path.join(root,dir))}catch{return []}},
+           readVersions:file=>{
+            const p=path.join(root,file)
+            const old=spawnSync('git',['show',mergeBase+':'+file],{encoding:'utf8',maxBuffer:64*1024*1024,stdio:['ignore','pipe','ignore']})
+            return [fs.existsSync(p)&&fs.statSync(p).isFile()?fs.readFileSync(p,'utf8'):null,old.status===0?old.stdout:null]
+           }
+          })
+          const tasks=buildTasks(root,{unitTests:plan.unitTests,typecheckProjects:[],checks:[]},{files,mergeBase,bun:()=> 'bun',transitive:false})
+          const steps=tasks.find(t=>t.name==='unit tests')?.groups.flat().filter(s=>s.args?.[0]?.endsWith('/run-vitest.mjs')&&s.args[1]==='run')??[]
+          const chosen=new Set(),groups=new Map()
+          emit('phase=selection root-chunks='+steps.length)
+          for(const [i,step] of steps.entries()){
+           const end=step.args.indexOf('--config')
+           if(end<3)throw Error()
+           const names=step.args.slice(2,end), flags=step.args.slice(end)
+           for(const [j,file] of names.entries()){
+            if(file!==idle&&file!==restart)continue
+            if(chosen.has(file)||!flags.includes('--maxWorkers=2'))throw Error()
+            chosen.add(file)
+            if(!groups.has(i+1))groups.set(i+1,{names:[],flags})
+            groups.get(i+1).names.push(file)
+            emit('chunk='+(i+1)+' position='+(j+1)+' size='+names.length+' order='+chosen.size+' target='+(file===idle?'idle':'restart'))
+           }
+          }
+
+          emit('selected-files='+chosen.size+' original-gate-pool-cap='+Math.max(3,Math.floor(availableParallelism()/3))+' vitest-cap=2')
+          if(chosen.size!==2)throw Error()
+          const origins=new Map()
+          function patch(file,edits,tag){
+           const lines=fs.readFileSync(file,'utf8').replaceAll('\r\n','\n').split('\n')
+           origins.set(file,lines.slice())
+           for(const [n,key,edit] of edits){
+            if(!lines[n-1].includes(key)){emit('anchor-missing line='+n);throw Error()}
+            lines[n-1]=edit(lines[n-1])
+           }
+           if(tag){
+            for(let n=0;n<lines.length;n++)if(/^\s*it\(/.test(lines[n]))lines[n]+=' globalThis.__acp9.begin('+(n+1)+');'
+            lines.push("import {afterEach as endCase,afterAll as endFile} from 'vitest';import {writeFileSync as saveStats} from 'node:fs';endCase(()=>globalThis.__acp9.done());endFile(()=>saveStats(process.env.OBS9+'."+tag+"',JSON.stringify(globalThis.__acp9.data)));")
+            lines.push("(function observe(){\n let sample,zero,last,timer\n const data=[]\n const now=()=>Math.round(performance.now()-zero)\n function lag(){\n  if(!sample)return\n  const t=now()\n  const delay=Math.max(0,t-last-25)\n  sample.peak=Math.max(sample.peak,delay)\n  for(const w of sample.waits)if(w.end===undefined)w.lag=Math.max(w.lag,delay)\n  last=t\n }\n function begin(line){\n  zero=performance.now();last=0\n  data.push(sample={line,at:Date.now(),peak:0,frames:[],waits:[],updates:0,commits:0})\n  timer=setInterval(lag,25)\n  timer.unref?.()\n }\n function done(){clearInterval(timer);lag();sample.end=Date.now();sample=null}\n function method(m){return m==='session/prompt'?'prompt':m==='session/cancel'?'cancel':'other'}\n function frame(f){\n  if(sample&&method(f.method)!=='other')sample.frames.push([method(f.method),now()])\n }\n function receive(f){\n  if(!sample)return\n  if(f.result?.stopReason)sample.frames.push(['stop',now()])\n  if(f.error)sample.frames.push(['rpcError',now()])\n  if(f.method==='session/update'){\n   sample.updates++\n   if(f.params?.update?.toolCallId?.endsWith?.('129:sched'))sample.frames.push(['scheduleLast',now()])\n  }\n }\n function commit(){if(sample){sample.commits++;sample.lastCommit=now()}}\n function wait(kind,expected=0){\n  const w={kind,expected,start:now(),lag:0,polls:0,status:'pending'}\n  sample.waits.push(w)\n  return w\n }\n function tick(w){const t=now();w.gap=Math.max(w.gap??0,t-(w.pollAt??w.start));w.pollAt=t;w.polls++}\n function finish(w,ok){\n  w.end=now();w.status=ok?'passed':'failed';w.lag=Math.max(w.lag,w.end-last-25);w.commits=sample.commits\n }\n function lookup(items,target){\n  return items.find(x=>target.kind==='turn'?x.body?.kind==='turn'&&x.body.userItemId===target.userItemId:x.body?.kind===target.kind&&x.body.callId===target.callId)\n }\n function state(item){\n  if(!item)return 'absent'\n  if(item.body.kind==='tool-call')return 'tool'\n  const s=item.body.state\n  return ['completed','interrupted','failed','running','pending','cancelled'].includes(s)?s:'other'\n }\n const pages=new WeakMap()\n function page(w,h,target){\n  pages.set(w,{p:h.page,target})\n  const items=h.page?.items??[],item=lookup(items,target)\n  w.ok=Number(!!h.ok);w.size=items.length;w.older=Number(!!h.page?.hasOlder)\n  w.low=items[0]?.sequence??0;w.high=items.at(-1)?.sequence??0\n  w.state=state(item);w.offset=item?items.indexOf(item)+1:0\n  w.readMax=Math.max(w.readMax??0,now()-w.pollAt)\n  if(item)w.visibleAt??=now()\n }\n async function failure(w,host,sessionId){\n  finish(w,false)\n  const saved=pages.get(w)\n  if(!saved)return\n  let {p,target}=saved\n  try{\n   for(let k=1;k<=5&&p?.hasOlder&&p.window?.nextCursor;k++){\n    const h=await host.history({sessionId,direction:'before',cursor:p.window.nextCursor})\n    w.oldPages=k\n    if(!h.ok){w.oldState='refused';break}\n    p=h.page\n    const found=lookup(p.items,target)\n    w.oldState=state(found)\n    if(found)break\n   }\n  }catch{w.oldState='error'}\n }\n return globalThis.__acp9={data,now,begin,done,method,frame,receive,commit,wait,tick,finish,page,failure}\n})()")
+           }
+           fs.writeFileSync(file,lines.join('\n'))
+          }
+          const o='globalThis.__acp9'
+          const tick=s=>o+'.tick(w9);'+s
+          const end=s=>s+';'+o+'.finish(w9,true)}catch(error){await '+o+'.failure(w9,rig.host,HOST_TEST_SESSION);throw error}'
+          patch('src/main/acp/process/testing/acp-scripted-agent.test-support.ts',[[38,'this.frames.push',s=>s+';'+o+'?.frame(frame)']])
+          patch('src/main/acp/transport/acp-json-rpc-peer.ts',[[285,'const frame = parsed.data',s=>s+';'+o+'?.receive(frame)']])
+          patch('src/main/native-chat/agent-session-journal/journal-sql-store.ts',[[232,'this.acknowledged =',s=>s+';'+o+'?.commit()']])
+          patch(idle,[
+           [117,'await vi.waitFor',s=>'const w9='+o+'.wait('+o+'.method(method),index+1);try{'+s.replace('() => expect(frames(),','() => expect(('+o+'.tick(w9),frames()),')+';'+o+'.finish(w9,true)}catch(error){'+o+'.finish(w9,false);throw error}finally{w9.actual=frames().length}'],
+           [133,'const waitForItem',s=>s+" {const w9="+o+".wait(body.kind==='turn'?'turn':'tool');try{await ("],
+           [135,'const history =',s=>tick(s)+';'+o+'.page(w9,history,body)'],
+           [144,'})',s=>end(s+')')+'}']
+          ],'idle')
+          patch(restart,[
+           [386,'const sent = rig.send',s=>"const w9="+o+".wait('turn');"+s],
+           [390,'expect(await sent.result)',s=>s+';w9.sentAt=globalThis.__acp9.now()'],
+           [391,'await eventually',s=>'try{'+s],
+           [392,'const history =',s=>tick(s)+';'+o+".page(w9,history,{kind:'turn',userItemId:agentJournalSubmissionKey(sent.id)})"],
+           [407,'})',end]
+          ],'restart')
+          const metrics='expected actual start end lag polls gap pollAt commits ok size older low high offset readMax visibleAt oldPages sentAt'.split(' ')
+          const states='absent tool completed interrupted failed running pending cancelled other refused error passed prompt cancel turn stop rpcError scheduleLast'.split(' ')
+          const kind=x=>states.includes(x)?x:'unknown'
+          const num=x=>Number.isSafeInteger(x)&&x>=0&&x<1e8?x:0
+          const safeStats=w=>metrics.filter(k=>k in w).map(k=>k+'='+num(w[k])).join(' ')
+          let failed=false
+          for(const [chunk,group] of groups){
+           const report=path.join(tmp,'report-'+chunk+'.json'),out=path.join(tmp,'stats-'+chunk)
+           const fd=fs.openSync(path.join(tmp,'private-'+chunk+'.log'),'wx')
+           const result=spawnSync(process.execPath,['config/scripts/test-runtime/execution-policy/run-vitest.mjs','run',...group.names,...group.flags,'--reporter=json','--outputFile='+report],{env:{...process.env,OBS9:out},windowsHide:true,stdio:['ignore',fd,fd]})
+           fs.closeSync(fd)
+           emit('chunk='+chunk+' exit='+(result.status??'unavailable'))
+           if(result.status!==0)failed=true
+           const data=fs.existsSync(report)?JSON.parse(fs.readFileSync(report,'utf8')):null
+           if(!data?.success||data.testResults.length!==group.names.length)failed=true
+           const samples=[]
+           for(const file of group.names){
+            const tag=file===idle?'idle':'restart',expected=file===idle?3:10
+            const suite=data?.testResults.find(s=>s.name.replaceAll('\\','/').endsWith(file))
+            const rows=suite?.assertionResults??[]
+            const passed=rows.filter(a=>a.status==='passed').length
+            emit(tag+' selected='+rows.length+' passed='+passed+' failed='+rows.filter(a=>a.status==='failed').length+' expected='+expected+' source=vitest-json')
+            if(rows.length!==expected||passed!==expected)failed=true
+            for(const a of rows){
+             const line=origins.get(file).findIndex(s=>/^\s*it\(/.test(s)&&s.includes(a.title))+1
+             const text=(a.failureMessages??[]).join('\n').replace(/\x1b\[[0-9;]*m/g,'')
+             const lines=text.split(path.basename(file)+':').slice(1).map(x=>Number(x.match(/^(\d{1,5}):/)?.[1])).filter(x=>x>0&&x<=origins.get(file).length)
+             const codes=['AssertionError','TypeError','TestTimeoutError','TimeoutError','EBUSY','SQLITE_BUSY','ENOENT','EACCES','ENOTEMPTY']
+             emit(tag+' line='+line+' status='+kind(a.status)+' ms='+num(Math.round(a.duration))+' stack='+[...new Set(lines)].join(',')+' codes='+codes.filter(c=>text.includes(c)).join(','))
+            }
+            const cases=fs.existsSync(out+'.'+tag)?JSON.parse(fs.readFileSync(out+'.'+tag,'utf8')):[]
+            if(cases.length!==expected)failed=true
+            for(const c of cases){
+             samples.push({tag,...c})
+             const frames=c.frames.map(([m,t])=>kind(m)+'@'+num(t)).join(',')
+             emit(tag+' line='+num(c.line)+' peakDelayMs='+num(c.peak)+' commits='+num(c.commits)+' updates='+num(c.updates)+' arrivalsMs='+frames)
+             for(const [n,w] of c.waits.entries()){
+              emit(tag+' line='+num(c.line)+' round='+(n+1)+' kind='+kind(w.kind)+' result='+kind(w.status)+' target='+kind(w.state)+' old='+kind(w.oldState)+' '+safeStats(w))
+             }
+            }
+           }
+           const overlap=samples.some(x=>samples.some(y=>x.tag!==y.tag&&x.at<y.end&&y.at<x.end))
+           emit('chunk='+chunk+' cases='+samples.length+' observedCaseOverlap='+overlap)
+          }
+          if(failed)process.exitCode=1
+          JS
+          if test -f "$RUNNER_TEMP/safe9.txt"; then cat "$RUNNER_TEMP/safe9.txt"; fi
+          echo "Diagnosis exit $rc"
+          test "$(git rev-parse HEAD)" = "$CANDIDATE"
+          test "$(git rev-parse HEAD^{tree})" = "$EXPECTED_TREE"
+          exit "$rc"
