@@ -1,0 +1,93 @@
+name: Verify AllFeats 314 e2013
+on:
+  push:
+    branches: ['verify/af-314-e2013']
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    if: github.repository == 'Moyf/orca' && github.ref == 'refs/heads/verify/af-314-e2013'
+    runs-on: windows-2022
+    timeout-minutes: 240
+    env:
+      ORCA_BACKGROUND_LAUNCH: '1'
+      BASE: 822f479c1040e6e534018c9a62a35640fd69a00a
+      CANDIDATE: ed108b8db3f56c2ef871ea46574f82884350f5ef
+      EXPECTED_TREE: 5844e63bb66c113c94091d96848a99e62c129599
+    steps:
+      - name: Configure checkout on Windows
+        run: |
+          git config --global core.longpaths true
+          git config --global core.autocrlf false
+      - uses: actions/checkout@v6
+        with:
+          ref: ed108b8db3f56c2ef871ea46574f82884350f5ef
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Verify candidate identity and parents
+        shell: bash
+        run: |
+          set -euo pipefail
+          git show -s --format='%H %T %P %s' HEAD
+          test "$(git rev-parse HEAD)" = "$CANDIDATE"
+          test "$(git rev-parse HEAD^{tree})" = "$EXPECTED_TREE"
+          test "$(git show -s --format=%P HEAD)" = "e1eabf1eac480adccbf2cdf9011c89a69f2532a7 $BASE"
+          test "$(git merge-base HEAD "$BASE")" = "$BASE"
+          test ! -e .github/workflows/verify-af-314-e2013.yml
+      - uses: ./.github/actions/setup-pnpm
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '24'
+          package-manager-cache: false
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6
+        with:
+          bun-version-file: config/.bun-version
+      - name: Install pinned root dependencies
+        shell: bash
+        run: |
+          set -euo pipefail
+          node --version
+          pnpm --version
+          bun --version
+          test "$(node -p 'process.versions.node.split(".")[0]')" = 24
+          test "$(pnpm --version)" = 12.18.0
+          test "$(bun --version)" = 1.4.5
+          pnpm install --frozen-lockfile
+      - uses: ./.github/actions/install-mobile-dependencies
+      - name: Confirm both regression files are in the gate
+        shell: bash
+        run: |
+          set -euo pipefail
+          git diff --exit-code HEAD --
+          test -z "$(git ls-files --others --exclude-standard)"
+          node --input-type=module <<'JS'
+          import { readFileSync, readdirSync } from 'node:fs'
+          import { collectChangedFiles } from './config/scripts/preflight/changed-checks/check-changed-pass-cache.mjs'
+          import { splitUnitTestInputs } from './config/scripts/preflight/changed-checks/check-changed-selection.mjs'
+          import { buildTasks } from './config/scripts/preflight/changed-checks/check-changed.mjs'
+          const root = process.cwd()
+          const mergeBase = process.env.BASE
+          const files = collectChangedFiles(root, mergeBase)
+          const unitTests = splitUnitTestInputs(files, dir => readdirSync(dir || "."))
+          const selectionOnly = { typecheckProjects: [], unitTests, checks: [] }
+          const jobs = buildTasks(root, selectionOnly, { files, mergeBase, bun: () => 'bun', transitive: false })
+          const args = jobs.find(j => j.name === 'unit tests')?.groups.flat().flatMap(s => s.args ?? []) ?? []
+          for (const [path, title] of [
+            ['src/main/ipc/runtime-environments/teammate-view/teammate-view-paired-parity.test.ts', 'leaves normal paired-server connect, getStatus, call and subscribe byte-identical'],
+            ['src/main/ipc/workspace-cleanup/workspace-cleanup-git-evidence-budget.performance.test.ts', 'reads at most one budget of a 750-worktree fleet per pass']
+          ]) {
+            if (!args.includes(path) || !readFileSync(path, 'utf8').includes(title)) throw Error('Missing gate coverage: ' + path)
+            console.log('Selected:', path, title)
+          }
+          JS
+      - name: Run full changed checks
+        shell: bash
+        run: |
+          set -euo pipefail
+          pnpm check:changed --base=822f479c1040e6e534018c9a62a35640fd69a00a |& tee "$RUNNER_TEMP/gate.log"
+          grep -F '✓ unit tests (' "$RUNNER_TEMP/gate.log"
+          git diff --exit-code HEAD --
+          test "$(git rev-parse HEAD^{tree})" = "$EXPECTED_TREE"
+
