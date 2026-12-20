@@ -1,7 +1,13 @@
 import { foldedPath, placeGroup, forgetGroup, groupPath, toggleGroup } from './bot-folder-groups'
 import { importFolders } from './import-af-bot-folders'
 import { expect, it } from 'vitest'
-import { arrangeFolders, reorderFolder, deleteBotFolder, moveToFolder, readFolderLayout } from './bot-sidebar-folders'
+import {
+  arrangeFolders,
+  reorderFolder,
+  deleteBotFolder,
+  moveToFolder,
+  readFolderLayout
+} from './bot-sidebar-folders'
 
 it('keeps a disconnected host’s placement through a partial roster move and reload', () => {
   const saved = readFolderLayout(
