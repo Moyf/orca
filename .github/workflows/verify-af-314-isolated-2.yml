@@ -1,0 +1,237 @@
+name: AllFeats 314 isolated contracts
+on:
+  push:
+    branches: ['verify/af-314-isolated-2']
+
+permissions:
+  contents: read
+
+jobs:
+  contracts:
+    if: github.repository == 'Moyf/orca' && github.ref == 'refs/heads/verify/af-314-isolated-2'
+    runs-on: windows-2022
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - lane: candidate
+            revision: efb037b75afbee9bddd68a228ec52dba05c6500d
+            tree: a11b967e6aa8b2f65edb4a497191885f6185c340
+          - lane: diagnostics
+            revision: ed108b8db3f56c2ef871ea46574f82884350f5ef
+            tree: 5844e63bb66c113c94091d96848a99e62c129599
+    name: ${{ matrix.lane }}
+    env:
+      ORCA_BACKGROUND_LAUNCH: '1'
+      LANE: ${{ matrix.lane }}
+      REVISION: ${{ matrix.revision }}
+      EXPECTED_TREE: ${{ matrix.tree }}
+    steps:
+      - name: Configure Windows checkout
+        run: |
+          git config --global core.longpaths true
+          git config --global core.autocrlf false
+      - uses: actions/checkout@v6
+        with:
+          ref: ${{ matrix.revision }}
+          fetch-depth: 2
+          persist-credentials: false
+          show-progress: false
+      - name: Verify isolated source
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$REVISION"
+          test "$(git rev-parse HEAD^{tree})" = "$EXPECTED_TREE"
+          test ! -e .github/workflows/verify-af-314-isolated-2.yml
+          if [[ "$LANE" == candidate ]]; then
+            test "$(git show -s --format=%P HEAD)" = ed108b8db3f56c2ef871ea46574f82884350f5ef
+          fi
+      - uses: ./.github/actions/setup-pnpm
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '24'
+          package-manager-cache: false
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6
+        with:
+          bun-version-file: config/.bun-version
+      - name: Prepare pinned runtime
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(node -p 'process.versions.node.split(".")[0]')" = 24
+          test "$(pnpm --version)" = 12.18.0
+          test "$(bun --version)" = 1.4.5
+          pnpm install --frozen-lockfile > "$RUNNER_TEMP/root-install.log" 2>&1
+          (cd mobile && pnpm install --frozen-lockfile) > "$RUNNER_TEMP/mobile-install.log" 2>&1
+          node config/scripts/workspace-package-build/build-workspace-packages.mjs > "$RUNNER_TEMP/packages.log" 2>&1
+          node config/scripts/native-build/node-addons/ensure-native-runtime.mjs --runtime=node > "$RUNNER_TEMP/native.log" 2>&1
+          git diff --quiet HEAD --
+      - name: Run selected contracts and publish allowlisted observations only
+        shell: bash
+        run: |
+          set -euo pipefail
+          node --input-type=commonjs <<'JS'
+          (function hosted(){
+          const fs=require('node:fs'), path=require('node:path'), {spawnSync}=require('node:child_process')
+          const diag=process.env.LANE==='diagnostics'
+          const tmp=process.env.RUNNER_TEMP
+          const events=path.join(tmp,'events.tsv')
+          const report=path.join(tmp,'assertions.json')
+          const raw=path.join(tmp,'private.log')
+          const codes=['agent_launch_surface_unavailable','worker_agent_unavailable','invalid_params','internal_error','method_not_found','forbidden','not_found','unauthorized','agent_launch_failed','worker_start_failed','worker_start_unavailable','agent_unavailable','workspace_not_found','unsupported','invalid_request','permission_denied']
+          const tags=['no-rule-matched','bot-workspace','bot-storage-unverified','git-status-error','unpushed-commits','unknown-base','uncommitted-changes','merged','unchanged','dirty-files','ignored-files','delete','keep','TestTimeoutError','AssertionError','TypeError','ENOENT','EACCES','EPERM','EINVAL','ETIMEDOUT','EBUSY','TimeoutError','SQLITE_CORRUPT','hostMachine','readHostMachineWithin',...codes]
+          const emit=(msg)=>{console.log(msg);fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY,'- '+msg+'\n')}
+          function git(args,cwd=process.cwd()){
+           const r=spawnSync('git',args,{cwd,encoding:'utf8',windowsHide:true})
+           return r.status===0?r.stdout.trim():''
+          }
+          function instrument(){
+           for(const key of ['init.defaultBranch','core.autocrlf','core.longpaths','core.ignorecase','core.fsmonitor','core.symlinks','core.protectNTFS','commit.gpgsign']){
+           const value=git(['config','--get',key])
+           emit(key+' '+(!value?'unset':['main','master','true','false','input'].includes(value)?value:'other'))
+           }
+           for(const name of ['GIT_DIR','GIT_WORK_TREE','GIT_INDEX_FILE','GIT_CONFIG_COUNT','GIT_CONFIG_GLOBAL','GIT_CONFIG_SYSTEM','GIT_CONFIG_NOSYSTEM'])emit(name+' '+(name in process.env?'present':'absent'))
+           const helper='src/main/verify-isolated-observation.ts'
+           function record(event,value){
+             try{
+               const file=globalThis.__vitest_worker__?.filepath??''
+               const suite=['bot-auto-cleanup','bot-safety-holds','cleanup-progress','own-workspace-writes','focus-isolation'].find(s=>file.endsWith(s+'.test.ts'))??'other'
+               appendFileSync(process.env.ORCA_TRACE_SAFE,suite+'\t'+event+'\t'+value+'\n')
+             }catch{}
+           }
+           function classify(value){
+             const s=String(value?.message??value??'')
+             if(!s)return 'none'
+             if(/dubious ownership/i.test(s))return 'ownership'
+             if(/not a git repository/i.test(s))return 'not-repo'
+             if(/timeout|timed out/i.test(s))return 'timeout'
+             if(/abort|cancel/i.test(s))return 'aborted'
+             if(/permission|access denied/i.test(s))return 'permission'
+             if(/worker/i.test(s))return 'worker'
+             if(/truncated|incomplete|drain/i.test(s))return 'stream'
+             if(/index.lock/i.test(s))return 'index-lock'
+             if(/unknown option|unsupported option/i.test(s))return 'option'
+             if(/cannot spawn|spawn git/i.test(s))return 'spawn'
+             if(/not found|no such file/i.test(s))return 'missing'
+             return ['ENOENT','EACCES','EPERM','EINVAL','ETIMEDOUT','EBUSY'].find(x=>s.includes(x)||value?.code===x)??'other'
+           }
+           function reply(name,x){record(name,x?.ok?'ok':codes.includes(x?.error?.code)?x.error.code:'other');if(x?.error?.data?.reason==='not_installed')record(name,'not-installed')}
+           function match(a,b){
+             const norm=v=>String(v).replaceAll('\\','/').toLowerCase()
+             return b.includes(a)?'exact':b.some(v=>norm(a)===norm(v))?'folded':'missing'
+           }
+           function fixture(repo,wt){
+             try{
+              const list=execFileSync('git',['worktree','list','--porcelain','-z'],{cwd:repo,encoding:'utf8',windowsHide:true,stdio:['ignore','pipe','pipe']})
+              record('listing',match(wt,list.split('\0').filter(x=>x.startsWith('worktree ')).map(x=>x.slice(9))))
+              const head=readFileSync(join(repo,'.git','HEAD'),'utf8').trim()
+              record('repo-head',head==='ref: refs/heads/main'?'main':'other')
+             }catch(e){record('listing-error',classify(e))}
+           }
+           fs.writeFileSync(helper,`import { appendFileSync,readFileSync } from 'node:fs'
+          import {execFileSync} from 'node:child_process'
+          import {join} from 'node:path'
+          const codes=${JSON.stringify(codes)}
+          ${[record,classify,reply,match,fixture].map(f=>'export '+f.toString()).join('\n')}\n`)
+           function edit(file,pairs){
+           const p='src/main/'+file+'.ts'
+           let text=fs.readFileSync(p,'utf8').replaceAll('\r\n','\n')
+           for(const [a,b] of pairs){
+           if(text.split(a).length!==2)throw Error('anchor')
+           text=text.replace(a,()=>b)
+           }
+           const rel=path.relative(path.dirname(p),helper).replaceAll('\\','/').slice(0,-3)
+           fs.writeFileSync(p,`import * as meter from '${rel}'\n`+text)
+           }
+           const team='bots/team-share/', work='workspaces/cleanup/workspace-cleanup-', ipc='ipc/workspace-cleanup/workspace-cleanup-'
+           const worker='      ORCHESTRATION_CONTRACT_VERSION\n    )\n    const chat = await vi.waitFor('
+           edit(team+'teammate-own-workspace-writes.test',[[worker,worker.replace('    )\n','    ).then(x=>meter.reply("worker",x),e=>{meter.record("worker-rejection",meter.classify(e));throw e})\n')]])
+           const call='const reply = await send(deviceId, method, params, clientKind)'
+           edit(team+'teammate-tabs.test-support',[[call,call+`; if(method==='agent.launch'||!reply.ok) meter.reply(method==='agent.launch'?'launch':'call',reply)`]])
+           const push="git(repoPath, ['push', '-u', 'origin', 'main'])"
+           edit(work+'bot-git.test-support',[[push,push+`
+            const bare=git(remotePath,['symbolic-ref','--short','HEAD'])
+            meter.record('bare-head',bare==='main'?'main':bare==='master'?'master':'other')`]])
+           for(const [file,anchor] of [['bot-auto-cleanup',"git(repoPath, ['worktree', 'add', '-b', branch, worktreePath, 'main'])"],['bot-safety-holds',"git(repoPath, ['worktree', 'add', '-b', branch, worktreePath, 'main'])"],['progress',"git(repoPath, ['worktree', 'add', '-b', 'feature', worktreePath, 'main'])"]]){
+           edit(work+file+'.test',[[anchor,anchor+'\n  meter.fixture(repoPath,worktreePath)']])
+           }
+           const target='    for (const candidate of result.candidates) {'
+           edit(work+'run-evidence',[[target,`    for(const id of batch) meter.record('scan',meter.match(id,result.candidates.map(c=>c.worktreeId)))
+              meter.record('scan-errors',result.errors?.length?'present':'absent')
+          `+target],['      const freshSummary = freshSummaries[index]!',`      if(scanned.has(summary.worktreeId))meter.record('local-id',candidate?'exact':'missing')
+                const freshSummary = freshSummaries[index]!`]])
+           const route='const route = resolveWorkspaceCleanupWorktreeGitRoute(repoRoute, worktree, repo)'
+           const read='      signal\n    )\n  } catch (error) {\n    if (error instanceof WorkspaceCleanupScanCancelledError)'
+           const status='  if (status.upstreamStatus === undefined) {'
+           const merge='  const mergeField = merge ? { merge } : {}'
+           edit(ipc+'git-evidence',[
+           [route,route+`; meter.record('route',route.kind==='ssh'?'ssh':route.kind==='host-mismatch'?'mismatch':'local')`],
+           [read,read.replace('    if (error',`    meter.record('status-throw',meter.classify(error))\n    if (error`)],
+           [status,`  meter.record('status',status.upstreamStatus===undefined?'missing':'ok')
+            meter.record('read-error',meter.classify(status.readError))
+          `+status],
+           [merge,`  meter.record('merge',merge?isWorkspaceCleanupHeadLanded(merge)?'landed':'not-landed':'missing')\n`+merge]])
+           const timeout='      reject(new Error(message))'
+           edit(ipc+'scan-primitives',[[timeout,`      meter.record('timeout',/git status/i.test(message)?'status':/ref/i.test(message)?'refs':/worktree/i.test(message)?'worktree':/commit/i.test(message)?'commit':'other')\n`+timeout]])
+          }
+          const cases=diag?[
+           ['worker','teammate-own-workspace-writes',"keeps a teammate's chat worker in the Home, resting in their own workspace, held by its worker"],
+           ['focus','teammate-focus-isolation','moves no one else’s tab or window when a teammate opens a launched chat in a worker workspace'],
+           ['clean','workspace-cleanup-bot-auto-cleanup','qualifies clean no-change and closed-pushed bot workers while excluding human and handed-over worktrees'],
+           ['settled','workspace-cleanup-bot-auto-cleanup','removes 8-day settled unmerged and ignored-only bot worktrees while keeping branches, detached commits, edits, and late recheck mutations'],
+           ['recheck','workspace-cleanup-bot-auto-cleanup','rechecks bot work before removal with no change'],
+           ['safety2','workspace-cleanup-bot-safety-holds','Safety #2: never bypasses fail-closed protections for shared-folder members on SQLITE_CORRUPT'],
+           ['safety4','workspace-cleanup-bot-safety-holds','Safety #4: unfinished bot automations block general merged cleanup even with no live agent row'],
+           ['save','workspace-cleanup-progress','durably saves the new rules before deleting only the confirmed workspace'],
+           ['dirty','workspace-cleanup-progress','never removes a dirty workspace that a saved answer calls clean']
+          ]:[
+           ['pair','teammate-view-paired-parity','leaves normal paired-server connect, getStatus, call and subscribe byte-identical'],
+           ['launch','teammate-own-workspace-writes',"launches a teammate's chat agent in the Home in their own workspace, never the owner's"]
+          ]
+          function run(){
+           if(diag)instrument()
+           const files=[...new Set(cases.map(([,f])=>'src/main/'+(f.startsWith('workspace')?'workspaces/cleanup/':f.includes('paired-parity')?'ipc/runtime-environments/teammate-view/':'bots/team-share/')+f+'.test.ts'))]
+           const pattern='('+cases.map(([,f,title])=>title.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')).join('|')+')$'
+           const fd=fs.openSync(raw,'w')
+           const r=spawnSync(process.execPath,['config/scripts/test-runtime/execution-policy/run-vitest.mjs','run','--config','config/vitest.config.ts',...files,'--maxWorkers=1','--testNamePattern',pattern,'--reporter=json','--outputFile='+report],{env:{...process.env,ORCA_TRACE_SAFE:events},windowsHide:true,stdio:['ignore',fd,fd]})
+           fs.closeSync(fd)
+           emit('Vitest exit '+(Number.isInteger(r.status)?r.status:'unavailable'))
+           let failed=r.status!==0
+           if(diag){
+           const kinds=['worker','worker-rejection','launch','call','listing','listing-error','repo-head','bare-head','scan','scan-errors','local-id','route','status','read-error','status-throw','merge','timeout']
+           const values=['ok','not-installed','main','master','other','exact','folded','missing','present','absent','ssh','mismatch','local','landed','not-landed','status','refs','commit','worktree','none','ownership','not-repo','timeout','aborted','permission','worker','stream','index-lock','option','spawn',...codes,...tags]
+           const totals=new Map()
+           for(const line of (fs.existsSync(events)?fs.readFileSync(events,'utf8'):'').split(/\r?\n/)){
+           const [suite,key,val]=line.split('\t')
+           if(!['bot-auto-cleanup','bot-safety-holds','cleanup-progress','own-workspace-writes','focus-isolation','other'].includes(suite))continue
+           if(!kinds.includes(key)||!values.includes(val))continue
+           const k=suite+' '+key+'='+val
+           totals.set(k,(totals.get(k)??0)+1)
+           }
+           for(const [k,count] of totals)emit(k+' count='+count)
+           if(!totals.size)failed=true
+           }
+           const data=JSON.parse(fs.readFileSync(report,'utf8'))
+           const rows=data.testResults.flatMap(s=>s.assertionResults.filter(a=>!['skipped','pending','todo'].includes(a.status)))
+           if(rows.length!==cases.length)failed=true
+           for(const [id,f,title] of cases){
+           const a=rows.find(x=>x.title===title)
+           const status=['passed','failed'].includes(a?.status)?a.status:'missing'
+           if(status!=='passed')failed=true
+           const text=(a?.failureMessages??[]).join('\n')
+           const matches=tags.filter(t=>text.includes(t))
+           const sides=['-','+'].map(sign=>{
+            const lines=text.split('\n').filter(line=>line.trimStart().startsWith(sign)).join('\n')
+            return tags.filter(t=>lines.includes(t)).join(',')
+           })
+           const line=text.match(/\.test\.ts:(\d{1,5}):\d+/)?.[1]
+           const length=text.match(/length of (\d{1,3}) but got \+?(\d{1,3})/)
+           emit(id+' '+status+' ms='+Math.round(Number(a?.duration??0))+' line='+(line??'-')+' markers='+matches.join(',')+' expected='+sides[0]+' received='+sides[1]+(length?' expected-count='+length[1]+' actual-count='+length[2]:''))
+           }
+           if(failed)process.exitCode=1
+          }
+          try{run()}catch{console.log('Isolated observation or report unavailable');process.exitCode=1}
+          })()
+          JS
