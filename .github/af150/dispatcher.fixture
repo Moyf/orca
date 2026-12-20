@@ -1,0 +1,55 @@
+import { it, expect } from 'vitest'
+import { RpcDispatcher } from '../dispatcher'
+import { BOT_SIDEBAR_FOLDER_METHODS } from './bots-sidebar-folders'
+import { BOT_LIST_METHOD } from './bots-list'
+import { setRuntimeDesktopSurface } from '../../construction/runtime-desktop-surface'
+import { guardDesktopSurface } from '../../client/events/window-relay-guard'
+import { denyRpcMethodForCaller } from '../callers/rpc-caller-scope'
+
+it('AF150: dispatch owner and phone reads, refuse teammates, require an acknowledged main window', async () => {
+  const runtime = {
+    getRuntimeId: () => 'test-host',
+    servesWithoutWindow: () => false,
+    getUIState: () => ({ botSidebarFolders: { folders: [{ id: 'stale' }] } }),
+    getWebhooks: () => null,
+    getConnectorCloud: () => null,
+    bots: { listing: () => ({ bots: [], botsEnabled: true }) }
+  }
+  const dispatcher = new RpcDispatcher({ runtime, methods: [BOT_LIST_METHOD, ...BOT_SIDEBAR_FOLDER_METHODS] })
+  function call(method, params, callerScope = { kind: 'owner' }) {
+    return dispatcher.dispatch({ id: 'af150', authToken: '', method, params }, { callerScope })
+  }
+  const phone = {kind:'mobile'}
+  const shared = {kind:'bot-share',botId:'a',accountId:'sample'}
+  for(const {name,permission,share} of BOT_SIDEBAR_FOLDER_METHODS){
+    expect(denyRpcMethodForCaller(phone,name,permission,share)).toBeNull()
+    for(const scope of [shared,{...shared,workspaceTier:true}]){
+      expect(denyRpcMethodForCaller(scope,name,permission,share)).not.toBeNull()
+    }
+  }
+  setRuntimeDesktopSurface(null)
+  try {
+    expect(await call('bots.folders.create',{name:'No window'})).toMatchObject({ok:false})
+    const offline=await call('bots.list',{},phone)
+    expect(offline.ok).toBe(true)
+    expect(offline.result.botSidebarFolders).toBeUndefined()
+    const snapshot={folders:[{id:'new',name:'New',parentId:null}],placements:{'peer/a':'new'},groupParents:{}}
+    const seen=[]
+    setRuntimeDesktopSurface(guardDesktopSurface({
+      windowIdOfKey:key=>key==='main'?17:null,
+      hasLiveRenderer:id=>id===17,
+      requestRenderer:async(id,req)=>{
+        seen.push([id,req.channel,req.payload.operation.kind])
+        return req.payload.operation.kind==='list'
+          ? {requestId:'reply',result:{botSidebarFolders:snapshot}}
+          : {requestId:'reply'}
+      }
+    },{heldPty:()=>false,heldPage:()=>false}))
+    expect(await call('bots.folders.list',{})).toMatchObject({ok:true,result:{botSidebarFolders:snapshot}})
+    expect(await call('bots.list',{},phone)).toMatchObject({ok:true,result:{botSidebarFolders:snapshot}})
+    expect(await call('bots.folders.delete',{folderId:'new'})).toMatchObject({ok:false})
+    expect(seen).toEqual([[17,'bots:folderRequest','list'],[17,'bots:folderRequest','list'],[17,'bots:folderRequest','delete']])
+  } finally {
+    setRuntimeDesktopSurface(null)
+  }
+})

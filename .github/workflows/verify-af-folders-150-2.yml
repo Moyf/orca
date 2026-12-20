@@ -1,0 +1,124 @@
+name: Verify AllFeats folders 150-2
+on:
+  push:
+    branches: ['verify/af-folders-150-2']
+
+permissions:
+  contents: read
+
+jobs:
+  full:
+    if: github.repository == 'Moyf/orca' && github.ref == 'refs/heads/verify/af-folders-150-2'
+    runs-on: windows-2022
+    timeout-minutes: 240
+    env:
+      ORCA_BACKGROUND_LAUNCH: '1'
+      BASE: 4ef129bdc95b7ed84f0317617cdece00b9a7baed
+      PREVIOUS: 09c3a3bdaf998423292d4b13ec85158dd73e7e16
+      CANDIDATE: e7cb84e456fe1ef0578485d18d54762343696dc9
+    steps:
+      - name: Configure checkout on Windows
+        run: |
+          git config --global core.longpaths true
+          git config --global core.autocrlf false
+      - uses: actions/checkout@v6
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Confirm isolated verification commit
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD~1)" = "$CANDIDATE"
+          test "$(git rev-parse HEAD~2)" = "$PREVIOUS"
+          test "$(git rev-parse HEAD~3)" = "$BASE"
+          test -z "$(git diff --name-only "$CANDIDATE" HEAD -- src mobile package.json pnpm-lock.yaml)"
+      - uses: ./.github/actions/setup-pnpm
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '24'
+          package-manager-cache: false
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6
+        with:
+          bun-version-file: config/.bun-version
+      - name: Install pinned root dependencies
+        shell: bash
+        run: |
+          set -euo pipefail
+          node --version
+          pnpm --version
+          bun --version
+          test "$(node -p 'process.versions.node.split(".")[0]')" = 24
+          test "$(pnpm --version)" = 12.18.0
+          test "$(bun --version)" = 1.4.5
+          pnpm install --frozen-lockfile > "$RUNNER_TEMP/root-install.log" 2>&1 || { tail -70 "$RUNNER_TEMP/root-install.log"; exit 1; }
+      - uses: ./.github/actions/install-mobile-dependencies
+      - name: RPC dispatcher and mobile listing with a synthetic desktop response
+        shell: bash
+        run: |
+          set -euo pipefail
+          file=src/main/runtime/rpc/methods/af150-hosted.test.ts
+          test ! -e "$file"
+          cp .github/af150/dispatcher.fixture "$file"
+          trap 'rm -f "$file"' EXIT
+          pnpm test "$file" --maxWorkers=1
+      - name: Hidden Electron RPC handlers, migration, rollback, two windows and restart
+        if: "!cancelled()"
+        timeout-minutes: 10
+        shell: bash
+        run: |
+          set -euo pipefail
+          node -e "require('electron')" || node node_modules/electron/install.js
+          node .github/af150/smoke.mjs
+      - name: Generate locale catalogs on the runner
+        if: "!cancelled()"
+        shell: bash
+        run: |
+          set -euo pipefail
+          node .github/af150/catalog.mjs
+          pnpm run sync:localization-runtime-catalog
+      - name: Select the integration tree without CI fixtures
+        if: "!cancelled()"
+        shell: bash
+        run: |
+          set -euo pipefail
+          git switch --detach "$CANDIDATE"
+          test "$(git rev-parse HEAD)" = "$CANDIDATE"
+          git diff --name-only --diff-filter=AM -z "$BASE" "$CANDIDATE" -- src | xargs -0 pnpm exec oxfmt --write
+          git diff --name-only -z -- src/renderer/src/i18n | xargs -0 -r pnpm exec oxfmt --write
+          git diff --binary --output="$RUNNER_TEMP/generated.patch" HEAD -- src
+          git add -u -- src
+          git diff --cached --check
+          git write-tree | tee "$RUNNER_TEMP/verified-tree.txt"
+          git diff --cached --stat
+      - name: Target folder persistence, host isolation and compact mode
+        if: "!cancelled()"
+        shell: bash
+        run: |
+          set -euo pipefail
+          pnpm test src/main/runtime/client/events/window-relay-guard.test.ts src/renderer/src/components/bots/bot-sidebar-folders.test.ts src/renderer/src/components/bots/use-bot-collapse-all.test.tsx src/shared/bots/bot-sidebar-folder-rows.test.ts --maxWorkers=1
+      - name: Candidate changed checks
+        if: "!cancelled()"
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$CANDIDATE"
+          rc=0
+          pnpm check:changed --base="$BASE" --maxWorkers=1 > "$RUNNER_TEMP/gate.log" 2>&1 || rc=$?
+          tail -180 "$RUNNER_TEMP/gate.log"
+          exit "$rc"
+      - name: Build desktop main, preload and renderer without packaging
+        if: "!cancelled()"
+        shell: bash
+        run: |
+          set -euo pipefail
+          pnpm run build:electron-vite > "$RUNNER_TEMP/build.log" 2>&1 || { tail -100 "$RUNNER_TEMP/build.log"; exit 1; }
+      - uses: actions/upload-artifact@v4
+        if: "!cancelled()"
+        with:
+          name: af150-checks-2
+          path: |
+            ${{ runner.temp }}/gate.log
+            ${{ runner.temp }}/generated.patch
+            ${{ runner.temp }}/verified-tree.txt
+          retention-days: 3
