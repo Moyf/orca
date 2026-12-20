@@ -337,6 +337,7 @@ export abstract class OrcaRuntimeWithBots extends OrcaRuntimeWithBotTeamShare {
   }
 
   notifyBotsChanged = (scope: BotChangeScope = {}): void => this.botChangeNotices.changed(scope)
+  readonly notifyBotFoldersChanged = (): void => this.botChangeNotices.foldersChanged()
   readonly notifySharedBotsChanged = (): void => this.emitBotsChanged({ kinds: ['bot'] })
   private emitBotsChanged(scope: BotChangeScope): void {
     this.notifier?.botsChanged?.(scope)
