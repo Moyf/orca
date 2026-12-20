@@ -1,8 +1,8 @@
+import { useAppStoreKey, useAppStoreFields } from '@/store/use-app-store-keys'
 import { useMemo } from 'react'
 import { selectActiveBotGroupRoomId } from '@/lib/bot-group-catalog'
 import { useBotHomeWorkspaces } from '@/lib/bot-catalog'
 import { useWindowOwnershipIndex } from '@/lib/workspace/ownership/window-ownership-index'
-import { useAppStore } from '@/store'
 import { physicalWorkspaceOf } from '../../../../shared/workspace/identity/person-workspace-key'
 import type { BotWindowClaim } from '../../../../shared/window-ownership/window-claims'
 import {
@@ -25,6 +25,7 @@ import {
   summarizeBotPreview
 } from '../../../../shared/bots/bot-collapsed-preview'
 import { getBotSidebarGroupEndIndices } from '../../../../shared/bots/bot-sidebar-folder-rows'
+
 import { collectUnresolvedBotWindowClaims, useBotWindowScopedLists } from './bot-window-scope'
 import { summarizeBotSidebarFolders } from './bot-sidebar-folder-summary'
 
@@ -33,20 +34,30 @@ export function useBotSidebarModel(
   tabScoped = false,
   scopedClaims?: readonly BotWindowClaim[]
 ) {
-  const activeWorkspaceId = useAppStore((s) =>
-    s.activeView === 'tasks' ||
-    s.activeView === 'activity' ||
-    selectActiveBotGroupRoomId(s) !== null
-      ? null
-      : getActiveSidebarWorkspaceId(s.activeWorkspaceKey, s.activeWorktreeId)
+  const activeRoomId = useAppStoreFields(
+    [
+      'activeView',
+      'activeWorkspaceKey',
+      'activeWorktreeId',
+      'activeGroupIdByWorktree',
+      'groupsByWorktree',
+      'unifiedTabsByWorktree'
+    ],
+    selectActiveBotGroupRoomId
+  )
+  const activeWorkspaceId = useAppStoreFields(
+    ['activeView', 'activeWorkspaceKey', 'activeWorktreeId'],
+    (s) =>
+      s.activeView === 'tasks' || s.activeView === 'activity' || activeRoomId !== null
+        ? null
+        : getActiveSidebarWorkspaceId(s.activeWorkspaceKey, s.activeWorktreeId)
   )
   const activeBotMatchWorkspaceId =
     tabScoped && activeWorkspaceId ? physicalWorkspaceOf(activeWorkspaceId) : activeWorkspaceId
   const { windowClaims, allBots, bots, groups, primaryBotId, primaryHostId, offlineStripDown } =
     useBotWindowScopedLists(windowScoped, scopedClaims)
   const folderWorkspaces = useBotHomeWorkspaces(bots, groups)
-  const botSidebarFolders = useAppStore((s) => s.botSidebarFolders)
-  const activeRoomId = useAppStore(selectActiveBotGroupRoomId)
+  const botSidebarFolders = useAppStoreKey('botSidebarFolders')
   const activeGroup = activeRoomId ? findBotGroupRoom(groups, activeRoomId)?.group : undefined
   const activeGroupId = activeGroup ? botSidebarEntryKey(activeGroup) : null
   // Bots and groups share one list and one order; the folded header shows bots only.

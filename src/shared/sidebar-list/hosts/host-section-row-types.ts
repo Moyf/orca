@@ -26,6 +26,7 @@ export type HostHeaderRow = {
   connectionStatus?: SshConnectionStatus
   mark?: HostMarkAppearance
   collapsed: boolean
+  collapsedHeaderKeys?: readonly string[]
   count: number
 }
 

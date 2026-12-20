@@ -1,6 +1,5 @@
 import { structuredAgentLabel } from '@/lib/agent-session/launch/structured-agent-session-launch-label'
 import type { NativeChatHarnessSwitchControl } from '../structured/use-native-chat-harness-switch'
-import { isInlineHarnessOptionRow } from './native-chat-harness-switcher-options'
 import { Button } from '@/components/ui/button'
 import { useTranslate } from '@/i18n/use-translate'
 import type {
@@ -128,5 +127,13 @@ export function NativeChatModelOptionsPanel({
         />
       ) : null}
     </>
+  )
+}
+
+function isInlineHarnessOptionRow(descriptor: SessionOptionDescriptor): boolean {
+  return (
+    (descriptor.category === 'thought_level' && descriptor.kind.type === 'select') ||
+    descriptor.id === 'fastMode' ||
+    descriptor.id === 'serviceTier'
   )
 }

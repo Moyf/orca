@@ -1,3 +1,4 @@
+import { useAppStoreKey } from '@/store/use-app-store-keys'
 import { appStoreActions } from '@/store/actions'
 import React, { useState } from 'react'
 import { Sparkles } from 'lucide-react'
@@ -13,7 +14,6 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { ColorPicker } from '@/components/ui/color-picker'
-import { useAppStore } from '@/store'
 import { useTranslate } from '@/i18n/use-translate'
 import { cn } from '@/lib/class-names'
 import type { ExecutionHostId } from '../../../../../shared/execution-host/execution-host'
@@ -66,7 +66,7 @@ function HostMarkDialogContent({
   label: string
 }): React.JSX.Element {
   const t = useTranslate()
-  const settings = useAppStore((s) => s.settings)
+  const settings = useAppStoreKey('settings')
   const updateSettings = appStoreActions.updateSettings
   const autoColor = useHostAutoMarkColor(hostId) ?? DEFAULT_REPO_BADGE_COLOR
   const resolvedMonogram = useHostMarkAppearances().get(hostId)?.monogram ?? '?'

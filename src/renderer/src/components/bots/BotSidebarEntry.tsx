@@ -5,6 +5,7 @@ import { AttachedWorktreeCards } from '@/components/sidebar/AttachedWorktreeCard
 import { useTranslate } from '@/i18n/use-translate'
 import { cn } from '@/lib/class-names'
 import { useAppStore } from '@/store'
+import { useAppStoreKey, useAppStoreFields } from '@/store/use-app-store-keys'
 import { selectDrawsNewWorktreeCards } from '@/store/appearance/worktree-card-style'
 import type { Bot } from '../../../../shared/bot-types'
 import type { Worktree } from '../../../../shared/worktree/types'
@@ -61,6 +62,7 @@ export type BotSidebarEntryDrag = {
 
 export { useBotSidebarEntryWorkspaces }
 
+/** A bot's row with the workspaces its workers made, one Compact line each under the bot's avatar. */
 export function BotSidebarEntry({
   bot,
   home,
@@ -69,6 +71,7 @@ export function BotSidebarEntry({
   drag,
   selected = false,
   selectedEntryKeys,
+  rowRef,
   beginRename = false,
   onBeginRenameConsumed,
   onNewFolder,
@@ -84,6 +87,7 @@ export function BotSidebarEntry({
   drag?: BotSidebarEntryDrag
   selected?: boolean
   selectedEntryKeys?: readonly string[]
+  rowRef?: React.Ref<HTMLDivElement>
   beginRename?: boolean
   onBeginRenameConsumed?: () => void
   onNewFolder?: (entryKeys: readonly string[]) => void
@@ -99,14 +103,19 @@ export function BotSidebarEntry({
   const windowMarkerKey = getSidebarWorkspaceMarkerWindowKey(homeKey, bot.hostId, ownershipIndex)
   const frameDrag = drag && offline ? { ...drag, onPointerDown: ignorePointerDown } : drag
   const groupKey = getLineageGroupKey(homeKey)
-  const foldedInStore = useAppStore((s) => s.collapsedGroups.has(groupKey))
+  const foldedInStore = useAppStoreKey('collapsedGroups', (collapsedGroups) =>
+    collapsedGroups.has(groupKey)
+  )
   const folded = alwaysExpanded ? false : foldedInStore
   const toggleCollapsedGroup = appStoreActions.toggleCollapsedGroup
-  const newCardStyle = useAppStore(selectDrawsNewWorktreeCards)
+  const newCardStyle = useAppStoreFields(
+    ['settings', 'worktreeCardsIntroChoice'],
+    selectDrawsNewWorktreeCards
+  )
   const { ordered, workspaces, lineageChildrenByParentIdentity, activeLine } =
     useBotSidebarEntryWorkspaces(bot, home, ignoreSleepingWorkers)
   const hideChats =
-    useAppStore((s) => shouldHideBotSidebarChats(s.botSidebarView)) && !alwaysExpanded
+    useAppStoreKey('botSidebarView', (value) => shouldHideBotSidebarChats(value)) && !alwaysExpanded
   // The fold lists every worker; its counts are the viewer's own work alone.
   const statusWorkspaces = useBotStatusWorkers(windowMarkerKey ? null : bot, workspaces)
   const workspaceIds = useMemo(
@@ -128,7 +137,10 @@ export function BotSidebarEntry({
   const lineLive = useBotLineLive(statuses)
   const activeLineId = activeLine?.id ?? null
   // Its project lists the line too while Hide bot workspaces is off, so only unfold when the bot is its sole listing.
-  const listedOnlyHere = useAppStore((s) => s.hideBotCreatedWorkspaces !== false)
+  const listedOnlyHere = useAppStoreKey(
+    'hideBotCreatedWorkspaces',
+    (hideBotCreatedWorkspaces) => hideBotCreatedWorkspaces !== false
+  )
   useEffect(() => {
     if (windowMarkerKey) {
       return
@@ -147,7 +159,7 @@ export function BotSidebarEntry({
   }, [activeLineId, groupKey, hideChats, listedOnlyHere, toggleCollapsedGroup, windowMarkerKey])
   useBotsRevealSettle(entryKey, hideChats)
   return (
-    <BotSidebarDragFrame id={botSidebarEntryKey(bot)} drag={frameDrag}>
+    <BotSidebarDragFrame id={entryKey} drag={frameDrag} rowRef={rowRef}>
       <BotRow
         bot={bot}
         home={home}
@@ -350,14 +362,17 @@ function ignorePointerDown(): void {}
 export function BotSidebarDragFrame({
   id,
   drag,
+  rowRef,
   children
 }: {
   id: string
+  rowRef?: React.Ref<HTMLDivElement>
   drag: BotSidebarEntryDrag | undefined
   children: React.ReactNode
 }): React.JSX.Element {
   return (
     <div
+      ref={rowRef}
       className={cn(
         'flex flex-col',
         drag?.dragging &&

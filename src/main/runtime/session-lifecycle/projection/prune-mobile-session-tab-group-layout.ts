@@ -1,5 +1,4 @@
 import { structuredConversationIsSideChat } from '../../session-tabs/chat/structured-conversation-side-chat'
-import { windowStatusReplicaPool } from '../../session-graph/window-status-replica-pool'
 import {
   collectReturnedSessionTabIds,
   sanitizeMobileSessionTabGroups
@@ -47,6 +46,7 @@ import {
   hostMobileTerminalTheme,
   notifyHostMobileTerminalThemeSnapshots
 } from './host-mobile-terminal-theme'
+import { createLazyRuntimeBrowserEngineSessionTabsReader } from '../../browser/installation/runtime-browser-commands-factory'
 
 export abstract class OrcaRuntimeWithPruneMobileSessionTabGroupLayout extends OrcaRuntimeWithSavedConversationTitlePublication {
   private readonly hostMobileTerminalTheme = hostMobileTerminalTheme(this.store, () =>
@@ -172,16 +172,16 @@ export abstract class OrcaRuntimeWithPruneMobileSessionTabGroupLayout extends Or
   ): RuntimeMobileSessionProjectionHost {
     const resolvedPtyLookup = ptyLookup ?? this.createPtyLookup()
     const mainWrites = this.captureMainOwnership()
+    const engineTabs = createLazyRuntimeBrowserEngineSessionTabsReader()
     return {
-      getRendererStatus: (paneKey) =>
-        this.authoritativeWindowId ? windowStatusReplicaPool(this).get(paneKey) : undefined,
+      getRendererStatus: (paneKey) => this.mobileRendererStatus(paneKey),
       tabs: this.tabs,
       leaves: this.leaves,
       ptysById: this.ptysById,
       getPtyAvailability: (ptyId) => this.ptyController?.getPtyAvailability?.(ptyId) ?? null,
       isSessionTitlePublisher: (worktreeId, surfaceId) =>
         this.isSessionTitlePublisher(worktreeId, surfaceId, mainWrites(worktreeId)),
-      getLiveBrowserTabs: (worktreeId) => this.getListedBrowserTabsByPageId(worktreeId),
+      getLiveBrowserTabs: (worktreeId) => this.getListedBrowserTabsByPageId(worktreeId, engineTabs),
       isRendererOwnedMobileBrowserTab: (...args) => this.isRendererOwnedMobileBrowserTab(...args),
       getProviderSessionRows: (paneKey) => this.getAgentProviderSessionRowsForPaneFn?.(paneKey),
       getProviderSessionSnapshot: () => this.getAgentProviderSessionSnapshotFn?.() ?? [],
@@ -192,6 +192,8 @@ export abstract class OrcaRuntimeWithPruneMobileSessionTabGroupLayout extends Or
       getRetainedStatus: (paneKey, pty, tab, getRows) =>
         this.getFreshRetainedAgentStatusForMobileTab(paneKey, pty, tab, getRows),
       getTrackedTitle: (ptyId) => this.getUnpersistedTrackedTitleForPty(ptyId),
+      getUntypedLaunchSessionOptions: (pty) =>
+        this.terminalRunFacts.readUntypedLaunchSessionOptions(pty.ptyId, pty.incarnationId),
       getTitleDisplayClear: (ptyId) => this.getPtyTitleDisplayClear(ptyId),
       issuePtyHandle: (pty) => this.issuePtyHandle(pty),
       recordPty: (ptyId, worktreeId, state) => {

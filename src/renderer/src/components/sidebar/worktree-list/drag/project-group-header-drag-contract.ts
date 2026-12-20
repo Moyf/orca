@@ -35,6 +35,7 @@ export type UseProjectGroupHeaderDragArgs = RootProjectHeaderDrag & {
   floatingPreview?: boolean
   /** Cross-folder drops need a source even when it is the only row in its bucket. */
   allowSingleItemDrag?: boolean
+  onWindowDrop?: (event: globalThis.PointerEvent, groupId: string) => boolean
 }
 
 export type ProjectGroupHeaderDragController = {

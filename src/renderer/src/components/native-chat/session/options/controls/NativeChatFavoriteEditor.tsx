@@ -15,7 +15,11 @@ import type { SessionOptionSelectChoice } from '../../../../../../../shared/nati
 import { nativeChatSessionChoiceLabel } from '../../../../../../../shared/native-chat/input/session-options/native-chat-session-option-labels'
 import { sayNativeChatSessionOptionTranslated as say } from './native-chat-session-option-labels-text'
 import { NativeChatEffortControl, NativeChatNoEffortSlider } from './NativeChatEffortControl'
-import type { NativeChatModelPreset } from './native-chat-model-presets'
+import {
+  presetSpeedChoices,
+  presetSpeedLabel,
+  type NativeChatModelPreset
+} from './native-chat-model-presets'
 
 export function NativeChatFavoriteEditor(props: {
   initial: NativeChatModelPreset
@@ -29,6 +33,11 @@ export function NativeChatFavoriteEditor(props: {
   const [modelId, setModelId] = useState(props.initial.model)
   const [effortId, setEffortId] = useState(props.initial.effort ?? '')
   const model = props.models.find((entry) => entry.value === modelId)
+  const [speed, setSpeed] = useState(props.initial.speed)
+  const speeds = presetSpeedChoices(model?.modelSpeed)
+  const selectedSpeed = speeds.find(
+    (choice) => choice.id === speed?.id && choice.value === speed.value
+  )
   const levels = model?.modelEffort?.choices ?? []
   const effort = levels.find((entry) => entry.value === effortId)
   const effortDescriptor = {
@@ -47,6 +56,7 @@ export function NativeChatFavoriteEditor(props: {
       return
     }
     setModelId(value)
+    setSpeed(value === props.initial.model ? props.initial.speed : undefined)
     const choices = next.modelEffort?.choices ?? []
     if (!choices.some((entry) => entry.value === effortId)) {
       setEffortId(next.modelEffort?.defaultValue ?? '')
@@ -65,9 +75,7 @@ export function NativeChatFavoriteEditor(props: {
             model: model.value,
             modelLabel: model.label,
             ...(effort ? { effort: effort.value, effortLabel: effort.label } : {}),
-            ...(model.value === props.initial.model && props.initial.speed
-              ? { speed: props.initial.speed }
-              : {})
+            ...(selectedSpeed ? { speed: selectedSpeed } : {})
           },
           name.trim()
         )
@@ -134,6 +142,31 @@ export function NativeChatFavoriteEditor(props: {
       ) : (
         <NativeChatNoEffortSlider />
       )}
+      {speeds.length > 0 ? (
+        <div className="grid gap-2">
+          <Label htmlFor={`${id}-speed`}>{say('speed')}</Label>
+          <Select
+            value={selectedSpeed ? String(selectedSpeed.value) : '__default__'}
+            onValueChange={(value) =>
+              setSpeed(speeds.find((choice) => String(choice.value) === value))
+            }
+          >
+            <SelectTrigger id={`${id}-speed`}>
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="__default__">
+                {t('components.native-chat.modelPresets.keepEffort', 'Keep session setting')}
+              </SelectItem>
+              {speeds.map((choice) => (
+                <SelectItem key={String(choice.value)} value={String(choice.value)}>
+                  {presetSpeedLabel(choice)}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </div>
+      ) : null}
       <DialogFooter>
         <Button type="button" variant="outline" onClick={props.onCancel}>
           {t('common.cancel', 'Cancel')}

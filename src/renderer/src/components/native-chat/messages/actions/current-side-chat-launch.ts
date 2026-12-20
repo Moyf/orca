@@ -1,3 +1,4 @@
+import { subscribeAppStoreKeys } from '@/store/use-app-store-keys'
 import { isTuiAgent } from '../../../../../../shared/agent-launch/catalog/tui-agent-config'
 import { afterPendingEntityTabs } from '@/runtime/workspace-layout/intents/layout-owner-pending-tabs'
 import { useAppStore } from '@/store'
@@ -117,7 +118,8 @@ export function groupCurrentSideChats(worktreeId: string): void {
     unsubscribe()
     grouping.delete(worktreeId)
   }
-  const unsubscribe = useAppStore.subscribe((next) => {
+  const unsubscribe = subscribeAppStoreKeys(['activeWorktreeId', 'unifiedTabsByWorktree'], () => {
+    const next = useAppStore.getState()
     const moved = next.unifiedTabsByWorktree[worktreeId]?.find((tab) => tab.id === source.id)
     if (!moved || next.activeWorktreeId !== worktreeId) {
       finish()

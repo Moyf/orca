@@ -135,7 +135,7 @@ describe('worker-composed Git env recipe', () => {
     })
     const { gitStreamStdout } = await import('../git-stream-stdout')
     await gitStreamStdout(['status'], {
-      cwd: process.cwd(),
+      cwd: '/repo',
       wslDistro: 'Ubuntu',
       optionalLocksDisabled: true,
       onStdout: () => {}

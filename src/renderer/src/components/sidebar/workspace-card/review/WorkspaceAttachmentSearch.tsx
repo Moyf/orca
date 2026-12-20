@@ -1,3 +1,4 @@
+import { useAppStoreKey } from '@/store/use-app-store-keys'
 import React, { useCallback, useId, useMemo, useState } from 'react'
 import { ChevronDown, Loader2, Plus, X } from 'lucide-react'
 import { Button } from '@/components/ui/button'
@@ -10,7 +11,6 @@ import {
   DropdownMenuTrigger
 } from '@/components/ui/dropdown-menu'
 import { useTranslate } from '@/i18n/use-translate'
-import { useAppStore } from '@/store'
 import { isTaskIntegrationVisible } from '../../../../../../shared/work-items/task-providers'
 import { isScreenSubmitShortcut } from '@/lib/keyboard/screen-submit-shortcut'
 import type { WorkspaceAttachment } from '../../../../../../shared/worktree/types'
@@ -51,7 +51,7 @@ export function WorkspaceAttachmentSearch({
   onRetry: () => void
 }): React.JSX.Element {
   const t = useTranslate()
-  const settings = useAppStore((s) => s.settings)
+  const settings = useAppStoreKey('settings')
   const jiraVisible = isTaskIntegrationVisible(settings, 'jira')
   const linearVisible = isTaskIntegrationVisible(settings, 'linear')
   const visibleKinds = ATTACHMENT_INPUT_KINDS.filter(

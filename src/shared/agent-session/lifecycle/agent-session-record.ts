@@ -122,6 +122,9 @@ export type AgentSessionLease = {
   deathEvidence: AgentSessionDeathEvidence | null
 }
 
+export type AgentSessionBotContextKeys = Partial<
+  Record<'soul' | 'memory' | 'recentChats' | 'idleItems' | 'personTurns', string>
+>
 export type AgentSessionRecord = AgentSessionProviderSwitchFields & {
   schemaVersion: typeof AGENT_SESSION_RECORD_SCHEMA_VERSION
   sessionId: string
@@ -172,6 +175,8 @@ export type AgentSessionRecord = AgentSessionProviderSwitchFields & {
   forkedFrom?: AgentSessionForkedFrom
   /** Key of the host-owned instructions this provider context was confirmed to hold; absent: unknown. */
   instructionsKey?: string
+  /** Keys of home files, recent-chats digest, idle-item notes, and person-turn count this provider context holds. */
+  botContextKeys?: AgentSessionBotContextKeys
   lease: AgentSessionLease
   createdAt: number
   updatedAt: number
@@ -207,15 +212,14 @@ export function agentSessionExecutionLocationsEqual(
 export function isAgentSessionExecutionLocation(
   value: unknown
 ): value is AgentSessionExecutionLocation {
-  if (typeof value !== 'object' || value === null) {
+  if (!isStoredRecordObject(value)) {
     return false
   }
-  const location = value as Partial<AgentSessionExecutionLocation>
   return (
-    isBoundedString(location.executionHostId, MAX_ID_LENGTH) &&
-    (location.wslDistro === null || isBoundedString(location.wslDistro, MAX_ID_LENGTH)) &&
-    isBoundedString(location.workspaceId, MAX_ID_LENGTH) &&
-    (location.workspaceKind === 'git-worktree' || location.workspaceKind === 'folder')
+    isBoundedString(value.executionHostId, MAX_ID_LENGTH) &&
+    (value.wslDistro === null || isBoundedString(value.wslDistro, MAX_ID_LENGTH)) &&
+    isBoundedString(value.workspaceId, MAX_ID_LENGTH) &&
+    (value.workspaceKind === 'git-worktree' || value.workspaceKind === 'folder')
   )
 }
 
@@ -316,35 +320,33 @@ export function isPersistedAgentSessionObservationRecord(
     return false
   }
   const record = value
-  if (
-    !(
-      record.schemaVersion === AGENT_SESSION_RECORD_SCHEMA_VERSION &&
-      isAgentSessionId(record.sessionId) &&
-      isAgentSessionExecutionLocation(record.location) &&
-      isStructuredAgentId(record.provider) &&
-      isAgentSessionAccountHome(record.accountHome) &&
-      isOptionalAgentSessionLaunchedAccount(record.launchedAccount) &&
-      (record.launchDirectory === undefined ||
-        isBoundedString(record.launchDirectory, MAX_PATH_LENGTH)) &&
-      (record.options === undefined || isAgentSessionOptions(record.options)) &&
-      (record.permissionMode === undefined ||
-        isBoundedString(record.permissionMode, MAX_ID_LENGTH)) &&
-      isOptionalUsageLimitContinueCancel(record.usageLimitContinueCancel) &&
-      (record.rewind === undefined || isAgentSessionRewindRecord(record.rewind)) &&
-      (record.providerContextBoundary === undefined ||
-        isAgentSessionProviderContextBoundary(record.providerContextBoundary)) &&
-      (record.conversationCommand === undefined ||
-        isAgentSessionConversationCommandRecord(record.conversationCommand)) &&
-      hasValidOptionalConversationNamingFields(record) &&
-      (record.launchArgs === undefined || isAgentSessionLaunchArgs(record.launchArgs)) &&
-      hasValidOptionalProviderSwitchFields(record) &&
-      !Object.hasOwn(record, 'launchEnv') &&
-      isPersistedAgentSessionObservationLease(record.lease) &&
-      record.lease.sessionId === record.sessionId &&
-      Number.isSafeInteger(record.createdAt) &&
-      Number.isSafeInteger(record.updatedAt)
-    )
-  ) {
+  if (!(
+    record.schemaVersion === AGENT_SESSION_RECORD_SCHEMA_VERSION &&
+    isAgentSessionId(record.sessionId) &&
+    isAgentSessionExecutionLocation(record.location) &&
+    isStructuredAgentId(record.provider) &&
+    isAgentSessionAccountHome(record.accountHome) &&
+    isOptionalAgentSessionLaunchedAccount(record.launchedAccount) &&
+    (record.launchDirectory === undefined ||
+      isBoundedString(record.launchDirectory, MAX_PATH_LENGTH)) &&
+    (record.options === undefined || isAgentSessionOptions(record.options)) &&
+    (record.permissionMode === undefined ||
+      isBoundedString(record.permissionMode, MAX_ID_LENGTH)) &&
+    isOptionalUsageLimitContinueCancel(record.usageLimitContinueCancel) &&
+    (record.rewind === undefined || isAgentSessionRewindRecord(record.rewind)) &&
+    (record.providerContextBoundary === undefined ||
+      isAgentSessionProviderContextBoundary(record.providerContextBoundary)) &&
+    (record.conversationCommand === undefined ||
+      isAgentSessionConversationCommandRecord(record.conversationCommand)) &&
+    hasValidOptionalConversationNamingFields(record) &&
+    (record.launchArgs === undefined || isAgentSessionLaunchArgs(record.launchArgs)) &&
+    hasValidOptionalProviderSwitchFields(record) &&
+    !Object.hasOwn(record, 'launchEnv') &&
+    isPersistedAgentSessionObservationLease(record.lease) &&
+    record.lease.sessionId === record.sessionId &&
+    Number.isSafeInteger(record.createdAt) &&
+    Number.isSafeInteger(record.updatedAt)
+  )) {
     return false
   }
   // The row holds stored handles; validate the chain they decode to.

@@ -15,11 +15,10 @@ import {
   getProjectGroupHeaderDepth
 } from './host-section-header-path'
 import { getProjectGroupExecutionHostIdForRows, getVisibleSidebarHostIds } from './host-filtering'
-import { countWorkspaceRows } from './host-section-workspace-count'
+import { summarizeHostRows } from './host-section-workspace-count'
 import { localizeProjectHeader, localizeRowsToHost } from './project-header-localization'
 
 export type { HostHeaderRow, HostSectionOption, HostSectionRow } from './host-section-row-types'
-
 function getRowHostId(row: Row, defaultHostId: ExecutionHostId): ExecutionHostId | null {
   switch (row.type) {
     case 'item':
@@ -271,7 +270,7 @@ export function addHostSectionRows(args: {
       connectionStatus: host.connectionStatus,
       ...(host.mark ? { mark: host.mark } : {}),
       collapsed,
-      count: countWorkspaceRows(hostRows)
+      ...summarizeHostRows(hostRows, collapsed && !args.forceCollapseHosts)
     })
     if (!collapsed) {
       result.push(

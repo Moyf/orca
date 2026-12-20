@@ -30,3 +30,9 @@
 
 - 1.4.293 从原来的 34 个冲突接手，隔离复用时还剩 12 个。盲审和定向测试补齐了团队共享 RPC 分类、Bot 文件夹和侧聊连接，macOS 构建补齐了 `orca-socket-owner`。四端类型检查和 37 项定向测试通过。本地 `pnpm exec` 曾意外下载依赖并写入共享 store，后续改用已有二进制。发布提交为 `dd04b0278a`。 [构建及发布](https://github.com/Moyf/orca/releases/tag/allfeats-v1.4.293)
 - 1.4.294 从 `dd04b0278a` 合并固定标签提交 `da592e06dd`。4 个上游补丁已在上次合并中纳入，实际增量是插件目录的更新流程与版本号，唯一冲突为 `package.json`。插件定向测试 7 项、Web 类型检查、格式和 lint 通过。完整 `pnpm check:changed` 和桌面实机验证留作缺口。 [发布页](https://github.com/Moyf/orca/releases/tag/allfeats-v1.4.294)
+
+### 2026-12-19
+
+- 从 v1.4.310 同步 v1.4.314 时，两条发布线的共同祖先早于 310。先用上一版的发行父提交区分 fork 定制与旧发行线差异，再对照新标签检查自动合并结果。尤其要核对拆出的 Bots 列表、主侧栏入口、主机行类型、主题令牌和模型选项，避免修改只留在旧入口。
+- Windows 下同时设置 `npm_config_devdir` 和 `npm_package_config_node_gyp_devdir`，用仓库安装的 `node-gyp list --verbose` 核实实际目录。等安装结束后再跑 pnpm 脚本，避免自动安装与正在执行的原生编译争用同一输出。
+- v1.4.314 的 Windows 干净基线复现了 `daemon-idle-cleanup-handover.test.ts` 的两个失败。系统拒绝转交仍持有 Windows job 的 daemon，测试期望的启动失败事件与中止导出请求未发生。后续版本仍要实跑核对。

@@ -174,19 +174,11 @@ export function createUiHydrationActions(set: UISliceSet, _get: UISliceGet): Par
           }),
           customPets,
           // Why: fall back to default when the persisted id is unknown (e.g. custom pet removed elsewhere) so the overlay renders.
-          petId: ((): string => {
-            const id = petId
-            if (typeof id !== 'string') {
-              return DEFAULT_PET_ID
-            }
-            if (isBundledPetId(id)) {
-              return id
-            }
-            if (customPets.some((m) => m.id === id)) {
-              return id
-            }
-            return DEFAULT_PET_ID
-          })(),
+          petId:
+            typeof petId === 'string' &&
+            (isBundledPetId(petId) || customPets.some((pet) => pet.id === petId))
+              ? petId
+              : DEFAULT_PET_ID,
           dismissedUpdateVersion: ui.dismissedUpdateVersion ?? null,
           ...hydrateUnexpectedSignoutDismissal(s, ui.dismissedUnexpectedSignoutVersion),
           // Reject channels unknown to this build; activeChannel falls back only on null, otherwise leaking invalid values to listBuilds/controls.
@@ -234,6 +226,9 @@ export function createUiHydrationActions(set: UISliceSet, _get: UISliceGet): Par
           usagePercentageDisplayChangeNoticeDismissed:
             ui.usagePercentageDisplayChangeNoticeDismissed === true,
           statusBarCompactChangeNoticeDismissed: ui.statusBarCompactChangeNoticeDismissed !== false,
+          // Absent means a profile saved before the settle rule; only new profiles start false.
+          onboardingSettled: ui.onboardingSettled !== false,
+          localBaseRefSuggestionFirstSkipped: ui.localBaseRefSuggestionFirstSkipped !== false,
           ...hydrateOneShotNoticesSeen(ui),
           ...hydrateWslMovedSection(ui),
           ...hydrateReadAndBotState(ui, s.botItemActivityMarks, s.activityMarkSeeds),
@@ -265,6 +260,15 @@ export function createUiHydrationActions(set: UISliceSet, _get: UISliceGet): Par
           if (s.persistedUIWriteInFlightCounts[field]) {
             Object.assign(hydrated, { [field]: local[field] })
           }
+        }
+        if (s.appRailPreview) {
+          // Keep the preview visible while a synced sidebar preference updates its return point.
+          if (s.appRailPreview.sidebarOpen !== hydrated.sidebarOpen) {
+            Object.assign(hydrated, {
+              appRailPreview: { ...s.appRailPreview, sidebarOpen: hydrated.sidebarOpen }
+            })
+          }
+          hydrated.sidebarOpen = s.sidebarOpen
         }
         if (s.rightSidebarOpenBeforeBots !== null) {
           // A bot page keeps its own panel and tab; the workspace choices wait until bots are left.

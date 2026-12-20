@@ -1,3 +1,4 @@
+import { useAppStoreKey } from '@/store/use-app-store-keys'
 import React, { useEffect, useId } from 'react'
 import { ChevronDown, Server } from 'lucide-react'
 import StatusIndicator from '@/components/sidebar/workspace-card/surface/StatusIndicator'
@@ -95,7 +96,7 @@ export function BotRow({
   const t = useTranslate()
   const intlLocale = useIntlLocale()
   // Moy fork: compact rows keep only the actionable parts of a row.
-  const compact = useAppStore((state) => state.botSidebarView.compactRows === true)
+  const compact = useAppStoreKey('botSidebarView', (value) => value.compactRows === true)
   const details = useBotRowDetails(bot, home, { skipHostReads: isMarker })
   const { workspaceId, status, hostLabel, down, offline, description, line, limit, now } = details
   const isUnread = home.isUnread && !offline

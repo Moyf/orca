@@ -1,3 +1,4 @@
+import { useAppStoreKey } from '@/store/use-app-store-keys'
 import { useRef } from 'react'
 import { defineFixture } from '../../component-fixtures/component-fixture'
 import { stubBots } from '../../component-fixtures/fixture-bots'
@@ -102,7 +103,9 @@ const group: BotGroup = {
 function Sidebar(): React.JSX.Element {
   const scrollOffsetRef = useRef(0)
   const scrollAnchorRef = useRef<VirtualizedScrollAnchor>(null)
-  const projectsCollapsed = useAppStore((s) => s.collapsedGroups.has(PROJECTS_SECTION_GROUP_KEY))
+  const projectsCollapsed = useAppStoreKey('collapsedGroups', (value) =>
+    value.has(PROJECTS_SECTION_GROUP_KEY)
+  )
   return (
     <ConfirmationDialogProvider>
       <div className="flex h-[480px] flex-col bg-worktree-sidebar text-worktree-sidebar-foreground">
@@ -111,7 +114,11 @@ function Sidebar(): React.JSX.Element {
         </SidebarBotsSplit>
         <SidebarHeader collapsible onWorkspaceBoardMenuOpenChange={() => {}} />
         <SidebarProjectsListSlot botsShown collapsed={projectsCollapsed}>
-          <WorktreeList scrollOffsetRef={scrollOffsetRef} scrollAnchorRef={scrollAnchorRef} />
+          <WorktreeList
+            visible
+            scrollOffsetRef={scrollOffsetRef}
+            scrollAnchorRef={scrollAnchorRef}
+          />
         </SidebarProjectsListSlot>
       </div>
     </ConfirmationDialogProvider>

@@ -7,6 +7,7 @@ import type {
   CatalogModel,
   CatalogOption
 } from '../../../agent-session/options/catalog-providers/agent-session-option-catalog-types'
+import { sessionModelSpeed } from '../native-chat-session-options'
 import type {
   NativeChatLiveOptionTransport,
   SessionOptionDescriptor,
@@ -218,6 +219,7 @@ export type NativeChatShownModel = {
  *  Values and controls arrive apart, so a caller decides which model's controls apply. */
 export function nativeChatSessionOptionDescriptors(args: {
   agent: string
+  fastModeRestricted?: boolean
   catalog: AgentSessionOptionCatalog
   models: readonly CatalogModel[]
   /** Listed rows legacy folding classifies, so a stable catalog is classified once; defaults to models.
@@ -236,9 +238,23 @@ export function nativeChatSessionOptionDescriptors(args: {
   // Legacy rows fold away like the launch picker's; a picker opens the section when the chat is on one.
   const { legacy, hidden } = classifyAgentModels(agent, args.legacyInventory ?? models)
   const labels = disambiguateModelChoiceLabels(models)
+  const describe = (option: CatalogOption, current = true) =>
+    optionDescriptor({
+      option,
+      tracked: current ? args.values[option.id] : undefined,
+      mode,
+      liveTransport,
+      modelIsCliDefault: args.modelIsCliDefault,
+      composedModelApply: catalog.modelApply
+    })
   const modelChoices = models.map(({ id, description, options }, index) => {
+    const speed = options.find(
+      ({ id }) => id === 'serviceTier' || (id === 'fastMode' && !args.fastModeRestricted)
+    )
+    const modelSpeed = speed && sessionModelSpeed(describe(speed, id === model.currentId))
     const effort = options.find((option) => option.id === 'effort')?.kind
     return {
+      ...(modelSpeed ? { modelSpeed } : {}),
       ...(effort?.type === 'select'
         ? { modelEffort: { choices: effort.choices, defaultValue: effort.defaultValue } }
         : {}),
@@ -267,14 +283,7 @@ export function nativeChatSessionOptionDescriptors(args: {
     }
   ]
   for (const option of args.controls) {
-    const descriptor = optionDescriptor({
-      option,
-      tracked: args.values[option.id],
-      mode,
-      liveTransport,
-      modelIsCliDefault: args.modelIsCliDefault,
-      composedModelApply: catalog.modelApply
-    })
+    const descriptor = describe(option)
     if (descriptor) {
       snapshot.push(descriptor)
     }

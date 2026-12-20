@@ -1,6 +1,7 @@
 import { resolveWorkItemSourceRow } from './work-item-source-selection'
 import { useCallback, useEffect, useMemo } from 'react'
-import { useTranslation } from 'react-i18next'
+import { useAppStoreEntry } from '@/store/use-app-store-keys'
+import { useUiLanguageRevision } from '@/i18n/use-ui-language-revision'
 import { getJiraIssueSearchQuery } from '../../../../../shared/new-workspace/smart-workspace-source-results'
 import { isSmartWorkspaceSourceQueryWithinLimit } from '../../../../../shared/new-workspace/smart-workspace-source-query'
 import {
@@ -25,7 +26,7 @@ export function useWorkItemSourceSearch({
   ...props
 }: WorkItemSourceSearchProps) {
   // Why: translate()-based options must refresh on language changes without remounting.
-  useTranslation()
+  useUiLanguageRevision()
   const normalizedProps: NormalizedWorkItemSourceSearchProps = {
     ...props,
     jiraSourceContext,
@@ -37,6 +38,27 @@ export function useWorkItemSourceSearch({
     crossRepoSwitchTarget
   }
   const foundation = useWorkItemSourceFoundation(normalizedProps)
+  const repoWorktrees = useAppStoreEntry('worktreesByRepo', foundation.selectedRepo?.id ?? null)
+  const detectedRepoWorktrees = useAppStoreEntry(
+    'detectedWorktreesByRepo',
+    foundation.selectedRepo?.id ?? null
+  )
+  const excludedBranchNames = useMemo(() => {
+    const names = new Set<string>()
+    for (const worktree of repoWorktrees ?? []) {
+      const branch = worktree.branch.replace(/^refs\/heads\//, '')
+      if (branch) {
+        names.add(branch)
+      }
+    }
+    for (const worktree of detectedRepoWorktrees?.worktrees ?? []) {
+      const branch = worktree.branch.replace(/^refs\/heads\//, '')
+      if (branch) {
+        names.add(branch)
+      }
+    }
+    return names
+  }, [repoWorktrees, detectedRepoWorktrees])
   const { linearLoading, linearUrlIntent, setLinearUrlLoadingFeedbackQuery } = foundation
   const linearUrlIntentOwnsInput =
     linearUrlIntent !== null && (foundation.mode === 'smart' || foundation.mode === 'linear')
@@ -90,6 +112,7 @@ export function useWorkItemSourceSearch({
   })
   useSmartWorkspaceSecondarySearches({
     foundation,
+    excludedBranchCount: excludedBranchNames.size,
     shouldQueryLinear,
     linearQuery,
     linearUrlIntent,
@@ -112,6 +135,7 @@ export function useWorkItemSourceSearch({
     shouldQueryGitlab
   })
   const presentation = useWorkItemSourcePresentation(foundation, {
+    excludedBranchNames,
     linearUrlIntent,
     linearUrlIntentOwnsInput,
     linearQuery

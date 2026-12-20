@@ -1,5 +1,5 @@
+import { useAppStoreKey } from '@/store/use-app-store-keys'
 import React, { useMemo } from 'react'
-import { useAppStore } from '@/store/index'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { useTranslate } from '@/i18n/use-translate'
 import type { WorkspaceLabel } from '../../../../../shared/workspace/labels/workspace-labels'
@@ -29,7 +29,7 @@ export function WorktreeCardLabels({
   labelIds: readonly string[]
 }): React.JSX.Element | null {
   const t = useTranslate()
-  const workspaceLabels = useAppStore((s) => s.workspaceLabels)
+  const workspaceLabels = useAppStoreKey('workspaceLabels')
   const labels = useMemo(() => {
     const byId = new Map(workspaceLabels.map((label) => [label.id, label]))
     return labelIds.flatMap((id) => byId.get(id) ?? [])

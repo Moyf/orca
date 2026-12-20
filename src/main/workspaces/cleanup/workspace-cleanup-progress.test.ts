@@ -2,6 +2,7 @@ import { execFileSync } from 'node:child_process'
 import { existsSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import { gitListingDrivePathSpelling } from '../../git/worktrees/catalog/worktree-path-comparison'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import type { Repo } from '../../../shared/repository/repo-types'
 import type { WorkspaceCleanupRun } from '../../../shared/workspace-cleanup/workspace-cleanup-run'
@@ -63,7 +64,7 @@ function commit(cwd: string, file: string): string {
 /** A worktree whose one commit landed on the base as a squash, so the merged rule matches it. */
 function createMergedWorktree(): { repo: Repo; worktree: Worktree } {
   const repoPath = join(root, 'repo')
-  const worktreePath = join(root, 'wt')
+  const worktreePath = gitListingDrivePathSpelling(join(root, 'wt'))
   execFileSync('git', ['init', '-b', 'main', repoPath])
   commit(repoPath, 'base.txt')
   git(repoPath, ['worktree', 'add', '-b', 'feature', worktreePath, 'main'])
@@ -103,7 +104,7 @@ function createMergedWorktree(): { repo: Repo; worktree: Worktree } {
 
 it('durably saves the new rules before deleting only the confirmed workspace', async () => {
   const { repo, worktree } = createMergedWorktree()
-  const oldMatch = join(root, 'previous-rule')
+  const oldMatch = gitListingDrivePathSpelling(join(root, 'previous-rule'))
   git(repo.path, ['worktree', 'add', '-b', 'previous-rule', oldMatch, 'main'])
   const { store, authority, readState } = await fixture()
   store.addRepo(repo)

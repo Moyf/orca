@@ -1,3 +1,5 @@
+import { useAppStoreKey, useAppStoreFields } from '@/store/use-app-store-keys'
+import { findKnownWorktreeById } from '@/store/slices/worktrees/listing/detected-worktree-meta'
 import { useCallback, useMemo, useState } from 'react'
 import { toast } from 'sonner'
 import { useShallow } from '@/store/shallow'
@@ -11,8 +13,11 @@ const NO_LABEL_IDS: readonly string[] = []
 const NO_CONTEXT_LABEL_IDS: readonly (readonly string[])[] = []
 
 // Why: the menu's context is a snapshot from when it opened; reading the store lets toggles in one visit build on each other.
-function currentLabelIds(state: AppState, worktree: Worktree): readonly string[] {
-  return state.getKnownWorktreeById(worktree.id, worktree.hostId)?.labelIds ?? NO_LABEL_IDS
+function currentLabelIds(
+  state: Parameters<typeof findKnownWorktreeById>[0],
+  worktree: Worktree
+): readonly string[] {
+  return findKnownWorktreeById(state, worktree.id, worktree.hostId)?.labelIds ?? NO_LABEL_IDS
 }
 
 // shortcut: folder workspaces update the store only after their save returns, so two clicks inside one
@@ -50,9 +55,17 @@ export function useWorktreeLabelMenu(args: {
   updateWorktreeMeta: AppState['updateWorktreeMeta']
 }) {
   const { activeContextWorktrees, menuOpen, updateWorktreeMeta } = args
-  const workspaceLabels = useAppStore((s) => s.workspaceLabels)
+  const workspaceLabels = useAppStoreKey('workspaceLabels')
   // Closed menus select a constant, so idle cards don't re-render on store changes.
-  const contextLabelIds = useAppStore(
+  const contextLabelIds = useAppStoreFields(
+    [
+      'worktreesByRepo',
+      'folderWorkspaces',
+      'repos',
+      'projectGroups',
+      'detectedWorktreesByRepo',
+      'floatingWorkspacePath'
+    ],
     useShallow((s) =>
       menuOpen ? activeContextWorktrees.map((w) => currentLabelIds(s, w)) : NO_CONTEXT_LABEL_IDS
     )

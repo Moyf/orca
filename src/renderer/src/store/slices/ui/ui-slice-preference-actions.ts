@@ -43,9 +43,7 @@ import {
 } from '../../../../../shared/workspace/status/workspace-statuses'
 import { createHostWorkspaceStatusActions } from './ui-slice-host-workspace-statuses'
 import { createUiBotPreferenceActions } from './ui-slice-bot-preference-actions'
-import { toggleCollapsedGroupSet } from './collapsed-group-toggle'
-import { isPairingLocalCollapsedGroup } from '../../../../../shared/remote-runtime/pairing/pairing-local-ui-fields'
-import { scheduleRemoteAntigravityUsageToggleSync } from './remote-antigravity-usage-toggle-sync'
+import { createGroupPreferenceActions } from './collapsed-group-toggle'
 
 /** Builds preference defaults and setters for the UI slice, leaving durable writes to the persistence layer. */
 export function createUiPreferenceActions(set: UISliceSet, get: UISliceGet): Partial<UISlice> {
@@ -54,13 +52,7 @@ export function createUiPreferenceActions(set: UISliceSet, get: UISliceGet): Par
     sidebarBody: 'workspaces',
     setSidebarBody: (body) => set({ sidebarBody: body }),
 
-    groupBy: 'repo',
-    // Workspace group keys change with the mode; local paired-device folder keys do not.
-    setGroupBy: (g) => {
-      const collapsedGroups = [...get().collapsedGroups].filter(isPairingLocalCollapsedGroup)
-      window.api.ui.set({ groupBy: g, collapsedGroups }).catch(console.error)
-      set({ groupBy: g, collapsedGroups: new Set(collapsedGroups) })
-    },
+    ...createGroupPreferenceActions(set, get),
 
     sortBy: 'recent',
     setSortBy: (s) => set({ sortBy: s }),
@@ -189,18 +181,6 @@ export function createUiPreferenceActions(set: UISliceSet, get: UISliceGet): Par
 
     ...createAgentsViewPreferenceActions(set),
 
-    collapsedGroups: new Set<string>(),
-    toggleCollapsedGroup: (key) =>
-      set((s) => {
-        const next = toggleCollapsedGroupSet(s.collapsedGroups, key)
-        window.api.ui.set({ collapsedGroups: [...next] }).catch(console.error)
-        return { collapsedGroups: next }
-      }),
-    setCollapsedGroups: (keys) => {
-      set({ collapsedGroups: keys })
-      window.api.ui.set({ collapsedGroups: [...keys] }).catch(console.error)
-    },
-
     worktreeCardProperties: [...DEFAULT_WORKTREE_CARD_PROPERTIES],
     _worktreeCardModeDefaulted: true,
     setWorktreeCardMode: (mode) => {
@@ -274,7 +254,13 @@ export function createUiPreferenceActions(set: UISliceSet, get: UISliceGet): Par
       set({ statusBarItems: updated })
       const persisted = window.api.ui.set({ statusBarItems: updated }).catch(console.error)
       if (item === 'antigravity') {
-        scheduleRemoteAntigravityUsageToggleSync(get, persisted, enabled)
+        // Target the hosts focused at click time; the remote sync code loads on first toggle.
+        const clicked = get()
+        void import('./remote-antigravity-usage-toggle-sync')
+          .then(({ scheduleRemoteAntigravityUsageToggleSync }) =>
+            scheduleRemoteAntigravityUsageToggleSync(get, persisted, enabled, clicked)
+          )
+          .catch(console.error)
       }
     },
 

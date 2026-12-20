@@ -161,8 +161,9 @@ export function useStructuredAgentSessionOptions(args: StructuredAgentSessionOpt
   const setStructuredOption = writer.setOption
   const setOption = useCallback(
     async (id: string, value: string | boolean) => {
-      await setStructuredOption(id, value)
+      const accepted = await setStructuredOption(id, value)
       return {
+        accepted,
         snapshot: lockSnapshotRef.current(
           structuredAgentSessionShownSnapshot(
             optionView(optionStateRef.current, launchSeedOptions, launch?.explicitOptions)
@@ -206,7 +207,7 @@ export function useStructuredAgentSessionOptions(args: StructuredAgentSessionOpt
     )
   const fullSessionSupport = { ...sessionSupport, steerInterrupts }
   return {
-    conversationCommands: support?.commands ?? [],
+    conversationCommands: support?.commands,
     compactInstructions: support?.compactInstructions === true,
     /** Absent unless this host and session can change the goal. */
     accountUsage: support?.accountUsage,

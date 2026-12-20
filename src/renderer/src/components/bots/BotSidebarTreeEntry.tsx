@@ -18,6 +18,7 @@ type TreeRow = BotSidebarTreeRow<Entry<Bot, BotGroup, FolderWorkspace>>
 
 export function BotSidebarTreeEntry({
   row,
+  rowRef,
   drag,
   onOpen,
   onFolderAction,
@@ -42,6 +43,7 @@ export function BotSidebarTreeEntry({
   folderDropTarget
 }: {
   row: TreeRow
+  rowRef?: React.Ref<HTMLDivElement>
   drag?: BotSidebarEntryDrag
   onOpen: () => void
   onFolderAction: (state: BotFolderDialogState) => void
@@ -91,7 +93,7 @@ export function BotSidebarTreeEntry({
     }
     const { bot } = entry
     return (
-      <div style={style}>
+      <div ref={rowRef} style={style}>
         <Button
           type="button"
           variant="ghost"
@@ -109,7 +111,7 @@ export function BotSidebarTreeEntry({
   if (entry.kind === 'group') {
     const { group } = entry
     return (
-      <div style={style}>
+      <div ref={rowRef} style={style}>
         <BotSidebarDragFrame id={entry.id} drag={drag}>
           <BotGroupRow
             group={group}
@@ -139,6 +141,7 @@ export function BotSidebarTreeEntry({
       onContextMenuCapture={() => onSelectionContextMenu(entry.id)}
     >
       <BotSidebarEntry
+        rowRef={rowRef}
         bot={entry.bot}
         home={entry.home}
         isActive={

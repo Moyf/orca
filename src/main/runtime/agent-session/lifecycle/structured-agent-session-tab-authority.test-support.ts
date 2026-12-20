@@ -3,10 +3,11 @@ import type { MockInstance } from 'vitest'
 import type { AgentSessionRecordStore } from '../records/agent-session-record-store'
 import type { AgentSessionRecord } from '../../../../shared/agent-session/lifecycle/agent-session-record'
 import type { StructuredAgentSessionHost } from '../../../native-chat/agent-session-wire/host/structured-agent-session-host'
-import { mkdtemp, rm } from 'node:fs/promises'
+import { mkdtemp } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, vi } from 'vitest'
+import { removeTree } from '../../../../shared/file-write/windows-transient-lock-removal'
 import { folderWorkspaceKey } from '../../../../shared/workspace/identity/workspace-scope'
 import { getDefaultWorkspaceSession } from '../../../../shared/orca-profiles/constants'
 import { structuredAgentSessionTabId } from '../../../../shared/agent-session/view/structured-agent-session-projection'
@@ -65,13 +66,11 @@ afterEach(async () => {
   await closeTestStores()
   await closeTestJournalHostDatabases()
   // A connection left open writes its WAL while `root` is removed (ENOTEMPTY on CI); a late writer is retried below.
-  for (const runtime of runtimes) {
-    runtime.closeOrchestrationDb()
-  }
+  runtimes.forEach((runtime) => runtime.closeOrchestrationDb())
   runtimes.clear()
   closeBotsDbStores()
   vi.restoreAllMocks()
-  await rm(root, { recursive: true, force: true, maxRetries: 5 })
+  await removeTree(root)
 })
 
 export class AuthorityRuntime extends OrcaRuntimeService {

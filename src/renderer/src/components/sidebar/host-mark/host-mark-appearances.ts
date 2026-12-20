@@ -1,5 +1,5 @@
+import { useAppStoreKey } from '@/store/use-app-store-keys'
 import { useMemo } from 'react'
-import { useAppStore } from '@/store'
 import type { AppState } from '@/store/types'
 import {
   getRepoDialableSshTargetId,
@@ -139,11 +139,11 @@ export function useHostAutoMarkColor(hostId: ExecutionHostId): string | undefine
 
 /** One object per store change, so the hooks above share the same memo key. */
 function useHostMarkState(): HostMarkState {
-  const repos = useAppStore((s) => s.repos)
-  const runtimeEnvironments = useAppStore((s) => s.runtimeEnvironments)
-  const sshTargetLabels = useAppStore((s) => s.sshTargetLabels)
-  const sshTargetGenerations = useAppStore((s) => s.sshTargetGenerations)
-  const settings = useAppStore((s) => s.settings)
+  const repos = useAppStoreKey('repos')
+  const runtimeEnvironments = useAppStoreKey('runtimeEnvironments')
+  const sshTargetLabels = useAppStoreKey('sshTargetLabels')
+  const sshTargetGenerations = useAppStoreKey('sshTargetGenerations')
+  const settings = useAppStoreKey('settings')
   return useMemo(
     () => ({ repos, runtimeEnvironments, sshTargetLabels, sshTargetGenerations, settings }),
     [repos, runtimeEnvironments, sshTargetLabels, sshTargetGenerations, settings]

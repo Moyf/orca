@@ -1,7 +1,7 @@
 import { mkdir, mkdtemp, realpath, rm } from 'node:fs/promises'
 import type * as FsPromises from 'node:fs/promises'
 import { tmpdir } from 'node:os'
-import { join } from 'node:path'
+import { join, posix, sep } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { RuntimeStore } from '../../construction/runtime-store-contract'
 import { simulateWslHostDrive } from '../../terminal/launch/wsl-host-drive-test-harness'
@@ -46,11 +46,12 @@ const unreadStore = {} as RuntimeStore
 describe('RuntimeFileWatches on a WSL host', () => {
   let sandbox: string
   let restore: () => void
+  const guestPath = (...parts: string[]) => posix.join(sandbox.split(sep).join('/'), ...parts)
   beforeEach(async () => {
     sandbox = await realpath(await mkdtemp(join(tmpdir(), 'orca-drvfs-watch-')))
     await mkdir(join(sandbox, 'mnt-c', 'app'), { recursive: true })
     await mkdir(join(sandbox, 'home', 'app'), { recursive: true })
-    restore = simulateWslHostDrive(join(sandbox, 'mnt-c'))
+    restore = simulateWslHostDrive(guestPath('mnt-c'))
     vi.mocked(watchFileExplorerInWatcherProcess).mockClear()
   })
   afterEach(async () => {
@@ -71,13 +72,13 @@ describe('RuntimeFileWatches on a WSL host', () => {
   }
 
   it('skips the native subscription on a Windows-drive root', async () => {
-    const release = await watch(join(sandbox, 'mnt-c', 'app'))
+    const release = await watch(guestPath('mnt-c', 'app'))
     expect(watchFileExplorerInWatcherProcess).not.toHaveBeenCalled()
     await release()
   })
 
   it('subscribes natively on a distro folder', async () => {
-    const release = await watch(join(sandbox, 'home', 'app'))
+    const release = await watch(guestPath('home', 'app'))
     expect(watchFileExplorerInWatcherProcess).toHaveBeenCalledTimes(1)
     await release()
   })

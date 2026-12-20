@@ -1,3 +1,4 @@
+import { useAppStoreKey } from '@/store/use-app-store-keys'
 import { appStoreActions } from '@/store/actions'
 import { Pencil, Trash2 } from 'lucide-react'
 import { useState } from 'react'
@@ -15,7 +16,7 @@ import { SettingsGroup } from '../section-layout/SettingsGroup'
 
 function LabelRow({ label }: { label: WorkspaceLabel }): React.JSX.Element {
   const t = useTranslate()
-  const labels = useAppStore((state) => state.workspaceLabels)
+  const labels = useAppStoreKey('workspaceLabels')
   const setLabels = appStoreActions.setWorkspaceLabels
   const updateWorktreeMeta = appStoreActions.updateWorktreeMeta
   const [editing, setEditing] = useState(false)
@@ -120,7 +121,7 @@ function LabelRow({ label }: { label: WorkspaceLabel }): React.JSX.Element {
 
 export function WorkspaceLabelsSettingsSection(): React.JSX.Element {
   const t = useTranslate()
-  const labels = useAppStore((state) => state.workspaceLabels)
+  const labels = useAppStoreKey('workspaceLabels')
   const addLabel = appStoreActions.addWorkspaceLabel
   const [creating, setCreating] = useState(false)
   return (

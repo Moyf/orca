@@ -2,6 +2,7 @@ import { execFileSync } from 'node:child_process'
 import { mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import { gitListingDrivePathSpelling } from '../../git/worktrees/catalog/worktree-path-comparison'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { Automation } from '../../../shared/automations/automation-definition'
 import type { AutomationRun } from '../../../shared/automations/history/automation-run'
@@ -89,7 +90,7 @@ function createFeatureWorktree(branch: string): {
 } {
   const root = makeTempDir('orca-bot-safety-')
   const repoPath = join(root, 'repo')
-  const worktreePath = join(root, 'wt-bot')
+  const worktreePath = gitListingDrivePathSpelling(join(root, 'wt-bot'))
   execFileSync('git', ['init', '-b', 'main', repoPath], { encoding: 'utf8', env: testGitEnv() })
   writeFileSync(join(repoPath, 'README.md'), 'init\n')
   git(repoPath, ['add', 'README.md'])

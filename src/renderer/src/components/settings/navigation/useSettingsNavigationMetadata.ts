@@ -9,6 +9,7 @@ import { useLinearProviderConnected } from '@/lib/work-items/linear/useLinearPro
 import { getClientCreationActionPolicy } from '@/lib/workspace/creation/surface-policy/client-creation-action-policy'
 import { isWebClientLocation } from '@/app-shell/platform/web-client-location'
 import { useAppStore } from '@/store/index'
+import { useAppStoreFields, useAppStoreKey } from '@/store/use-app-store-keys'
 import { hasDefaultWorktreeHostChoice } from '@/components/settings/general/default-worktree-host-search'
 import {
   isWorktreeCardStyleInSettings,
@@ -34,6 +35,7 @@ import { isOrcaAccountSelfDeleteAvailable } from '../../../../../shared/orca-pro
 import { getOrcaCloudTeamCapabilities } from '../../../../../shared/orca-profiles/orca-cloud-team-policy'
 import { isUpdateDelaySettingVisible } from '../updates/updates-search'
 import { isZcodeCliSetupVisible } from '../agents/launch/zcode-cli-setup-search'
+import { isLocalNotificationsPaneVisible } from '../notifications/notifications-search'
 import { isFloatingWorkspaceInSettings } from '../../../../../shared/settings/floating-workspace-cohort'
 import { isWorkspaceBoardAvailable } from '../../../../../shared/settings/workspace-board-availability'
 import { selectFloatingWorkspaceShortcutsActive } from '../../../store/slices/keybindings/floating-workspace-shortcuts-selector'
@@ -62,7 +64,7 @@ export function useSettingsNavigationMetadata(
   const botsEnabled = useBotsEnabled()
   const bots = useBots(botsEnabled)
   const projectHostSetupProjection = useProjectHostSetupProjection()
-  const settings = useAppStore((state) => state.settings)
+  const settings = useAppStoreKey('settings')
   const jiraIntegrationVisible = isTaskIntegrationVisible(settings, 'jira')
   const linearIntegrationVisible = isTaskIntegrationVisible(settings, 'linear')
   const optInOnlyExperiments = optInOnlyExperimentRows ?? getOptInOnlyExperimentVisibility(settings)
@@ -87,34 +89,46 @@ export function useSettingsNavigationMetadata(
   const isWindows = isWindowsUserAgent()
   const isWebClient = isWebClientLocation()
   const isLinearConnected = useLinearProviderConnected()
-  const accountSelfDeleteAvailable = useAppStore(
-    (state) => !isWebClient && isOrcaAccountSelfDeleteAvailable(state.orcaProfileAuthStatus)
+  const accountSelfDeleteAvailable = useAppStoreKey(
+    'orcaProfileAuthStatus',
+    (orcaProfileAuthStatus) =>
+      !isWebClient && isOrcaAccountSelfDeleteAvailable(orcaProfileAuthStatus)
   )
-  const defaultWorktreeHostAvailable = useAppStore((state) =>
-    hasDefaultWorktreeHostChoice({
-      runtimeEnvironments: state.runtimeEnvironments,
-      sshTargetLabels: state.sshTargetLabels,
-      defaultWorktreeHostId: state.settings?.defaultWorktreeHostId
-    })
+  const defaultWorktreeHostAvailable = useAppStoreFields(
+    ['runtimeEnvironments', 'sshTargetLabels', 'settings'],
+    (state) =>
+      hasDefaultWorktreeHostChoice({
+        runtimeEnvironments: state.runtimeEnvironments,
+        sshTargetLabels: state.sshTargetLabels,
+        defaultWorktreeHostId: state.settings?.defaultWorktreeHostId
+      })
   )
   // Why: navigation is shared with the palette, which has no host picker.
   const runtimeTarget = defaultScopeHost(settings)
   const promptCacheTimerEnabled = settings?.promptCacheTimerEnabled === true
-  const showZcodeCliSetup = useAppStore((state) =>
+  const showZcodeCliSetup = useAppStoreKey('runtimeEnvironments', (fieldValue) =>
     isZcodeCliSetupVisible({
       isWebClient,
       pickedHost,
       defaultHost: runtimeTarget,
-      runtimeEnvironments: state.runtimeEnvironments
+      runtimeEnvironments: fieldValue
     })
   )
-  const showUpdateDelay = useAppStore((state) =>
+  const showLocalNotifications = isLocalNotificationsPaneVisible({
+    isWebClient,
+    pickedHost,
+    defaultHost: runtimeTarget
+  })
+  const showUpdateDelay = useAppStoreFields(['settings', 'orcaProfileAuthStatus'], (state) =>
     isUpdateDelaySettingVisible(
       state.settings,
       getOrcaCloudTeamCapabilities(state.orcaProfileAuthStatus)?.teamPolicy
     )
   )
-  const showRemoteServerUpdates = useAppStore((state) => state.remoteServerUpdates.size > 0)
+  const showRemoteServerUpdates = useAppStoreKey(
+    'remoteServerUpdates',
+    (remoteServerUpdates) => remoteServerUpdates.size > 0
+  )
   const defaultHost = runtimeTarget
   const windowsTerminalCapabilityOwnerKey = useWindowsTerminalCapabilityOwnerKey(
     runtimeTargetEnvironmentId(pickedHost ?? defaultHost)
@@ -150,6 +164,7 @@ export function useSettingsNavigationMetadata(
               workspaceBoardAvailable,
               isDev: import.meta.env.DEV,
               showAgentDashboardExperiment: optInOnlyExperiments.agentDashboard,
+              showBunAotRuntimeExperiment: optInOnlyExperiments.bunAotRuntime,
               isLinearConnected,
               taskIntegrationVisibility: { jiraIntegrationVisible, linearIntegrationVisible },
               accountSelfDeleteAvailable,
@@ -157,6 +172,7 @@ export function useSettingsNavigationMetadata(
               defaultWorktreeHostAvailable,
               promptCacheTimerEnabled,
               showZcodeCliSetup,
+              showLocalNotifications,
               showUpdateDelay,
               showRemoteServerUpdates,
               repos,
@@ -190,6 +206,7 @@ export function useSettingsNavigationMetadata(
       floatingWorkspaceShortcutsActive,
       workspaceBoardAvailable,
       optInOnlyExperiments.agentDashboard,
+      optInOnlyExperiments.bunAotRuntime,
       isLinearConnected,
       jiraIntegrationVisible,
       linearIntegrationVisible,
@@ -198,6 +215,7 @@ export function useSettingsNavigationMetadata(
       defaultWorktreeHostAvailable,
       promptCacheTimerEnabled,
       showZcodeCliSetup,
+      showLocalNotifications,
       showUpdateDelay,
       showRemoteServerUpdates,
       repos,

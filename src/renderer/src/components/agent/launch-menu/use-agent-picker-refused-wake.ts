@@ -1,4 +1,5 @@
-import { useAppStateValue } from '@/store/retained-views/app-state-view'
+import { useAppStoreFieldsWhen } from '@/store/use-app-store-keys'
+import { workspaceOwnerKeys } from '@/lib/workspace/ownership/worktree-runtime-owner-state'
 import { useEffect, useRef } from 'react'
 import { useAppStore } from '@/store/index'
 import type { AgentDetectionTarget } from '@/lib/agent-session/launch/inventory/useDetectedAgents'
@@ -18,23 +19,35 @@ export function useAgentPickerRefusedWake(
       : undefined
   // The target this open already woke; cleared on close so the next open may wake again.
   const wokenFor = useRef<{ worktreeId: string | null } | null>(null)
-  const failed = useAppStateValue(
-    (state) =>
-      worktreeId !== undefined && state.readLocalAgentInventory(worktreeId).state === 'failed'
+  const inventory = useAppStoreFieldsWhen(
+    worktreeId !== undefined,
+    [
+      ...workspaceOwnerKeys,
+      'projects',
+      'activeRepoId',
+      'localDetectedAgentIdsByContext',
+      'isDetectingLocalAgentsByContext',
+      'isRefreshingLocalAgentsByContext'
+    ],
+    (state) => state,
+    null
   )
   useEffect(() => {
-    if (worktreeId === undefined) {
+    if (worktreeId === undefined || !inventory) {
       wokenFor.current = null
       return
     }
-    if (!failed || wokenFor.current?.worktreeId === worktreeId) {
+    if (wokenFor.current?.worktreeId === worktreeId) {
       return
     }
     const state = useAppStore.getState()
-    if (!state.readLocalAgentInventoryRefusal(worktreeId)) {
+    if (
+      state.readLocalAgentInventory(worktreeId).state !== 'failed' ||
+      !state.readLocalAgentInventoryRefusal(worktreeId)
+    ) {
       return
     }
     wokenFor.current = { worktreeId }
     void state.ensureDetectedAgents(worktreeId)
-  }, [failed, worktreeId])
+  }, [inventory, worktreeId])
 }

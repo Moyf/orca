@@ -1,3 +1,4 @@
+import { useAppStoreKey } from '@/store/use-app-store-keys'
 import React from 'react'
 import {
   AppWindow,
@@ -23,7 +24,6 @@ import {
   isMainWindow,
   releaseWindowItem
 } from '@/lib/workspace/ownership/window-ownership-client'
-import { useAppStore } from '@/store'
 import type { Bot } from '../../../../shared/bot-types'
 import type { FolderWorkspace } from '../../../../shared/folder-workspaces/folder-workspace-types'
 import {
@@ -142,7 +142,7 @@ export function BotMoveToFolderSubMenu({
   disabled?: boolean
 }): React.JSX.Element {
   const t = useTranslate()
-  const { folders, placements } = useAppStore((s) => s.botSidebarFolders)
+  const { folders, placements } = useAppStoreKey('botSidebarFolders')
   const foldersById = indexBotSidebarFolders(folders)
   const current =
     currentEntryKey === undefined

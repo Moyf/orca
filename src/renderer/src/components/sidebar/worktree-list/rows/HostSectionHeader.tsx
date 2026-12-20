@@ -163,7 +163,7 @@ export function HostSectionHeader({
         aria-label={iconOnly ? displayLabel : undefined}
         className={cn(
           'group/host-header flex h-8 w-full cursor-pointer items-center gap-2 rounded-md border px-2 text-left transition-all',
-          onDragPointerDown && 'cursor-grab active:cursor-grabbing select-none',
+          onDragPointerDown && 'select-none',
           isBlocked
             ? 'border-destructive/40 bg-destructive/10'
             : isDisconnected || isSuspended
@@ -171,7 +171,11 @@ export function HostSectionHeader({
               : 'border-worktree-sidebar-border bg-worktree-sidebar-accent/70',
           dragging && 'pointer-events-none opacity-0'
         )}
-        onPointerDown={onDragPointerDown}
+        onPointerDown={(event) => {
+          if (event.target instanceof Element && event.target.closest('[data-host-drag-handle]')) {
+            onDragPointerDown?.(event)
+          }
+        }}
         onClick={onToggle}
         onKeyDown={(e) => {
           if (e.key === 'Enter' || e.key === ' ') {
@@ -180,27 +184,35 @@ export function HostSectionHeader({
           }
         }}
       >
-        {nameOnly ? null : useSelectedIcon && appearance ? (
-          <Tooltip>
-            <TooltipTrigger asChild>
-              <span className="inline-flex shrink-0 items-center justify-center">
-                <SelectedHostIcon name={appearance.icon} mark={row.mark} />
-              </span>
-            </TooltipTrigger>
-            <TooltipContent side="bottom" sideOffset={6}>
-              {displayLabel}
-            </TooltipContent>
-          </Tooltip>
-        ) : row.vmState ? (
-          <VmHostIcon state={row.vmState} muted={isSuspended} mark={row.mark} />
-        ) : row.mark ? (
-          // Why: keep the host's identity while offline; the muted row already says it is down.
-          <HostMark mark={row.mark} className={isDisconnected ? 'opacity-50' : undefined} />
-        ) : isDisconnected ? (
-          <ServerOff className="size-3.5 shrink-0 text-muted-foreground/80" />
-        ) : (
-          <Server className="size-3.5 shrink-0 text-muted-foreground" />
-        )}
+        <span
+          data-host-drag-handle=""
+          className={cn(
+            'inline-flex shrink-0',
+            onDragPointerDown && 'cursor-grab active:cursor-grabbing'
+          )}
+        >
+          {nameOnly ? null : useSelectedIcon && appearance ? (
+            <Tooltip>
+              <TooltipTrigger asChild>
+                <span className="inline-flex shrink-0 items-center justify-center">
+                  <SelectedHostIcon name={appearance.icon} mark={row.mark} />
+                </span>
+              </TooltipTrigger>
+              <TooltipContent side="bottom" sideOffset={6}>
+                {displayLabel}
+              </TooltipContent>
+            </Tooltip>
+          ) : row.vmState ? (
+            <VmHostIcon state={row.vmState} muted={isSuspended} mark={row.mark} />
+          ) : row.mark ? (
+            // Why: keep the host's identity while offline; the muted row already says it is down.
+            <HostMark mark={row.mark} className={isDisconnected ? 'opacity-50' : undefined} />
+          ) : isDisconnected ? (
+            <ServerOff className="size-3.5 shrink-0 text-muted-foreground/80" />
+          ) : (
+            <Server className="size-3.5 shrink-0 text-muted-foreground" />
+          )}
+        </span>
         {row.vmState ? null : <HostHeaderHealthIcon health={row.health} />}
         {/* Why: badge hugs the label (like repo headers) instead of floating by the hover controls. */}
         <div className="flex min-w-0 flex-1 items-center gap-1.5">

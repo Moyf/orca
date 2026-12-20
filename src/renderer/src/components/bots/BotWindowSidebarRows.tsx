@@ -1,3 +1,4 @@
+import type { BotSidebarSearchState } from './use-bot-sidebar-search'
 import type { useBotSidebarModel } from './use-bot-sidebar-model'
 import type React from 'react'
 import { WorktreeSidebarDropIndicator } from '@/components/sidebar/worktree-list/drag/WorktreeSidebarDropIndicator'
@@ -17,6 +18,7 @@ import type { useBotsActiveHome } from './bots-keyboard-cycle-publication'
 
 export function BotWindowSidebarRows({
   model,
+  focusRequest,
   listRef,
   tabScoped,
   draggable,
@@ -29,6 +31,7 @@ export function BotWindowSidebarRows({
   setEditingGroup,
   onShortcutWorkersChange
 }: {
+  focusRequest: BotSidebarSearchState['focusRequest']
   model: ReturnType<typeof useBotSidebarModel>
   listRef: React.RefObject<HTMLDivElement | null>
   tabScoped: boolean
@@ -56,7 +59,7 @@ export function BotWindowSidebarRows({
     activeWorkspaceId: activeBotMatchWorkspaceId,
     activeGroupId: groups.find((group) => botSidebarEntryKey(group) === activeGroupId)?.id
   })
-  const drag = useBotSidebarReorder(entries, listRef)
+  const drag = useBotSidebarReorder(entries, listRef, draggable)
   const singleBotExpanded = savedEntries.length === 1 && unresolvedClaims.length === 0
   return (
     <>
@@ -66,7 +69,8 @@ export function BotWindowSidebarRows({
           draggingId={drag.state.draggingGroupId}
           revealId={pendingRenameKey ?? revealId}
           previewId={keyboardPreview?.botEntryKey}
-          renderEntry={(entry, index) => {
+          renderEntry={(entry, index, _fallback, _bottom, previewRef) => {
+            const rowRef = focusRequest?.refFor(entry.id) ?? previewRef
             const entryDrag: BotSidebarEntryDrag | undefined = draggable
               ? {
                   index,
@@ -82,7 +86,7 @@ export function BotWindowSidebarRows({
               onBeginRenameConsumed: () => setPendingRenameKey((c) => (c === entry.id ? null : c))
             }
             return entry.kind === 'group' ? (
-              <BotSidebarDragFrame id={entry.id} drag={entryDrag}>
+              <BotSidebarDragFrame rowRef={rowRef} id={entry.id} drag={entryDrag}>
                 <BotGroupRow
                   group={entry.group}
                   home={entry.home}
@@ -98,6 +102,7 @@ export function BotWindowSidebarRows({
               </BotSidebarDragFrame>
             ) : (
               <BotSidebarEntry
+                rowRef={rowRef}
                 bot={entry.bot}
                 home={entry.home}
                 isActive={isActiveHome(entry.bot, entry.home.id)}

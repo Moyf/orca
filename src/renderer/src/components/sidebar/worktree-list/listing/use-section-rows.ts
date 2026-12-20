@@ -3,6 +3,7 @@ import { useCallback, useMemo, useState } from 'react'
 import { persistedUIValuesEqual } from '../../../../../../shared/collections/persisted-ui-equality'
 import { useShallow } from '@/store/shallow'
 import { useAppStore } from '@/store/index'
+import { useAppStoreFields, useAppStoreKey } from '@/store/use-app-store-keys'
 import { useUiLanguageRevision } from '@/i18n/use-ui-language-revision'
 import { selectSidebarLineageParentIdentities } from '@/store/slices/worktrees/metadata/cross-store-lineage-parents'
 import type { AppState } from '@/store/types'
@@ -85,6 +86,7 @@ function createSidebarHostOptionsSelector() {
       return result
     }
     prev = {
+      hostMarkAppearances: resolveHostMarkAppearancesForState(state),
       repos,
       sshTargetLabels: state.sshTargetLabels,
       sshConnectionStates: state.sshConnectionStates,
@@ -98,10 +100,7 @@ function createSidebarHostOptionsSelector() {
       ephemeralVmHosts
     }
     prevSshTargetGenerations = state.sshTargetGenerations
-    const next = buildSidebarHostOptions({
-      ...prev,
-      hostMarkAppearances: resolveHostMarkAppearancesForState(state)
-    })
+    const next = buildSidebarHostOptions(prev)
     if (!persistedUIValuesEqual(result.map(sidebarHostSemantics), next.map(sidebarHostSemantics))) {
       result = next
     }
@@ -112,7 +111,7 @@ function createSidebarHostOptionsSelector() {
 export function useSidebarSectionRows(args: SectionRowsArgs) {
   const { repos, worktrees, repoMap, defaultHostId } = args
   const lineageParentIdentities = useAppStoreWithHostStatuses(selectSidebarLineageParentIdentities)
-  const workspaceHostOrder = useAppStore((s) => s.workspaceHostOrder)
+  const workspaceHostOrder = useAppStoreKey('workspaceHostOrder')
   const { setWorkspaceHostOrder } = getAppStoreState()
 
   // Why: manual header order is bound to state.repos; Recent/Smart derive order from the sorted worktree stream.
@@ -128,7 +127,8 @@ export function useSidebarSectionRows(args: SectionRowsArgs) {
   })
 
   // Why: subscribe on a flat key array (useShallow) so progress ticks don't rebuild the whole row model.
-  const pendingCreationKeys = useAppStore(
+  const pendingCreationKeys = useAppStoreFields(
+    ['pendingWorktreeCreations'],
     useShallow((s) => selectPendingWorktreeCreationKeys(s.pendingWorktreeCreations))
   )
   const pendingCreations = useMemo(

@@ -1,5 +1,5 @@
+import { useAppStoreKey } from '@/store/use-app-store-keys'
 import { useMemo } from 'react'
-import { useAppStore } from '@/store'
 import { useTranslate } from '@/i18n/use-translate'
 import type { BotGroup } from '../../../../shared/bots/bot-group'
 import { BotFolderMoveDialog } from './BotFolderMoveDialog'
@@ -17,7 +17,7 @@ export function BotGroupMoveDialog({
   onClose: () => void
 }): React.JSX.Element {
   const t = useTranslate()
-  const groupParents = useAppStore((s) => s.botSidebarFolders.groupParents)
+  const groupParents = useAppStoreKey('botSidebarFolders', (value) => value.groupParents)
   const groupKey = botSidebarEntryKey(group)
   const choices = useMemo(() => {
     const rows = buildBotSidebarFolderRows({

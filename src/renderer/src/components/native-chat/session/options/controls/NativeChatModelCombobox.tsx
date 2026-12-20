@@ -28,7 +28,12 @@ import { modelPickerSections } from '../../../../../../../shared/agent-session/o
 import { AgentPickerModelRow } from '../../../../agent/AgentPickerModelRow'
 import { AgentPickerLegacyModelsToggle } from '../../../../agent/AgentPickerLegacyModelsToggle'
 import { useLegacyModelsExpanded } from '../../../../agent/use-legacy-models-expanded'
-import type { NativeChatModelFavorite, NativeChatModelPreset } from './native-chat-model-presets'
+import {
+  sameNativeChatModelPreset,
+  presetSpeedLabel,
+  type NativeChatModelFavorite,
+  type NativeChatModelPreset
+} from './native-chat-model-presets'
 
 const noFavorites: readonly NativeChatModelFavorite[] = []
 import { useSetupModelHighlight } from '../../../../agent/use-setup-model-highlight'
@@ -45,7 +50,7 @@ type NativeChatModelComboboxProps = {
   readOnlyReason: string | null
   /** A write is in flight; the rows take no pick until it settles, and the search stays usable. */
   busy: boolean
-  /** Called for a model other than the current one; the list stays as it is. */
+  /** Called for every pick, the current model too; the caller decides whether it writes. The list stays as it is. */
   onSelect: (value: string) => void
   onCreateFavorite?: (model: SessionOptionSelectChoice) => void
   favorites?: readonly NativeChatModelFavorite[]
@@ -129,11 +134,7 @@ export function NativeChatModelCombobox({
           legacy={Boolean(searching && choice.legacy)}
           current={current}
           disabled={readOnly}
-          onSelect={() => {
-            if (!current) {
-              onSelect(choice.value)
-            }
-          }}
+          onSelect={() => onSelect(choice.value)}
         />
         {onCreateFavorite ? (
           <span className="absolute right-7 top-1/2 hidden -translate-y-1/2 text-muted-foreground peer-data-[slot=command-item]:inline-flex pointer-fine:opacity-0 group-hover/model:opacity-100 group-focus-within/model:opacity-100 peer-data-[selected=true]:opacity-100">
@@ -170,11 +171,7 @@ export function NativeChatModelCombobox({
     choices.some((choice) => choice.value === favorite.model)
   )
   const renderFavorite = (favorite: NativeChatModelFavorite) => {
-    const current =
-      favorite.model === currentPreset?.model &&
-      favorite.effort === currentPreset.effort &&
-      favorite.speed?.id === currentPreset.speed?.id &&
-      favorite.speed?.value === currentPreset.speed?.value
+    const current = sameNativeChatModelPreset(favorite, currentPreset)
     return (
       <div
         key={`favorite:${favorite.id}`}
@@ -199,7 +196,11 @@ export function NativeChatModelCombobox({
         >
           <NativeChatSessionOptionChoiceBody
             label={favorite.name ?? favorite.modelLabel}
-            description={[favorite.modelLabel, favorite.effortLabel ?? favorite.effort]
+            description={[
+              favorite.modelLabel,
+              favorite.effortLabel ?? favorite.effort,
+              presetSpeedLabel(favorite.speed)
+            ]
               .filter(Boolean)
               .join(' · ')}
           />

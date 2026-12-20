@@ -1,7 +1,7 @@
-import { execFileSync } from 'node:child_process'
-import { existsSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
+import { cpSync, existsSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import { gitListingDrivePathSpelling } from '../../git/worktrees/catalog/worktree-path-comparison'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { Bot } from '../../../shared/bot-types'
 import type { PRInfo } from '../../../shared/github/pull-requests/pull-request-types'
@@ -37,6 +37,7 @@ import { workspaceLifecycleKey } from '../../runtime/workspaces/lifecycle/worksp
 import { LOCAL_EXECUTION_HOST_ID } from '../../../shared/execution-host/execution-host'
 import { removeWorkspacesForCleanup } from './workspace-cleanup-removal-step'
 import { collectWorkspaceCleanupWorkspaces } from './workspace-cleanup-run-evidence'
+import { git, seedCleanupRepository } from './workspace-cleanup-bot-git.test-support'
 import { WorkspaceCleanupRunner } from './workspace-cleanup-runner'
 import { readWorkspaceCleanupRunHistory } from './workspace-cleanup-run-history'
 import { peekWorktreeMetaForHost } from '../../persistence/loading-store/worktree-metadata/worktree-identity-metadata'
@@ -55,32 +56,8 @@ function makeTempDir(prefix: string): string {
   return dir
 }
 
-function testGitEnv(): NodeJS.ProcessEnv {
-  const env: NodeJS.ProcessEnv = {
-    ...process.env,
-    GIT_AUTHOR_NAME: 'Test',
-    GIT_AUTHOR_EMAIL: 'test@example.com',
-    GIT_COMMITTER_NAME: 'Test',
-    GIT_COMMITTER_EMAIL: 'test@example.com'
-  }
-  delete env.GIT_DIR
-  delete env.GIT_WORK_TREE
-  delete env.GIT_INDEX_FILE
-  delete env.GIT_COMMON_DIR
-  delete env.GIT_OBJECT_DIRECTORY
-  delete env.GIT_ALTERNATE_OBJECT_DIRECTORIES
-  return env
-}
-
-function git(cwd: string, args: string[]): string {
-  return execFileSync('git', args, {
-    cwd,
-    encoding: 'utf8',
-    env: testGitEnv()
-  }).trim()
-}
-
 function createRealGitRepoAndWorktree(options?: {
+  seed?: string
   branch?: string
   commitFeature?: boolean
   pushToRemote?: boolean
@@ -88,16 +65,14 @@ function createRealGitRepoAndWorktree(options?: {
   const root = makeTempDir('orca-bot-cleanup-')
   const remotePath = join(root, 'remote.git')
   const repoPath = join(root, 'repo')
-  const worktreePath = join(root, 'wt-bot')
+  const worktreePath = gitListingDrivePathSpelling(join(root, 'wt-bot'))
   const branch = options?.branch ?? 'bot/task-1'
-  const env = testGitEnv()
-  execFileSync('git', ['init', '--bare', remotePath], { encoding: 'utf8', env })
-  execFileSync('git', ['init', '-b', 'main', repoPath], { encoding: 'utf8', env })
-  writeFileSync(join(repoPath, 'README.md'), 'init\n')
-  git(repoPath, ['add', 'README.md'])
-  git(repoPath, ['commit', '-m', 'init'])
-  git(repoPath, ['remote', 'add', 'origin', remotePath])
-  git(repoPath, ['push', '-u', 'origin', 'main'])
+  if (options?.seed) {
+    cpSync(options.seed, root, { recursive: true })
+    git(repoPath, ['remote', 'set-url', 'origin', remotePath])
+  } else {
+    seedCleanupRepository(root)
+  }
   git(repoPath, ['worktree', 'add', '-b', branch, worktreePath, 'main'])
   if (options?.commitFeature) {
     writeFileSync(join(worktreePath, 'feature.txt'), 'bot change\n')
@@ -425,16 +400,34 @@ describe('dedicated bot worktree qualification and human-only fast path', () => 
   })
 
   it('removes 8-day settled unmerged and ignored-only bot worktrees while keeping branches, detached commits, edits, and late recheck mutations', async () => {
-    const settled = createRealGitRepoAndWorktree({ branch: 'bot/settled', commitFeature: true })
+    const seed = makeTempDir('orca-bot-seed-')
+    seedCleanupRepository(seed)
+    const settled = createRealGitRepoAndWorktree({
+      seed,
+      branch: 'bot/settled',
+      commitFeature: true
+    })
     const settledHead = git(settled.worktreePath, ['rev-parse', 'HEAD'])
-    const detached = createRealGitRepoAndWorktree({ branch: 'bot/detached', commitFeature: true })
+    const detached = createRealGitRepoAndWorktree({
+      seed,
+      branch: 'bot/detached',
+      commitFeature: true
+    })
     git(detached.worktreePath, ['checkout', '--detach', 'HEAD'])
     git(detached.repo.path, ['branch', '-D', 'bot/detached'])
-    const tracked = createRealGitRepoAndWorktree({ branch: 'bot/tracked', commitFeature: true })
+    const tracked = createRealGitRepoAndWorktree({
+      seed,
+      branch: 'bot/tracked',
+      commitFeature: true
+    })
     writeFileSync(join(tracked.worktreePath, 'feature.txt'), 'unsaved edit\n')
-    const untracked = createRealGitRepoAndWorktree({ branch: 'bot/untracked', commitFeature: true })
+    const untracked = createRealGitRepoAndWorktree({
+      seed,
+      branch: 'bot/untracked',
+      commitFeature: true
+    })
     writeFileSync(join(untracked.worktreePath, 'draft.txt'), 'untracked\n')
-    const ignoredOnly = createRealGitRepoAndWorktree({ branch: 'bot/ignored' })
+    const ignoredOnly = createRealGitRepoAndWorktree({ seed, branch: 'bot/ignored' })
     writeFileSync(join(ignoredOnly.repo.path, '.gitignore'), '.env\n')
     git(ignoredOnly.repo.path, ['add', '.gitignore'])
     git(ignoredOnly.repo.path, ['commit', '-m', 'ignore env'])
@@ -548,6 +541,7 @@ describe('dedicated bot worktree qualification and human-only fast path', () => 
       ['detach', (p: string) => git(p, ['checkout', '--detach', 'HEAD'])]
     ] as const) {
       const wt = createRealGitRepoAndWorktree({
+        seed,
         branch: `bot/recheck-${mutation}`,
         commitFeature: true
       })

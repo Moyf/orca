@@ -8,9 +8,28 @@ import type {
 
 export type SessionOptionValue = string | boolean
 
+export type SessionModelSpeed =
+  | { id: 'fastMode' }
+  | { id: 'serviceTier'; choices: readonly { value: string; label: string }[] }
+
+export function sessionModelSpeed(
+  option: SessionOptionDescriptor | null | undefined
+): SessionModelSpeed | undefined {
+  if (!option?.settable || option.action) {
+    return undefined
+  }
+  if (option.id === 'fastMode' && option.kind.type === 'boolean') {
+    return { id: 'fastMode' }
+  }
+  return option.id === 'serviceTier' && option.kind.type === 'select'
+    ? { id: 'serviceTier', choices: option.kind.choices }
+    : undefined
+}
+
 export type SessionOptionSelectChoice = {
   /** Catalog effort choices for composing a preset without changing the live session. */
   modelEffort?: { choices: readonly { value: string; label: string }[]; defaultValue?: string }
+  modelSpeed?: SessionModelSpeed
   value: string
   label: string
   /** Text for a compact segment; `label` stays its accessible name. */
@@ -104,17 +123,18 @@ export function isDefaultServiceTier(
 }
 
 export type SessionOptionSetResult = {
+  accepted?: boolean
   snapshot: SessionOptionDescriptor[]
 }
 
+type SavedSessionOptions = {
+  model?: string
+  valuesByModel?: Record<string, Record<string, SessionOptionValue>>
+}
+
+// Keep interactive picks separate from dormant model and effort records left by older releases.
 export type PersistedNativeChatSessionOptions = Partial<
-  Record<
-    string,
-    {
-      model?: string
-      valuesByModel?: Record<string, Record<string, SessionOptionValue>>
-    }
-  >
+  Record<string, SavedSessionOptions & { interactive?: SavedSessionOptions }>
 >
 
 export type NativeChatSessionOptionSettingsMutation =

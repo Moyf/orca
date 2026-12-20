@@ -73,7 +73,7 @@ function botEntry(
         }
       }
     ],
-    activity: { needsYou: false, activityAt: 0 },
+    activity: { signal: null, activityAt: 0, asleep: false },
     live: false,
     ...(preview ? { preview } : {})
   }
@@ -113,7 +113,7 @@ function groupEntry(hostId: ExecutionHostId, value: BotGroup): DrawnBotEntry {
         }
       }
     ],
-    activity: { needsYou: false, activityAt: 0 },
+    activity: { signal: null, activityAt: 0, asleep: false },
     live: false
   }
 }

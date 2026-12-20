@@ -32,7 +32,11 @@ import { RuntimeNestedRepoImport } from './runtime-nested-repo-import'
 import { RuntimeRepositoryCloneController } from './runtime-repository-clone-controller'
 import { RuntimeProjectGroupController } from './runtime-project-group-controller'
 import { RuntimeRepositorySettingsController } from './runtime-repository-settings-controller'
-import { simulateWslHostDrive } from '../terminal/launch/wsl-host-drive-test-harness'
+import {
+  drvfsMountInfoLine,
+  simulateWslHostDrive,
+  wslHostDriveMountInfo
+} from '../terminal/launch/wsl-host-drive-test-harness'
 
 function fakeStore(initial: Repo[] = []) {
   const repos = [...initial]
@@ -131,7 +135,12 @@ describe('WSL host Windows-drive guard exemption', () => {
       getStore: () => store.asStore(),
       ...noopDeps
     })
-    await expect(clones.clone('https://example.com/a/b.git', drive.root)).rejects.toBeInstanceOf(
+    // Linux rejects a drive letter before it can check the simulated mount.
+    const cloneRoot = drive.root.replace(/^[A-Za-z]:\\/, '/').replaceAll('\\', '/')
+    if (cloneRoot !== drive.root) {
+      wslHostDriveMountInfo.text += drvfsMountInfoLine(cloneRoot)
+    }
+    await expect(clones.clone('https://example.com/a/b.git', cloneRoot)).rejects.toBeInstanceOf(
       WslHostWindowsDriveRefusalError
     )
 

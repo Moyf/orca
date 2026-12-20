@@ -1,5 +1,5 @@
+import { useAppStoreKey } from '@/store/use-app-store-keys'
 import { useLayoutEffect } from 'react'
-import { useAppStore } from '@/store'
 import type { Bot } from '../../../../shared/bot-types'
 import type { BotSidebarTreeRow } from '../../../../shared/bots/bot-sidebar-folder-rows'
 import { BOTS_GROUP_KEY } from '../../../../shared/sidebar-list/sections/group-keys'
@@ -38,7 +38,7 @@ export function visibleTreeBots<
 
 export function BotShortcutModel(): null {
   const { treeRows } = useBotSidebarModel()
-  const collapsed = useAppStore((s) => s.collapsedGroups.has(BOTS_GROUP_KEY))
+  const collapsed = useAppStoreKey('collapsedGroups', (value) => value.has(BOTS_GROUP_KEY))
   const bots = visibleTreeBots(treeRows, collapsed)
   useBotShortcutTargets(bots, noop)
   return null

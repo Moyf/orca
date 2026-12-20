@@ -93,7 +93,9 @@ export const PickedAgent = lazyZodSchema(() =>
   z
     .object({
       agent: StructuredAgent,
-      permissionMode: z.enum(['own', 'ask', 'accept-edits', 'auto', 'full-access']).optional()
+      permissionMode: z
+        .enum(['own', 'read-only', 'ask', 'accept-edits', 'auto', 'full-access'])
+        .optional()
     })
     .strict()
 )
@@ -208,6 +210,7 @@ export const QueuedMessagesSendAllParams = lazyZodSchema(() =>
       envelope: MutationEnvelope,
       batch: z
         .object({
+          liveTurnId: Identifier('Invalid turn id').optional(),
           revision: z.string().min(1).max(1024),
           messageIds: z.array(Identifier('Invalid queued message id')).min(2).max(16384)
         })

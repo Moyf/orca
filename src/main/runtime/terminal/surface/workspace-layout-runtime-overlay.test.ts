@@ -1,4 +1,3 @@
-import { getDefaultSettings } from '../../../../shared/orca-profiles/constants'
 // Parity, leak-prevention, and full-recompute oracle tests for the consolidated single saved-partition cache + thin runtime overlay.
 
 import { afterEach, describe, expect, it, vi } from 'vitest'
@@ -8,7 +7,10 @@ import {
   type ExecutionHostId
 } from '../../../../shared/execution-host/execution-host'
 import { executionHostOfPartition } from '../../../../shared/workspace-session/teammate-homes-session-partition'
-import { getDefaultWorkspaceSession } from '../../../../shared/orca-profiles/constants'
+import {
+  getDefaultSettings,
+  getDefaultWorkspaceSession
+} from '../../../../shared/orca-profiles/constants'
 import {
   diffJsonValues,
   diffStringOrder,

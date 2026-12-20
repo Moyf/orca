@@ -1,6 +1,6 @@
 import { desktopChatCreationHistory } from '../../../runtime/client/navigation/desktop-chat-creation-history'
 import { revokeRemoteFilePreviewGrants } from '../../../media/preview-grant-registry'
-import { clearBrowserRoutePartitionStorageForEnvironment } from '../../../browser/routing/partitions/browser-route-partition-storage-runtime'
+import { loadBrowserHub } from '../../../browser/hub/browser-hub-loader'
 import { retireBrowserRoutePartitionStorageForEnvironment } from '../../../browser/routing/partitions/browser-route-partition-storage-retirement'
 import {
   notifyRuntimeEnvironmentRemoved,
@@ -18,6 +18,9 @@ import {
   type ExecutionHostId
 } from '../../../../shared/execution-host/execution-host'
 import { clearHostOverrides } from '../../../../shared/execution-host/host-setting-overrides'
+import { closeRelayedWslHostConnection } from '../relayed-wsl/relayed-wsl-host-connection'
+import { forgetRelayedWslHostIdleMarks } from '../relayed-wsl/relayed-wsl-host-idle-marks'
+import { forgetRelayedWslHostRuntimeIds } from '../relayed-wsl/relayed-wsl-host-runtime-ids'
 import { forgetSavedPartitionLayout } from '../../../runtime/terminal/surface/saved-partition-layout-cache'
 import {
   forgetRemoteLayoutSnapshot,
@@ -56,6 +59,10 @@ export function retireRemovedRuntimeEnvironment(
       void forgetPairedPortForwards(id)
     }
   }
+  // Its WSL hosts' socket closes, and nothing it last said of them is kept for a later pairing.
+  closeRelayedWslHostConnection(environmentId)
+  forgetRelayedWslHostIdleMarks(environmentId)
+  forgetRelayedWslHostRuntimeIds(environmentId)
   // Retained session partitions make listings advertise the removed server as a known host.
   const removedHostId = toRuntimeExecutionHostId(environmentId)
   store.removeWorkspaceSessionHost(removedHostId)
@@ -72,7 +79,13 @@ export function retireRemovedRuntimeEnvironment(
   void retireBrowserRoutePartitionStorageForEnvironment({
     environmentId,
     whenClientHostClosed: retiring,
-    clearStorage: clearBrowserRoutePartitionStorageForEnvironment,
+    clearStorage: async (id) => {
+      // Route sessions live in the browser hub; load it so their storage is cleared, not skipped.
+      await loadBrowserHub()
+      const { clearBrowserRoutePartitionStorageForEnvironment } =
+        await import('../../../browser/routing/partitions/browser-route-partition-storage-runtime')
+      return clearBrowserRoutePartitionStorageForEnvironment(id)
+    },
     onError: (error) => {
       console.warn('[runtime-environments] browser partition storage clear failed:', error)
     }

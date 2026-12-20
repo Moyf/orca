@@ -1,3 +1,4 @@
+import { useAppStoreKey } from '@/store/use-app-store-keys'
 import { appStoreActions } from '@/store/actions'
 import { useState } from 'react'
 import { Collapsible } from '../../ui/collapsible'
@@ -15,11 +16,12 @@ import {
 import { JiraIntegrationCard } from '../../integrations/task-trackers/jira-integration-card'
 import { LinearIntegrationCard } from '../../integrations/task-trackers/linear-integration-card'
 import { IntegrationCardPresentationProvider } from '../../integrations/presentation/integration-card-presentation'
+import { usePickedPreflightCardStatuses } from '../../integrations/source-control/source-control-preflight-card-status'
+import { isWebClientLocation } from '@/app-shell/platform/web-client-location'
 import { useIntegrationProviderStatusRefresh } from '../../../runtime/hosts/observations/use-integration-provider-status-refresh'
 import { SettingsGroup } from '../section-layout/SettingsGroup'
 import { INTEGRATION_SETTING_TARGET_IDS } from './integrations-search'
 import { useTranslate } from '@/i18n/use-translate'
-import { useAppStore } from '@/store'
 import { toast } from 'sonner'
 import {
   isTaskIntegrationVisible,
@@ -27,6 +29,8 @@ import {
 } from '../../../../../shared/work-items/task-providers'
 import { SettingsSwitchRow } from '../form-controls/SettingsFormControls'
 import type { SettingsHostScope } from '../host-scope/settings-host-scope'
+import { SettingsHostBadge, settingsHostSentenceName } from '../host-scope/SettingsHostBadge'
+import { useScopeServerName } from '../../provider-accounts/use-provider-host-scope'
 
 function ProviderRow({
   id,
@@ -66,7 +70,7 @@ function TaskIntegrationRow({
   children: React.ReactNode
 }): React.JSX.Element {
   const t = useTranslate()
-  const visible = useAppStore((s) => isTaskIntegrationVisible(s.settings, provider))
+  const visible = useAppStoreKey('settings', (value) => isTaskIntegrationVisible(value, provider))
   const updateSettings = appStoreActions.updateSettingsOrThrow
 
   return (
@@ -95,6 +99,40 @@ function TaskIntegrationRow({
   )
 }
 
+/** Names the picked server beside the Integrations page heading. */
+export function IntegrationsHostBadge({
+  hostScope
+}: {
+  hostScope: SettingsHostScope
+}): React.JSX.Element | null {
+  const t = useTranslate()
+  const hostName = useScopeServerName(hostScope.target)
+  if (hostScope.target.kind !== 'environment') {
+    return null
+  }
+  return (
+    <SettingsHostBadge
+      hostName={hostName}
+      lines={[
+        t(
+          'components.settings.integrations.hostBadgeShowing',
+          'Showing integrations from {{value0}}.',
+          { value0: settingsHostSentenceName(hostName, t) }
+        ),
+        // A web client has no sign-ins of its own to keep.
+        ...(isWebClientLocation()
+          ? []
+          : [
+              t(
+                'components.settings.integrations.hostBadgeLocalUnchanged',
+                'Sign-ins on this computer are unchanged.'
+              )
+            ])
+      ]}
+    />
+  )
+}
+
 export function IntegrationsPane({
   hostScope
 }: {
@@ -104,7 +142,12 @@ export function IntegrationsPane({
   const [expanded, setExpanded] = useState<string | null>(null)
   const directory = { expanded, setExpanded }
   const t = useTranslate()
-  useIntegrationProviderStatusRefresh(hostScope)
+  const reviewHostScope = isWebClientLocation() ? undefined : hostScope
+  const usesStorePreflight = useIntegrationProviderStatusRefresh(hostScope, reviewHostScope)
+  const pickedPreflight = usePickedPreflightCardStatuses(
+    usesStorePreflight ? undefined : reviewHostScope
+  )
+  const reviewCardProps = { hostScope: reviewHostScope, pickedPreflight }
 
   return (
     <IntegrationCardPresentationProvider value="setup-guide">
@@ -113,23 +156,23 @@ export function IntegrationsPane({
           title={t('auto.components.settings.IntegrationsPane.298c65ecac', 'Review providers')}
           description={t(
             'auto.components.settings.IntegrationsPane.1683acbac4',
-            'Connect the source hosts Orca can use for pull requests, merge requests, checks, and review status.'
+            'Connect hosts for pull and merge requests, checks and reviews.'
           )}
         >
           <ProviderRow {...directory} id={INTEGRATION_SETTING_TARGET_IDS.github}>
-            <GitHubIntegrationCard />
+            <GitHubIntegrationCard {...reviewCardProps} />
           </ProviderRow>
           <ProviderRow {...directory} id={INTEGRATION_SETTING_TARGET_IDS.gitlab}>
-            <GitLabIntegrationCard />
+            <GitLabIntegrationCard {...reviewCardProps} />
           </ProviderRow>
           <ProviderRow {...directory} id={INTEGRATION_SETTING_TARGET_IDS.bitbucket}>
-            <BitbucketIntegrationCard />
+            <BitbucketIntegrationCard {...reviewCardProps} />
           </ProviderRow>
           <ProviderRow {...directory} id={INTEGRATION_SETTING_TARGET_IDS.azuredevops}>
-            <AzureDevOpsIntegrationCard />
+            <AzureDevOpsIntegrationCard {...reviewCardProps} />
           </ProviderRow>
           <ProviderRow {...directory} id={INTEGRATION_SETTING_TARGET_IDS.gitea}>
-            <GiteaIntegrationCard />
+            <GiteaIntegrationCard {...reviewCardProps} />
           </ProviderRow>
         </SettingsGroup>
 
@@ -137,7 +180,7 @@ export function IntegrationsPane({
           title={t('auto.components.settings.IntegrationsPane.70e885705b', 'Task providers')}
           description={t(
             'auto.components.settings.IntegrationsPane.3ba07f933b',
-            'Connect issue trackers Orca can use to browse tasks and start workspaces with linked context.'
+            'Browse tasks and start workspaces with linked issue details.'
           )}
         >
           <TaskIntegrationRow

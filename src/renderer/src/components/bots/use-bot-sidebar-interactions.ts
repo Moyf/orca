@@ -1,3 +1,4 @@
+import { appStoreActions } from '@/store/actions'
 import { useCallback, useEffect, useMemo, useRef, useState, type MouseEvent } from 'react'
 import { toast } from 'sonner'
 import { useProjectGroupHeaderDrag } from '@/components/sidebar/worktree-list/drag/project-group-header-drag'
@@ -6,7 +7,6 @@ import { useListMultiSelection } from '@/lib/list-interaction/use-list-multi-sel
 import { callBotRpc } from '@/lib/bot-hosts'
 import { updateBot } from '@/lib/bot-catalog'
 import { readBotHostState } from '@/lib/bot-catalog-snapshot'
-import { useAppStore } from '@/store'
 import { reorderBotSidebarFolders } from '../../../../shared/bots/bot-sidebar-folders'
 import {
   botSidebarFolderRowId,
@@ -81,7 +81,7 @@ export function useBotSidebarSelection(
 }
 
 function useFolderOrder() {
-  const setBotSidebarFolders = useAppStore((state) => state.setBotSidebarFolders)
+  const setBotSidebarFolders = appStoreActions.setBotSidebarFolders
   const pendingOrder = useRef<Map<string, number> | null>(null)
   return useCallback(
     (rowId: string, tabOrder: number) => {

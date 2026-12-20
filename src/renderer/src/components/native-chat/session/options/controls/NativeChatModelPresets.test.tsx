@@ -1,6 +1,15 @@
 // @vitest-environment happy-dom
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import {
+  act,
+  renderHook,
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  waitFor
+} from '@testing-library/react'
+import { toast } from 'sonner'
 import { TooltipProvider } from '@/components/ui/tooltip'
 import { useAppStore } from '@/store/index'
 import type {
@@ -10,11 +19,10 @@ import type {
 import { NativeChatSessionOptionPickers } from './NativeChatSessionOptionPickers'
 import {
   applyNativeChatModelPreset,
+  sameNativeChatModelPreset,
+  useNativeChatModelPresets,
   currentNativeChatModelPreset
 } from './native-chat-model-presets'
-
-const { errorToast, infoToast } = vi.hoisted(() => ({ errorToast: vi.fn(), infoToast: vi.fn() }))
-vi.mock('sonner', () => ({ toast: { error: errorToast, info: infoToast } }))
 
 function snapshot(
   model = 'strong',
@@ -158,8 +166,6 @@ beforeEach(() => {
   vi.spyOn(navigator, 'userAgent', 'get').mockReturnValue('Mac')
   localStorage.clear()
   useAppStore.setState({ keybindings: {} })
-  errorToast.mockReset()
-  infoToast.mockReset()
 })
 afterEach(() => {
   cleanup()
@@ -195,6 +201,7 @@ it('applies legacy shortcut slots after migrating their stored presets', async (
 })
 
 it('does not apply an unconfigured legacy shortcut slot', () => {
+  const infoToast = vi.spyOn(toast, 'info').mockImplementation(() => '')
   seedLegacySlots([{ model: 'strong', modelLabel: 'Strong', effort: 'high' }, null, null])
   const source = session()
   render(<View source={source} />)
@@ -232,6 +239,73 @@ it('does not send a missing model and reports an unavailable effort after the mo
     )
   ).rejects.toThrow()
   expect(source.setOption.mock.calls).toEqual([['model', 'strong']])
+})
+
+it('keeps opposite Fast values distinct across slot migration, edits and reloads', () => {
+  const base = { model: 'strong', modelLabel: 'Strong', effort: 'high' }
+  const fast = { ...base, speed: { id: 'fastMode' as const, value: true } }
+  const standard = { ...base, speed: { id: 'fastMode' as const, value: false } }
+  seedLegacySlots([fast, standard, base])
+  const read = () => renderHook(() => useNativeChatModelPresets('codex:local'))
+  const first = read()
+  expect(first.result.current.favoriteForSlot(2)?.speed).toEqual({ id: 'fastMode', value: false })
+  act(() => {
+    first.result.current.add(fast, 'Custom')
+  })
+  const id = first.result.current.favorites[3].id
+  act(() => {
+    first.result.current.update(id, standard, 'Custom')
+  })
+  first.unmount()
+  const restored = read().result.current
+  expect(restored.favoriteForSlot(1)?.speed).toEqual({ id: 'fastMode', value: true })
+  expect(restored.favoriteForSlot(3)?.speed).toBeUndefined()
+  expect(restored.favorites[3].speed).toEqual({ id: 'fastMode', value: false })
+  expect(sameNativeChatModelPreset(restored.favorites[3], fast)).toBe(false)
+})
+
+it('rejects an incompatible target before changing the session', async () => {
+  const source = session(speedSnapshot(true))
+  await expect(
+    applyNativeChatModelPreset(
+      source.surface,
+      {
+        model: 'quick',
+        modelLabel: 'Quick',
+        speed: { id: 'fastMode', value: false }
+      },
+      false
+    )
+  ).rejects.toThrow()
+  expect(currentNativeChatModelPreset(source.surface.getSnapshot())?.model).toBe('strong')
+})
+
+it('restores the prior effort if the provider refuses the speed change', async () => {
+  const source = session(speedSnapshot(true))
+  const surface = {
+    ...source.surface,
+    setOption: async (id: string, value: string | boolean) =>
+      id === 'fastMode'
+        ? { accepted: false, snapshot: source.surface.getSnapshot() }
+        : source.surface.setOption(id, value)
+  }
+  await expect(
+    applyNativeChatModelPreset(
+      surface,
+      {
+        model: 'strong',
+        modelLabel: 'Strong',
+        effort: 'low',
+        speed: { id: 'fastMode', value: false }
+      },
+      false
+    )
+  ).rejects.toThrow()
+  expect(currentNativeChatModelPreset(surface.getSnapshot())).toMatchObject({
+    model: 'strong',
+    effort: 'high',
+    speed: { id: 'fastMode', value: true }
+  })
 })
 
 function speedSnapshot(value: string | boolean): SessionOptionDescriptor[] {

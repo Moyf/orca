@@ -5,8 +5,24 @@ import { expect, it, onTestFinished } from 'vitest'
 import { removeTempDirs } from '../../../../shared/testing/remove-temp-dirs.test-support'
 import type { WorktreeMeta } from '../../../../shared/worktree/meta-types'
 import { gitExecFileAsync } from '../../../git/command-runner/git-exec-file'
+import { gitListingDrivePathSpelling } from '../../../git/worktrees/catalog/worktree-path-comparison'
+import {
+  journalSqlReaderPath,
+  journalSqlWorkerPath
+} from '../../../native-chat/agent-session-journal/journal-sql-worker-bundle.test-fixture'
+import { stopStructuredAgentSessionRuntime } from '../../agent-session/installation/structured-agent-session-runtime'
 import { partialRuntimeStore } from '../../construction/test-context/runtime-store-partial-fixture'
 import { OrcaRuntimeService } from '../../orca-runtime'
+
+class ColdRuntime extends OrcaRuntimeService {
+  protected override recordStoreLocation() {
+    return {
+      ...super.recordStoreLocation(),
+      writerPath: journalSqlWorkerPath(),
+      readerPath: journalSqlReaderPath()
+    }
+  }
+}
 
 function meta(instanceId: string): WorktreeMeta {
   return {
@@ -58,15 +74,15 @@ it('reports the real branch and workspace name from a cold worktree cache', asyn
   }
   const url = 'https://github.com/acme/web/pull/44'
   const rows: Record<string, WorktreeMeta> = {
-    [`repo::${main}`]: meta('root'),
-    [`repo::${linked}`]: {
+    [`repo::${gitListingDrivePathSpelling(main)}`]: meta('root'),
+    [`repo::${gitListingDrivePathSpelling(linked)}`]: {
       ...meta('b2'),
       displayName: '',
       linkedItems: [{ provider: 'github', type: 'pr', number: 44, url }]
     }
   }
   const coldRuntime = () =>
-    new OrcaRuntimeService(
+    new ColdRuntime(
       partialRuntimeStore({
         getRepos: () => [repo],
         getRepo: (id) => (id === repo.id ? repo : undefined),
@@ -76,6 +92,7 @@ it('reports the real branch and workspace name from a cold worktree cache', asyn
     )
 
   const { worktree } = await coldRuntime().listWorkspaceReferences(`path:${linked}`)
+  onTestFinished(() => stopStructuredAgentSessionRuntime())
   const found = await coldRuntime().findWorkspaceReferences({ query: url })
 
   expect(worktree).toMatchObject({ branch: 'refs/heads/topic-two', displayName: 'topic-two' })

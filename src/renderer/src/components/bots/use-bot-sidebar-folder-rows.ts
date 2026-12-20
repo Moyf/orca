@@ -1,6 +1,6 @@
+import { useAppStoreKey } from '@/store/use-app-store-keys'
 import { useMemo } from 'react'
 import { useShallow } from '@/store/shallow'
-import { useAppStore } from '@/store'
 import {
   getProjectGroupHeaderDragBucketKey,
   type ProjectGroupHeaderDragItem
@@ -25,7 +25,7 @@ export function useBotSidebarFolderRows<Entry extends SortableEntry>(
   entries: readonly Entry[],
   groups: readonly BotGroup[]
 ) {
-  const { folders, placements, groupParents } = useAppStore((s) => s.botSidebarFolders)
+  const { folders, placements, groupParents } = useAppStoreKey('botSidebarFolders')
   const groupIds = useMemo(() => groups.map(botSidebarEntryKey), [groups])
   const folderFoldKeys = useMemo(
     () => folders.map(({ id }) => getBotSidebarFolderGroupKey(id)),
@@ -36,8 +36,9 @@ export function useBotSidebarFolderRows<Entry extends SortableEntry>(
     () => [...folderFoldKeys, ...groupFoldKeys],
     [folderFoldKeys, groupFoldKeys]
   )
-  const foldedKeys = useAppStore(
-    useShallow((s) => foldKeys.filter((key) => s.collapsedGroups.has(key)))
+  const foldedKeys = useAppStoreKey(
+    'collapsedGroups',
+    useShallow((collapsed) => foldKeys.filter((key) => collapsed.has(key)))
   )
   const memberKeysByGroup = useMemo(
     () =>

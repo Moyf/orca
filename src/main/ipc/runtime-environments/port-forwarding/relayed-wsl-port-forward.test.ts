@@ -86,6 +86,7 @@ vi.mock('../../../../shared/remote-runtime/requests/remote-runtime-subscription-
   }
 }))
 vi.mock('../relayed-wsl/relayed-wsl-host-connection', () => ({
+  closeRelayedWslHostConnection: () => {},
   relayedWslHostConnection: () => ({
     subscribe: async (
       method: string,

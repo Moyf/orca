@@ -5,6 +5,10 @@ import type {
 import type { RuntimeMobileSessionTabGroup } from '../../../../shared/remote-runtime/session-graph/runtime-session-contracts'
 import type { TabGroupLayoutNode } from '../../../../shared/workspace-layout/tab-groups/tab-types'
 import { collectTabGroupLayoutGroupIds } from '../../../../shared/workspace-layout/tab-groups/tab-group-moves'
+import {
+  isReopenedChatTabId,
+  isStructuredAgentSessionHostTabId
+} from '../../../../shared/agent-session/view/structured-agent-session-host-tab-id'
 
 /** Drops layout nodes whose group no longer exists, keeping the valid branch of each pair. */
 export function pruneMobileSessionTabGroupLayout(
@@ -24,7 +28,6 @@ export function pruneMobileSessionTabGroupLayout(
   }
   return first ?? second
 }
-import { isStructuredAgentSessionHostTabId } from '../../../../shared/agent-session/view/structured-agent-session-host-tab-id'
 import {
   collectHeadlessParentTabOrder,
   getHeadlessMobileSessionGroupId
@@ -163,7 +166,11 @@ export function mergeMobileSessionTabGroups(
   // Publishers place chats/editors/browsers; preserve listed chat positions before their rows restore.
   const liveTabIds = new Set([
     ...tabs.flatMap(getMobileSessionTabOrderIds),
-    ...groups.flatMap((group) => group.tabOrder.filter(isStructuredAgentSessionHostTabId))
+    ...groups.flatMap((group) =>
+      group.tabOrder.filter(
+        (id) => isStructuredAgentSessionHostTabId(id) || isReopenedChatTabId(id)
+      )
+    )
   ])
   const activeParentId = activeTab?.parentTabId ?? null
   const activeGroupId =
@@ -187,13 +194,17 @@ export function mergeMobileSessionTabGroups(
     retainedOrder.get(groupId)?.push(tabId)
     placed.add(tabId)
   }
+  const selectableTabIds = new Set([
+    ...tabs.flatMap(getMobileSessionTabOrderIds),
+    ...groups.flatMap((group) => group.tabOrder.filter(isStructuredAgentSessionHostTabId))
+  ])
   return nextGroups
     .map((group) => {
       const tabOrder = retainedOrder.get(group.id) ?? []
       const keptActive =
         group.activeTabId &&
         tabOrder.includes(group.activeTabId) &&
-        liveTabIds.has(group.activeTabId)
+        selectableTabIds.has(group.activeTabId)
           ? group.activeTabId
           : null
       return {
@@ -204,7 +215,9 @@ export function mergeMobileSessionTabGroups(
             ? null
             : (keptActive ??
               (activeParentId && tabOrder.includes(activeParentId) ? activeParentId : null) ??
-              (group.activeTabId ? tabOrder[0] : null) ??
+              (group.activeTabId
+                ? (tabOrder.find((id) => selectableTabIds.has(id)) ?? tabOrder[0])
+                : null) ??
               null)
       }
     })
