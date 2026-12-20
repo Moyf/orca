@@ -501,6 +501,12 @@ it("keeps a teammate's chat worker in the Home, resting in their own workspace, 
   r.profile.updateSettings({ agentDefaultSurface: 'chat' })
   const asker = await openTerminal('mate-desk')
   await chatTabCommandsSettled()
+  const program = structuredAgentRuntimeMetadata('codex')?.chatProgram
+  const resolution = vi.spyOn(program!, 'resolve').mockResolvedValue({
+    command: process.execPath,
+    prefixArgs: [],
+    env: {}
+  })
   try {
     const before = await probe.ownerState()
     void r.send(
@@ -550,6 +556,7 @@ it("keeps a teammate's chat worker in the Home, resting in their own workspace, 
     await r.closeMine(chat.sessionId)
     expect(r.runtime.getOrchestrationDispatchAuthority(worker!.handle)).toBeNull()
   } finally {
+    resolution.mockRestore()
     probe.close()
   }
 })
