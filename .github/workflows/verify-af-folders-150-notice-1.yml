@@ -1,0 +1,102 @@
+name: Verify AllFeats folders 150-notice-1
+on:
+  push:
+    branches: ['verify/af-folders-150-notice-1']
+
+permissions:
+  contents: read
+
+jobs:
+  client:
+    if: github.repository == 'Moyf/orca' && github.ref == 'refs/heads/verify/af-folders-150-notice-1'
+    runs-on: windows-2022
+    timeout-minutes: 240
+    env:
+      ORCA_BACKGROUND_LAUNCH: '1'
+      VITE_EXPOSE_STORE: 'true'
+      BASE: 4ef129bdc95b7ed84f0317617cdece00b9a7baed
+      CANDIDATE: 70282c2965f815c85f445227630e0795f34d92f6
+      EXPECTED_TREE: c7afec176865b71b90a4caa02aa4c357404254bd
+    steps:
+      - name: Configure checkout on Windows
+        run: |
+          "AF_RUNNER=${{ runner.environment }}" >> $env:GITHUB_ENV
+          git config --global core.longpaths true
+          git config --global core.autocrlf false
+      - uses: actions/checkout@v6
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Confirm candidate and unchanged 314 dependencies
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$AF_RUNNER" = github-hosted
+          test "$(git rev-parse HEAD~1)" = "$CANDIDATE"
+          test "$(git rev-parse HEAD~6)" = "$BASE"
+          test "$(git rev-parse "$CANDIDATE^{tree}")" = "$EXPECTED_TREE"
+          test -z "$(git diff --name-only "$CANDIDATE" HEAD -- . ':!.github/af150-client' ':!.github/workflows/verify-af-folders-150-notice-1.yml')"
+          git diff --exit-code "$BASE" "$CANDIDATE" -- package.json pnpm-lock.yaml mobile tests/e2e/desktop/electron-fixtures
+          git switch --detach "$CANDIDATE"
+          test "$(git write-tree)" = "$EXPECTED_TREE"
+          git archive "$GITHUB_SHA" .github/af150-client | tar -xf -
+      - uses: ./.github/actions/setup-pnpm
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '24'
+          package-manager-cache: false
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6
+        with:
+          bun-version-file: config/.bun-version
+      - name: Install pinned root dependencies
+        shell: bash
+        run: |
+          set -euo pipefail
+          node --version
+          pnpm --version
+          bun --version
+          test "$(node -p 'process.versions.node.split(".")[0]')" = 24
+          test "$(pnpm --version)" = 12.18.0
+          test "$(bun --version)" = 1.4.5
+          pnpm install --frozen-lockfile > "$RUNNER_TEMP/root-install.log" 2>&1 || { tail -70 "$RUNNER_TEMP/root-install.log"; exit 1; }
+      - uses: ./.github/actions/install-mobile-dependencies
+      - name: Target folder notice batching and ordinary host filtering
+        shell: bash
+        run: |
+          set -euo pipefail
+          pnpm test src/main/bots/bot-folder-notices.test.ts --maxWorkers=1
+      - name: Build exact desktop candidate and temporary controller
+        shell: bash
+        run: |
+          set -euo pipefail
+          git diff --exit-code HEAD
+          node .github/af150-client/bundle.mjs
+          pnpm run ensure:electron-runtime
+          pnpm exec electron-vite build --mode e2e > "$RUNNER_TEMP/new.log" 2>&1 || { tail -70 "$RUNNER_TEMP/new.log"; exit 1; }
+          pnpm run build:cli
+      - name: Desktop RPC and stream into mobile query router with synthetic relay
+        timeout-minutes: 8
+        run: node .github/af150-client/client.cjs
+      - name: Remove verification overlay and check exact candidate once against 314
+        shell: bash
+        run: |
+          set -euo pipefail
+          test ! -L .github/af150-client && test ! -e "$RUNNER_TEMP/notice-controller"
+          mv .github/af150-client "$RUNNER_TEMP/notice-controller"
+          test "$(git rev-parse HEAD)" = "$CANDIDATE"
+          test "$(git write-tree)" = "$EXPECTED_TREE"
+          git diff --exit-code HEAD
+          test -z "$(git ls-files -o --exclude-standard)"
+          rc=0
+          pnpm check:changed --base="$BASE" --maxWorkers=1 > "$RUNNER_TEMP/gate.log" 2>&1 || rc=$?
+          tail -180 "$RUNNER_TEMP/gate.log"
+          git diff --exit-code HEAD
+          test "$(git write-tree)" = "$EXPECTED_TREE"
+          exit "$rc"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: af150-notice-gate
+          path: ${{ runner.temp }}/gate.log
+          if-no-files-found: ignore
+          retention-days: 5
