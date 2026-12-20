@@ -1,0 +1,92 @@
+name: Verify AllFeats folders 150-client-2
+on:
+  push:
+    branches: ['verify/af-folders-150-client-2']
+
+permissions:
+  contents: read
+
+jobs:
+  client:
+    if: github.repository == 'Moyf/orca' && github.ref == 'refs/heads/verify/af-folders-150-client-2'
+    runs-on: windows-2022
+    timeout-minutes: 240
+    env:
+      ORCA_BACKGROUND_LAUNCH: '1'
+      VITE_EXPOSE_STORE: 'true'
+      BASE: 4ef129bdc95b7ed84f0317617cdece00b9a7baed
+      CANDIDATE: 7c4556c0757df9785f82d5f5ed4ac12995d68e2f
+      EXPECTED_TREE: 417761e94c0bb10d798c29bc4ebae8604c21c39b
+    steps:
+      - name: Configure checkout on Windows
+        run: |
+          "AF_RUNNER=${{ runner.environment }}" >> $env:GITHUB_ENV
+          git config --global core.longpaths true
+          git config --global core.autocrlf false
+      - uses: actions/checkout@v6
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Confirm candidate and unchanged 314 dependencies
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$AF_RUNNER" = github-hosted
+          test "$(git rev-parse HEAD~1)" = "$CANDIDATE"
+          test "$(git rev-parse HEAD~5)" = "$BASE"
+          test "$(git rev-parse "$CANDIDATE^{tree}")" = "$EXPECTED_TREE"
+          test -z "$(git diff --name-only "$CANDIDATE" HEAD -- . ':!.github/af150-client' ':!.github/workflows/verify-af-folders-150-client-2.yml')"
+          git diff --exit-code "$BASE" "$CANDIDATE" -- package.json pnpm-lock.yaml mobile tests/e2e/desktop/electron-fixtures
+          git switch --detach "$BASE"
+          git archive "$GITHUB_SHA" .github/af150-client | tar -xf -
+      - uses: ./.github/actions/setup-pnpm
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '24'
+          package-manager-cache: false
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6
+        with:
+          bun-version-file: config/.bun-version
+      - name: Install pinned root dependencies
+        shell: bash
+        run: |
+          set -euo pipefail
+          node --version
+          pnpm --version
+          bun --version
+          test "$(node -p 'process.versions.node.split(".")[0]')" = 24
+          test "$(pnpm --version)" = 12.18.0
+          test "$(bun --version)" = 1.4.5
+          pnpm install --frozen-lockfile > "$RUNNER_TEMP/root-install.log" 2>&1 || { tail -70 "$RUNNER_TEMP/root-install.log"; exit 1; }
+      - uses: ./.github/actions/install-mobile-dependencies
+      - name: Build original 314 E2E client and isolated controller
+        id: old
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$BASE"
+          git diff --exit-code HEAD
+          pnpm run ensure:electron-runtime
+          node .github/af150-client/bundle.mjs
+          pnpm exec electron-vite build --mode e2e > "$RUNNER_TEMP/old.log" 2>&1 || { tail -70 "$RUNNER_TEMP/old.log"; exit 1; }
+          pnpm run build:cli
+      - name: Cold 314 read and full section activation
+        timeout-minutes: 6
+        run: node .github/af150-client/client.cjs legacy
+      - name: Build E2E client at the exact candidate
+        if: "!cancelled() && steps.old.outcome == 'success'"
+        id: candidate
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -d out && test ! -L out && test ! -e "$RUNNER_TEMP/af150-old"
+          mv out "$RUNNER_TEMP/af150-old"
+          git switch --detach "$CANDIDATE"
+          test "$(git rev-parse HEAD^{tree})" = "$EXPECTED_TREE"
+          git diff --exit-code HEAD
+          pnpm exec electron-vite build --mode e2e > "$RUNNER_TEMP/new.log" 2>&1 || { tail -70 "$RUNNER_TEMP/new.log"; exit 1; }
+          pnpm run build:cli
+      - name: Folder notices, mobile projection and deletion with established Home chats
+        if: "!cancelled() && steps.candidate.outcome == 'success'"
+        timeout-minutes: 10
+        run: node .github/af150-client/client.cjs interactions
