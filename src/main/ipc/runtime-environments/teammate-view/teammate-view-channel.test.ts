@@ -11,6 +11,7 @@ import { join } from 'node:path'
 import type { WebContents } from 'electron'
 import { afterEach, expect, it, vi } from 'vitest'
 import { z } from 'zod'
+import { structuredAgentRuntimeMetadata } from '../../../runtime/agent-session/installation/structured-agent-runtime-metadata'
 import {
   registerRuntimeEnvironmentConnectivityHandlers,
   registerRuntimeEnvironmentPassiveHandlers
@@ -666,11 +667,22 @@ it('propagates the owner as chat author when launching a chat over a view', asyn
   const mate = await r.subscribe('mate-desk')
   const view = openView(r)
 
-  const launchedReply = await view.call('agent.launch', {
-    agent: 'codex',
-    surface: 'chat',
-    target: { kind: 'existing', worktree: view.worktree }
+  const program = structuredAgentRuntimeMetadata('codex')?.chatProgram
+  const resolution = vi.spyOn(program!, 'resolve').mockResolvedValue({
+    command: process.execPath,
+    prefixArgs: [],
+    env: {}
   })
+  let launchedReply: Response
+  try {
+    launchedReply = await view.call('agent.launch', {
+      agent: 'codex',
+      surface: 'chat',
+      target: { kind: 'existing', worktree: view.worktree }
+    })
+  } finally {
+    resolution.mockRestore()
+  }
   expect(launchedReply, JSON.stringify(launchedReply)).toMatchObject({ ok: true })
   const launched = z
     .object({
