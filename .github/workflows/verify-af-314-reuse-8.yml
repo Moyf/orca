@@ -1,0 +1,252 @@
+name: Verify AllFeats 314 reuse-8
+on:
+  push:
+    branches: ['verify/af-314-reuse-8']
+
+permissions:
+  contents: read
+
+jobs:
+  targeted:
+    if: github.repository == 'Moyf/orca' && github.ref == 'refs/heads/verify/af-314-reuse-8'
+    runs-on: windows-2022
+    timeout-minutes: 240
+    env:
+      ORCA_BACKGROUND_LAUNCH: '1'
+      BASE: 822f479c1040e6e534018c9a62a35640fd69a00a
+      CANDIDATE: 4ef129bdc95b7ed84f0317617cdece00b9a7baed
+      EXPECTED_TREE: 2c092bf5ec96faf0c82230326bab527f46233d43
+    steps:
+      - name: Configure checkout on Windows
+        run: |
+          git config --global core.longpaths true
+          git config --global core.autocrlf false
+      - uses: actions/checkout@v6
+        with:
+          ref: 4ef129bdc95b7ed84f0317617cdece00b9a7baed
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Verify candidate identity and parents
+        shell: bash
+        run: |
+          set -euo pipefail
+          git show -s --format='%H %T %P %s' HEAD
+          test "$(git rev-parse HEAD)" = "$CANDIDATE"
+          test "$(git rev-parse HEAD^{tree})" = "$EXPECTED_TREE"
+          test "$(git show -s --format=%P HEAD)" = "487dfb15ed9c46756e3b3d3a9efb6afe45511ae1"
+          test "$(git rev-parse HEAD~2)" = 81c986bfdd8aa9085bfbc6155a2fa4da1dcc7c5f
+          test "$(git rev-parse HEAD~3)" = 8a0957b96a30d38e709f6e9517eff36968496905
+          test "$(git rev-parse HEAD~4)" = efb037b75afbee9bddd68a228ec52dba05c6500d
+          test "$(git rev-parse HEAD~5)" = ed108b8db3f56c2ef871ea46574f82884350f5ef
+          test "$(git show -s --format=%P HEAD~5)" = "e1eabf1eac480adccbf2cdf9011c89a69f2532a7 $BASE"
+          test "$(git merge-base HEAD "$BASE")" = "$BASE"
+          test ! -e .github/workflows/verify-af-314-reuse-8.yml
+      - uses: ./.github/actions/setup-pnpm
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '24'
+          package-manager-cache: false
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6
+        with:
+          bun-version-file: config/.bun-version
+      - name: Install pinned root dependencies
+        shell: bash
+        run: |
+          set -euo pipefail
+          node --version
+          pnpm --version
+          bun --version
+          test "$(node -p 'process.versions.node.split(".")[0]')" = 24
+          test "$(pnpm --version)" = 12.18.0
+          test "$(bun --version)" = 1.4.5
+          pnpm install --frozen-lockfile > "$RUNNER_TEMP/root-install.log" 2>&1
+          (cd mobile && pnpm install --frozen-lockfile) > "$RUNNER_TEMP/mobile-install.log" 2>&1
+          node config/scripts/workspace-package-build/build-workspace-packages.mjs > "$RUNNER_TEMP/packages.log" 2>&1
+          node config/scripts/native-build/node-addons/ensure-native-runtime.mjs --runtime=node > "$RUNNER_TEMP/native.log" 2>&1
+          git diff --quiet HEAD --
+      - name: Run selected contracts and publish allowlisted observations only
+        shell: bash
+        run: |
+          set -euo pipefail
+          canonical="$(node -e 'const fs=require("node:fs"),p=require("node:path");const dir=fs.mkdtempSync(p.join(process.env.RUNNER_TEMP,"af314-"));process.stdout.write(fs.realpathSync.native(dir))')"
+          export TEMP="$canonical" TMP="$canonical" TMPDIR="$canonical" AF_TEMP_ROOT="$canonical"
+          node --input-type=commonjs <<'JS'
+          const fs=require('node:fs'),path=require('node:path'),{spawnSync}=require('node:child_process')
+          const tmp=process.env.RUNNER_TEMP
+          const reuse='src/main/ipc/workspace-cleanup/workspace-cleanup-git-evidence-reuse.test.ts'
+          const emit=line=>{console.log(line);fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY,'- '+line+'\n')}
+          const codes=['Timed out waiting for Git to close before fixture cleanup.','agent_launch_surface_unavailable','chat_runtime_not_installed','worker_agent_unavailable','not_installed','chat-program','bot-work-active','bot-storage-unverified','bot-workspace','no-rule-matched','git-status-error','SQLITE_CORRUPT','AssertionError','TypeError','TestTimeoutError','TimeoutError','EBUSY','EPERM','ENOENT','EACCES','ENOTEMPTY','ECONNRESET','ERR_MODULE_NOT_FOUND','ERR_DLOPEN_FAILED','SQLITE_BUSY','unverified','waiting','cancelled','merged']
+          const markers=s=>codes.filter(c=>s.includes(c)).join(',')||'none'
+          const count=n=>Number.isSafeInteger(n)?n:0
+          let failed=false,seq=0
+          function diagnose(file,flags){
+           const index=++seq
+           const tag=file
+           const report=path.join(tmp,'result-'+index+'.json')
+           const raw=path.join(tmp,'private-'+index+'.log')
+           const fd=fs.openSync(raw,'wx')
+           const result=spawnSync(process.execPath,['config/scripts/test-runtime/execution-policy/run-vitest.mjs','run',file,...flags,'--reporter=json','--outputFile='+report],{windowsHide:true,stdio:['ignore',fd,fd],env:process.env})
+           fs.closeSync(fd)
+           emit('process='+index+' phase='+tag+' exit='+(result.status??'unavailable'))
+           if(result.status!==0)failed=true
+           if(!fs.existsSync(report)){
+            emit(tag+' phase=report-missing clipped=unknown markers='+markers(fs.readFileSync(raw,'utf8')))
+            failed=true
+            return
+           }
+           const data=JSON.parse(fs.readFileSync(report,'utf8'))
+           emit('source=vitest-json clipped='+/earlier lines omitted|lines truncated/.test(JSON.stringify(data)))
+           const suites=data.testResults??[]
+           const rows=suites.flatMap(s=>s.assertionResults??[])
+           const expected=3
+           const originals=["reuses only a kept, unchanged, fresh row, and re-reads only ref evidence after a base move","reads a row fresh when its index never answers, and stops asking for the rest of the repo","keeps a row that waits for budget while its index never answers, and reuses it once it does"]
+           if(!originals.every(title=>rows.some(a=>a.title===title&&a.status==='passed')))failed=true
+           const source=fs.readFileSync(file,'utf8').split(/\r?\n/)
+           const passed=rows.filter(a=>a.status==='passed').length
+           const errors=rows.filter(a=>a.status==='failed').length
+           emit(tag+' files='+suites.length+' total='+rows.length+' passed='+passed+' failed='+errors+' skipped='+ (rows.length-passed-errors)+' expected='+expected)
+           if(suites.length!==1||rows.length!==expected||passed!==expected||!data.success)failed=true
+           if(!rows.length||(!errors&&result.status!==0))emit(tag+' phase=collection-or-teardown markers='+markers(suites.map(s=>s.message).join('\n')))
+           for(const a of rows){
+            const definition=count(a.location?.line)||source.findIndex(s=>/^\s*it\(/.test(s)&&s.includes(a.title))+1
+            const status=['passed','failed','skipped','pending','todo'].includes(a.status)?a.status:'unknown'
+            const text=(a.failureMessages??[]).join('\n').replace(/\x1b\[[0-9;]*m/g,'')
+            const lines=text.split(path.basename(file)+':').slice(1).map(x=>Number(x.match(/^(\d{1,5}):/)?.[1])).filter(n=>n>0&&n<=source.length)
+            const phase=status!=='failed'?'case':/timed out|timeout/i.test(text)?'timeout':text.includes('AssertionError')?'assertion':'exception'
+            emit(tag+' definition='+definition+' phase='+phase+' status='+status+' ms='+count(Math.round(a.duration))+' stack-lines='+([...new Set(lines)].join(',')||'none')+' markers='+markers(text))
+           }
+          }
+          try{diagnose(reuse,['--config','config/vitest.config.ts','--maxWorkers=2'])}catch{emit('phase=report-unavailable');failed=true}
+          if(failed)process.exitCode=1
+          JS
+          git diff --quiet HEAD --
+          test "$(git rev-parse HEAD^{tree})" = "$EXPECTED_TREE"
+  full:
+    needs: targeted
+    if: needs.targeted.result == 'success' && github.repository == 'Moyf/orca' && github.ref == 'refs/heads/verify/af-314-reuse-8'
+    runs-on: windows-2022
+    timeout-minutes: 240
+    env:
+      ORCA_BACKGROUND_LAUNCH: '1'
+      BASE: 822f479c1040e6e534018c9a62a35640fd69a00a
+      CANDIDATE: 4ef129bdc95b7ed84f0317617cdece00b9a7baed
+      EXPECTED_TREE: 2c092bf5ec96faf0c82230326bab527f46233d43
+    steps:
+      - name: Configure checkout on Windows
+        run: |
+          git config --global core.longpaths true
+          git config --global core.autocrlf false
+      - uses: actions/checkout@v6
+        with:
+          ref: 4ef129bdc95b7ed84f0317617cdece00b9a7baed
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Verify candidate identity and parents
+        shell: bash
+        run: |
+          set -euo pipefail
+          git show -s --format='%H %T %P %s' HEAD
+          test "$(git rev-parse HEAD)" = "$CANDIDATE"
+          test "$(git rev-parse HEAD^{tree})" = "$EXPECTED_TREE"
+          test "$(git show -s --format=%P HEAD)" = "487dfb15ed9c46756e3b3d3a9efb6afe45511ae1"
+          test "$(git rev-parse HEAD~2)" = 81c986bfdd8aa9085bfbc6155a2fa4da1dcc7c5f
+          test "$(git rev-parse HEAD~3)" = 8a0957b96a30d38e709f6e9517eff36968496905
+          test "$(git rev-parse HEAD~4)" = efb037b75afbee9bddd68a228ec52dba05c6500d
+          test "$(git rev-parse HEAD~5)" = ed108b8db3f56c2ef871ea46574f82884350f5ef
+          test "$(git show -s --format=%P HEAD~5)" = "e1eabf1eac480adccbf2cdf9011c89a69f2532a7 $BASE"
+          test "$(git merge-base HEAD "$BASE")" = "$BASE"
+          test ! -e .github/workflows/verify-af-314-reuse-8.yml
+      - uses: ./.github/actions/setup-pnpm
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '24'
+          package-manager-cache: false
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6
+        with:
+          bun-version-file: config/.bun-version
+      - name: Install pinned root dependencies
+        shell: bash
+        run: |
+          set -euo pipefail
+          node --version
+          pnpm --version
+          bun --version
+          test "$(node -p 'process.versions.node.split(".")[0]')" = 24
+          test "$(pnpm --version)" = 12.18.0
+          test "$(bun --version)" = 1.4.5
+          pnpm install --frozen-lockfile > "$RUNNER_TEMP/root-install.log" 2>&1
+      - uses: ./.github/actions/install-mobile-dependencies
+      - name: Confirm regression files are in the gate
+        shell: bash
+        run: |
+          set -euo pipefail
+          git diff --quiet HEAD --
+          test -z "$(git ls-files --others --exclude-standard)"
+          node --input-type=module <<'JS'
+          import { readFileSync, readdirSync } from 'node:fs'
+          import { collectChangedFiles } from './config/scripts/preflight/changed-checks/check-changed-pass-cache.mjs'
+          import { splitUnitTestInputs } from './config/scripts/preflight/changed-checks/check-changed-selection.mjs'
+          import { buildTasks } from './config/scripts/preflight/changed-checks/check-changed.mjs'
+          const root = process.cwd()
+          const mergeBase = process.env.BASE
+          const files = collectChangedFiles(root, mergeBase)
+          const unitTests = splitUnitTestInputs(files, dir => readdirSync(dir || "."))
+          const selectionOnly = { typecheckProjects: [], unitTests, checks: [] }
+          const jobs = buildTasks(root, selectionOnly, { files, mergeBase, bun: () => 'bun', transitive: false })
+          const args = jobs.find(j => j.name === 'unit tests')?.groups.flat().flatMap(s => s.args ?? []) ?? []
+          for (const [path, title] of [
+            ['src/main/ipc/workspace-cleanup/workspace-cleanup-git-evidence-reuse.test.ts','reads a row fresh when its index never answers, and stops asking for the rest of the repo'],
+            ['src/main/ipc/runtime-environments/teammate-view/teammate-view-channel.test.ts','propagates the owner as chat author when launching a chat over a view'],
+            ['src/main/ipc/runtime-environments/teammate-view/teammate-view-paired-parity.test.ts', 'leaves normal paired-server connect, getStatus, call and subscribe byte-identical'],
+            ['src/main/ipc/workspace-cleanup/workspace-cleanup-git-evidence-budget.performance.test.ts', 'reads at most one budget of a 750-worktree fleet per pass']
+          ]) {
+            if (!args.includes(path) || !readFileSync(path, 'utf8').includes(title)) throw Error('Missing gate coverage: ' + path)
+            console.log('Selected:', path)
+          }
+          JS
+      - name: Run full changed checks
+        shell: bash
+        run: |
+          set -euo pipefail
+          canonical="$(node -e 'const fs=require("node:fs"),p=require("node:path");const dir=fs.mkdtempSync(p.join(process.env.RUNNER_TEMP,"af314-"));process.stdout.write(fs.realpathSync.native(dir))')"
+          export TEMP="$canonical" TMP="$canonical" TMPDIR="$canonical" AF_TEMP_ROOT="$canonical"
+          rc=0
+          pnpm check:changed --base=822f479c1040e6e534018c9a62a35640fd69a00a > "$RUNNER_TEMP/gate.log" 2>&1 || rc=$?
+          echo "check:changed exit $rc"
+          GATE_RC="$rc" node --input-type=commonjs <<'JS'
+          const log=require('node:fs').readFileSync(require('node:path').join(process.env.RUNNER_TEMP,'gate.log'),'utf8').replace(/\x1b\[[0-9;]*m/g,'')
+          const codes=['Timed out waiting for Git to close before fixture cleanup.','agent_launch_surface_unavailable','chat_runtime_not_installed','worker_agent_unavailable','not_installed','chat-program','bot-work-active','bot-storage-unverified','bot-workspace','no-rule-matched','git-status-error','SQLITE_CORRUPT','AssertionError','TypeError','TestTimeoutError','TimeoutError','EBUSY','EPERM','ENOENT','EACCES','ENOTEMPTY','ECONNRESET','ERR_MODULE_NOT_FOUND','ERR_DLOPEN_FAILED','SQLITE_BUSY','unverified','waiting','cancelled','merged']
+          const fs=require('node:fs')
+          const emit=line=>{console.log(line);fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY,'- '+line+'\n')}
+          const tracked=new Set(require('node:child_process').execFileSync('git',['ls-files','-z'],{encoding:'utf8',maxBuffer:64*1024*1024}).split('\0').filter(f=>/^(?:src|tests|config|mobile|packages|scripts)\/[a-zA-Z0-9_.\/-]+\.(?:[cm]?[jt]sx?|json|css|yml|yaml)$/.test(f)))
+          emit('gate exit='+Number(process.env.GATE_RC)+' clipped='+/earlier lines omitted|lines truncated/.test(log))
+          const lines=log.replaceAll('\\','/').split(/\r?\n/)
+          const records=new Set()
+          const totals=log.matchAll(/\b(\d{1,5})\s*\/\s*(\d{1,5})\s+(?:checks|tasks)\b/gi)
+          for(const match of totals)emit('reported checks='+match[1]+'/'+match[2])
+          let active='none'
+          for(const line of lines){
+            if(/^\s*(?:FAIL|❯|Test Files|Tests\s|RUN\s)/.test(line))active='none'
+            const found=[...line.matchAll(/\b((?:src|tests|config|mobile|packages|scripts)\/[a-zA-Z0-9_.\/-]+\.(?:[cm]?[jt]sx?|json|css|yml|yaml))(?::(\d{1,6})(?::(\d{1,5}))?|\((\d{1,6}),(\d{1,5})\))?/g)]
+            for(const m of found){
+              if(!tracked.has(m[1]))continue
+              active=m[1]
+              if(m[2]||m[4]||/\bFAIL\b|❯|failed/i.test(line))records.add('file='+active+' line='+(m[2]||m[4]||'unknown')+' col='+(m[3]||m[5]||'unknown'))
+            }
+            const enums=codes.filter(c=>line.includes(c))
+            for(const m of line.matchAll(/\b(?:TS\d{4,5}|ERR_PNPM_RECURSIVE_RUN_FIRST_FAIL|ELIFECYCLE)\b/g))enums.push(m[0])
+            if(enums.length)records.add('context='+active+' codes='+enums.join(','))
+            if(/^\s*(Test Files|Tests|Errors|Suites)\s+/.test(line)){
+              const counts=[...line.matchAll(/\b(\d{1,7})\s+(failed|passed|skipped|todo|errors?)\b/g)].map(m=>m[2]+'='+m[1])
+              if(counts.length)emit('reported '+line.trim().match(/^(Test Files|Tests|Errors|Suites)/)[1]+' '+counts.join(' '))
+            }
+          }
+          emit('unique diagnostic records='+records.size)
+          for(const record of records)emit(record)
+          if(process.env.GITHUB_ACTIONS && !log.includes('✓ unit tests ('))process.exitCode=1
+          JS
+          test "$rc" = 0
+          git diff --quiet HEAD --
+          test -z "$(git ls-files --others --exclude-standard)"
+          test "$(git rev-parse HEAD)" = "$CANDIDATE"
+          test "$(git rev-parse HEAD^{tree})" = "$EXPECTED_TREE"
