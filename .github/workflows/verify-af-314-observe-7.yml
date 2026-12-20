@@ -1,0 +1,182 @@
+name: Verify AllFeats 314 observe-7
+on:
+  push:
+    branches: ['verify/af-314-observe-7']
+
+permissions:
+  contents: read
+
+jobs:
+  isolated:
+    if: github.repository == 'Moyf/orca' && github.ref == 'refs/heads/verify/af-314-observe-7'
+    runs-on: windows-2022
+    timeout-minutes: 90
+    env:
+      ORCA_BACKGROUND_LAUNCH: '1'
+      BASE: 822f479c1040e6e534018c9a62a35640fd69a00a
+      CANDIDATE: 487dfb15ed9c46756e3b3d3a9efb6afe45511ae1
+      EXPECTED_TREE: 8c1be5cb19dc8f5751136e6a456a64c782748b6c
+    steps:
+      - name: Configure checkout on Windows
+        run: |
+          git config --global core.longpaths true
+          git config --global core.autocrlf false
+      - uses: actions/checkout@v6
+        with:
+          ref: 487dfb15ed9c46756e3b3d3a9efb6afe45511ae1
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Verify candidate identity and parents
+        shell: bash
+        run: |
+          set -euo pipefail
+          git show -s --format='%H %T %P %s' HEAD
+          test "$(git rev-parse HEAD)" = "$CANDIDATE"
+          test "$(git rev-parse HEAD^{tree})" = "$EXPECTED_TREE"
+          test "$(git show -s --format=%P HEAD)" = "81c986bfdd8aa9085bfbc6155a2fa4da1dcc7c5f"
+          test "$(git rev-parse HEAD~2)" = 8a0957b96a30d38e709f6e9517eff36968496905
+          test "$(git rev-parse HEAD~3)" = efb037b75afbee9bddd68a228ec52dba05c6500d
+          test "$(git rev-parse HEAD~4)" = ed108b8db3f56c2ef871ea46574f82884350f5ef
+          test "$(git show -s --format=%P HEAD~4)" = "e1eabf1eac480adccbf2cdf9011c89a69f2532a7 $BASE"
+          test "$(git merge-base HEAD "$BASE")" = "$BASE"
+          test ! -e .github/workflows/verify-af-314-observe-7.yml
+      - uses: ./.github/actions/setup-pnpm
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '24'
+          package-manager-cache: false
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6
+        with:
+          bun-version-file: config/.bun-version
+      - name: Install pinned root dependencies
+        shell: bash
+        run: |
+          set -euo pipefail
+          node --version
+          pnpm --version
+          bun --version
+          test "$(node -p 'process.versions.node.split(".")[0]')" = 24
+          test "$(pnpm --version)" = 12.18.0
+          test "$(bun --version)" = 1.4.5
+          pnpm install --frozen-lockfile > "$RUNNER_TEMP/root-install.log" 2>&1
+          (cd mobile && pnpm install --frozen-lockfile) > "$RUNNER_TEMP/mobile-install.log" 2>&1
+          node config/scripts/workspace-package-build/build-workspace-packages.mjs > "$RUNNER_TEMP/packages.log" 2>&1
+          node config/scripts/native-build/node-addons/ensure-native-runtime.mjs --runtime=node > "$RUNNER_TEMP/native.log" 2>&1
+          git diff --quiet HEAD --
+      - name: Observe isolated lifecycles with allowlisted counters
+        shell: bash
+        run: |
+          set -euo pipefail
+          canonical="$(node -e 'const fs=require("node:fs"),p=require("node:path");const dir=fs.mkdtempSync(p.join(process.env.RUNNER_TEMP,"af314-"));process.stdout.write(fs.realpathSync.native(dir))')"
+          export TEMP="$canonical" TMP="$canonical" TMPDIR="$canonical" AF_TEMP_ROOT="$canonical"
+          rc=0
+          node --input-type=commonjs > "$RUNNER_TEMP/observation-private.log" 2>&1 <<'JS' || rc=$?
+          const fs=require('node:fs'),path=require('node:path'),{spawnSync}=require('node:child_process')
+          const tmp=process.env.RUNNER_TEMP
+          const emit=line=>{fs.appendFileSync(path.join(tmp,'evidence7.txt'),line+'\n');fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY,'- '+line+'\n')}
+          const codes=['agent_launch_surface_unavailable','chat_runtime_not_installed','worker_agent_unavailable','not_installed','chat-program','bot-work-active','bot-storage-unverified','bot-workspace','no-rule-matched','git-status-error','SQLITE_CORRUPT','AssertionError','TypeError','TestTimeoutError','TimeoutError','EBUSY','EPERM','ENOENT','EACCES','ENOTEMPTY','ECONNRESET','ERR_MODULE_NOT_FOUND','ERR_DLOPEN_FAILED','SQLITE_BUSY','unverified','waiting','cancelled','merged']
+          const markers=s=>codes.filter(c=>s.includes(c)).join(',')||'none'
+          const git='src/main/ipc/workspace-cleanup/workspace-cleanup-git-evidence-reuse.test.ts'
+          const idle='src/main/acp/session/acp-antigravity-idle-confirmation.test.ts'
+          const restart='src/main/acp/session/acp-antigravity-restart-model.test.ts'
+          const files=[git,idle,restart]
+          const original=new Map()
+          function patch(file,changes){
+           const source=fs.readFileSync(file,'utf8').replaceAll('\r\n','\n').split('\n')
+           original.set(file,source.slice())
+           for(const [n,key,fn] of changes){
+            if(!source[n-1]?.includes(key)){emit('anchor unavailable line='+n);throw Error('anchor')}
+            source[n-1]=fn(source[n-1])
+           }
+           if(files.includes(file)){
+            const lines=source.map((s,i)=>/^\s*it\(/.test(s)?i+1:0).filter(Boolean)
+            for(const n of lines)source[n-1]+=' globalThis.__af7.start('+n+');'
+            source.push("import {afterAll as flushEvidence} from 'vitest';import {writeFileSync as dumpEvidence} from 'node:fs';flushEvidence(async()=>{const rows=globalThis.__af7.rows;const until=performance.now()+1500;while(rows.some(r=>r.events.filter(e=>e[0]==='refs'||e[0]==='git').length>r.events.filter(e=>e[0]==='close').length)&&performance.now()<until)await new Promise(r=>setTimeout(r,25));dumpEvidence(process.env.OBS7,JSON.stringify(rows))});")
+            source.push("(function install(){\n const now=()=>Math.round(performance.now())\n const rows=[]\n let row,origin,match,tail,turn=0,definition=0\n function start(line){definition=line;turn=0;if(line<250)begin('git')}\n function begin(kind){\n  origin=now();tail=null;match=null\n  row={line:definition,round:++turn,events:[],stats:{}}\n  rows.push(row)\n  if(kind==='idle')match=b=>b?.kind==='tool-call'&&b.callId==='0'.repeat(8)+'-'+'0000-'.repeat(3)+'0'.repeat(9)+'129:sched'\n }\n function mark(k){if(row)row.events.push([k,now()-origin])}\n function inc(k){if(row){const s=row.stats;s[k]=(s[k]??0)+1;if(s[k]===1)s[k+'First']=now()-origin;s[k+'Last']=now()-origin}}\n function child(c,args){\n  if(!row)return\n  const target=row,zero=origin\n  const index=target.events.length+1;const emit=k=>target.events.push([k,now()-zero,index])\n  emit(args.includes('for-each-ref')?'refs':'git')\n  c.once('spawn',()=>emit('spawn'));c.once('exit',()=>emit('exit'));c.once('close',()=>emit('close'))\n }\n function frame(f){\n  if(!row)return\n  if(f.method==='session/update'){\n   inc('updates')\n   const u=f.params?.update\n   if(u?.toolCallId?.endsWith?.(':sched'))inc('schedules')\n   if(u?.toolCallId==='0'.repeat(8)+'-'+'0000-'.repeat(3)+'0'.repeat(9)+'129:sched')mark('finalFrame')\n  }else if(f.result?.stopReason)inc('stop')\n  else if(f.error)inc('rpcError')\n }\n function commit(c){\n  if(!row)return\n  inc('commits')\n  for(const item of c.items??[]){\n   const b=item?.body\n   if(b?.kind==='tool-call')inc('tools')\n   if(b?.kind==='turn'&&b.state==='completed')inc('completed')\n   if(match?.(b)){inc('committedTarget');if(b.kind==='turn'&&b.state==='completed')mark('completedTarget')}\n  }\n }\n function page(h){\n  if(!row||!match)return\n  inc('polls')\n  tail=h?.page\n  const s=row.stats,items=tail?.items??[]\n  s.pageSize=items.length;s.older=Number(!!tail?.hasOlder);s.ok=Number(!!h?.ok)\n  s.low=items[0]?.sequence??0;s.high=items.at(-1)?.sequence??0\n  const item=items.find(x=>match(x.body))\n  if(item){inc('visible');s.offset=items.indexOf(item);s.done=Number(item.body.state==='completed'||item.body.kind==='tool-call')}\n }\n async function older(host,sessionId){\n  if(!row||!match)return\n  mark('assertFailed')\n  let p=tail\n  try{\n   for(let k=0;k<5&&p?.hasOlder&&p.window?.nextCursor;k++){\n    const result=await host.history({sessionId,direction:'before',cursor:p.window.nextCursor})\n    inc('olderPages')\n    if(!result.ok){mark('oldRefused');break}\n    p=result.page\n    const item=p.items.find(x=>match(x.body))\n    if(item){mark('oldFound');row.stats.oldDone=Number(item.body.state==='completed'||item.body.kind==='tool-call');break}\n   }\n  }catch{mark('oldError')}\n }\n function finish(){mark('passed');row=null}\n return globalThis.__af7={start,begin,mark,inc,child,frame,commit,page,older,finish,rows,target:key=>{match=b=>b?.kind==='turn'&&b.userItemId===key}}\n})()")
+           }
+           fs.writeFileSync(file,source.join('\n'))
+          }
+          const mark=k=>"globalThis.__af7.mark('"+k+"');"
+          const wrap=s=>mark('tickStart')+s+';'+mark('tickEnd')
+          patch(git,[
+           [28,'hungStat.calls',s=>mark('stat')+s],
+           [39,'vi.useRealTimers',s=>mark('realTimers')+s],
+           [41,'rmSync(dir',s=>mark('remove')+'try{'+s+';'+mark('removed')+'}catch(e){'+mark('removeFailed')+'throw e}'],
+           [192,'vi.useFakeTimers',s=>mark('fakeTimers')+s],
+           [196,'advanceTimersByTimeAsync',wrap],
+           [218,'advanceTimersByTimeAsync',wrap],
+           [224,'vi.useFakeTimers',s=>mark('fakeTimers')+s]
+          ])
+          patch('src/main/git/command-runner/process-capture/exec-file-capture.ts',[
+           [247,"child.on('error'",s=>'globalThis.__af7?.child(child,args);'+s]
+          ])
+          patch('src/main/acp/transport/acp-json-rpc-peer.ts',[
+           [285,'const frame = parsed.data',s=>s+';globalThis.__af7?.frame(frame)']
+          ])
+          patch('src/main/native-chat/agent-session-journal/journal-sql-store.ts',[
+           [232,'this.acknowledged =',s=>s+';globalThis.__af7?.commit(commit)']
+          ])
+          const host=s=>s.replace('host?.handleAdapterEvent(event)',"(globalThis.__af7.inc('host'),host?.handleAdapterEvent(event))")
+          const page=s=>s+';globalThis.__af7.page(history)'
+          const onFail='catch(e){await globalThis.__af7.older(rig.host,HOST_TEST_SESSION);throw e}'
+          patch(idle,[
+           [93,'onEvent:',host],
+           [135,'const history =',page],
+           [301,'for (let i',s=>"globalThis.__af7.begin('idle');"+s],
+           [305,'await chat.waitForItem',s=>'try{'+s],
+           [308,'})',s=>s+';globalThis.__af7.finish()}'+onFail.replace('rig.host','chat.rig.host')]
+          ])
+          patch(restart,[
+           [357,'onEvent:',host],
+           [386,'const sent = rig.send',s=>"globalThis.__af7.begin('restart');"+s],
+           [390,'expect(await sent.result)',s=>'globalThis.__af7.target(agentJournalSubmissionKey(sent.id));'+s],
+           [391,'await eventually',s=>'try{'+s],
+           [392,'const history =',page],
+           [407,'})',s=>s+';globalThis.__af7.finish()}'+onFail]
+          ])
+          const events=new Set('refs git spawn exit close stat fakeTimers realTimers tickStart tickEnd remove removed removeFailed finalFrame completedTarget assertFailed oldRefused oldFound oldError passed'.split(' '))
+          const fields=new Set('pageSize older ok low high offset done oldDone'.split(' '))
+          for(const k of 'updates schedules stop rpcError host commits tools completed committedTarget polls visible olderPages'.split(' '))for(const suf of ['','First','Last'])fields.add(k+suf)
+          const num=x=>Number.isSafeInteger(x)&&x>=0&&x<=100000000?x:0
+          let failed=false
+          function run(file,tag,expected){
+           const report=path.join(tmp,tag+'.json'),obs=path.join(tmp,tag+'-safe.json')
+           const fd=fs.openSync(path.join(tmp,tag+'-private.log'),'wx')
+           const args=['config/scripts/test-runtime/execution-policy/run-vitest.mjs','run',file,'--config','config/vitest.config.ts','--maxWorkers=2','--reporter=json','--outputFile='+report]
+           if(file===idle)args.push('--testNamePattern','tracks early schedules and approval-gated commands on live registered children without pinning orphans or pending calls$')
+           const result=spawnSync(process.execPath,args,{windowsHide:true,stdio:['ignore',fd,fd],env:{...process.env,OBS7:obs}})
+           fs.closeSync(fd)
+           emit(tag+' exit='+(result.status??'unavailable'))
+           if(result.status!==0)failed=true
+           if(fs.existsSync(obs)){
+            const records=JSON.parse(fs.readFileSync(obs,'utf8'))
+            if(!records.length)failed=true
+            for(const row of records){
+             const safe=row.events.filter(e=>events.has(e[0])).map(([k,ms,index])=>k+(index?'#'+num(index):'')+'@'+num(ms))
+             const stats=Object.entries(row.stats).filter(([k])=>fields.has(k)).map(([k,v])=>k+'='+num(v))
+             emit(tag+' line='+num(row.line)+' round='+num(row.round)+' order-ms='+safe.join(',')+' '+stats.join(' '))
+            }
+           }else{emit(tag+' trace-unavailable');failed=true}
+           if(!fs.existsSync(report)){emit(tag+' missing-report');failed=true;return}
+           const data=JSON.parse(fs.readFileSync(report,'utf8'))
+           const rows=data.testResults.flatMap(s=>s.assertionResults??[]).filter(a=>!['skipped','pending','todo'].includes(a.status))
+           const passed=rows.filter(a=>a.status==='passed').length
+           emit(tag+' selected='+rows.length+' passed='+passed+' failed='+rows.filter(a=>a.status==='failed').length+' expected='+expected)
+           if(!data.success||rows.length!==expected||passed!==expected)failed=true
+           for(const a of rows){
+            const line=original.get(file).findIndex(s=>/^\s*it\(/.test(s)&&s.includes(a.title))+1
+            const text=(a.failureMessages??[]).join('\n').replace(/\x1b\[[0-9;]*m/g,'')
+            const stack=text.split(path.basename(file)+':').slice(1).map(x=>Number(x.match(/^(\d{1,5}):/)?.[1])).filter(x=>x>0&&x<=original.get(file).length)
+            emit(tag+' definition='+line+' status='+(a.status==='passed'?'passed':'failed')+' ms='+num(Math.round(a.duration))+' lines='+[...new Set(stack)].join(',')+' markers='+markers(text))
+           }
+          }
+          for(const item of [[git,'reuse',3],[idle,'idle',1],[restart,'restart',10]]){
+           try{run(...item)}catch{emit(item[1]+' unavailable');failed=true}
+          }
+          if(failed)process.exitCode=1
+          JS
+          if test -f "$RUNNER_TEMP/evidence7.txt"; then cat "$RUNNER_TEMP/evidence7.txt"; fi
+          echo "Observation exit $rc"
+          test "$(git rev-parse HEAD)" = "$CANDIDATE"
+          test "$(git rev-parse HEAD^{tree})" = "$EXPECTED_TREE"
+          exit "$rc"
