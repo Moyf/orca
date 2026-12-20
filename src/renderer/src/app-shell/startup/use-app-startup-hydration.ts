@@ -1,3 +1,5 @@
+import { bindBotFolderRequests } from './bot-folder-requests'
+import { isMainWindow } from '@/lib/workspace/ownership/window-ownership-identity'
 import { preloadWorktreeList } from '@/components/sidebar/worktree-list/listing/worktree-list-chunks'
 import { FileExplorer } from '@/components/right-sidebar/right-sidebar-panel-loaders'
 import { restoreStructuredLaunchSurfaces } from '@/lib/agent-session/launch/structured-agent-session-launch-surface'
@@ -101,6 +103,14 @@ export function useAppStartupHydration(onOnboardingLoaded: (state: OnboardingSta
         )
         runtimeHostsPromise.catch(() => {})
         const persistedUI = await persistedUIPromise
+        if (!cancelled && isMainWindow()) {
+          bindBotFolderRequests(
+            window.api.ui,
+            persistedUI.botSidebarFolders,
+            persistedUI.collapsedGroups ?? [],
+            abortController.signal
+          )
+        }
         uiHydrated = timeRendererStartupSyncStep('hydrate-persisted-ui', () =>
           hydratePersistedUIAfterStartupRead({
             persistedUI,

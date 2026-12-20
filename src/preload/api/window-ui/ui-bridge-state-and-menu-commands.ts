@@ -1,3 +1,4 @@
+import type { BotFolderRequest, BotFolderReply } from '../../../shared/bots/bot-folder-request'
 import type { MarkdownDocument } from '../../../shared/file-listing/file-document'
 import type { BotDeepLinkOutcome } from '../../../shared/bot-deep-link'
 import type { BrowserTabCreateRequest } from '../../../shared/browser/workspaces/browser-tab-create-request'
@@ -164,6 +165,13 @@ export const uiStateAndMenuCommandsApi = {
       callback(direction)
     return subscribeToIpc('ui:worktreeHistoryNavigate', listener)
   },
+  onBotFolderRequest: (callback: (data: BotFolderRequest) => void) =>
+    subscribeToIpc(
+      'bots:folderRequest',
+      (_event: Electron.IpcRendererEvent, data: BotFolderRequest) => callback(data)
+    ),
+  notifyBotFoldersChanged: () => ipcRenderer.send('bots:foldersChanged'),
+  replyBotFolder: (reply: BotFolderReply) => ipcRenderer.send('bots:folderReply', reply),
   onRequestTabCreate: (callback: (data: BrowserTabCreateRequest) => void): (() => void) => {
     const listener = (_event: Electron.IpcRendererEvent, data: BrowserTabCreateRequest) =>
       callback(data)

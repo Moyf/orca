@@ -4,17 +4,19 @@ import { loadOrchestrationDbClass } from '../../orchestration/db/orchestration-d
 
 // The sidebar reads these inventories before any bot, connector or webhook is used.
 const inventory = prefixRpcMethodGroup(
-  ['bots.groups.', 'bots.access.'],
+  ['bots.groups.', 'bots.access.', 'bots.folders.'],
   async () => {
-    const [bots, groups, access, sessions] = await Promise.all([
+    const [bots, groups, access, sessions, folders] = await Promise.all([
       import('./bots-list'),
       import('./bot-groups'),
       import('./bots-access'),
-      import('./mcp-stale-sessions')
+      import('./mcp-stale-sessions'),
+      import('./bots-sidebar-folders')
     ])
     return [
       bots.BOT_LIST_METHOD,
       ...groups.BOT_GROUP_METHODS,
+      ...folders.BOT_SIDEBAR_FOLDER_METHODS,
       ...access.BOT_ACCESS_METHODS,
       sessions.MCP_STALE_SESSIONS_METHOD
     ]

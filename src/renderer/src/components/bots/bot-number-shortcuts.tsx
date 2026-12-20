@@ -1,9 +1,12 @@
 import { useAppStoreKey } from '@/store/use-app-store-keys'
 import { useLayoutEffect } from 'react'
 import type { Bot } from '../../../../shared/bot-types'
-import type { BotSidebarTreeRow } from '../../../../shared/bots/bot-sidebar-folder-rows'
+import type { BotSidebarSelectionEntry } from './use-bot-sidebar-selection'
+import { useBotWindowScopedLists } from './bot-window-scope'
+import { useBotHomeWorkspaces } from '@/lib/bot-catalog'
+import { useBotSidebarList } from './use-bot-sidebar-list'
+import { getHostKeyedBotSidebarEntries } from './bot-sidebar-entry-keys'
 import { BOTS_GROUP_KEY } from '../../../../shared/sidebar-list/sections/group-keys'
-import { useBotSidebarModel } from './use-bot-sidebar-model'
 import { openBotFromSidebar } from './BotRow'
 
 let visibleBots: readonly Bot[] = []
@@ -26,21 +29,24 @@ export function useBotShortcutTargets(bots: readonly Bot[], onOpen: () => void):
 
 const noop = (): void => {}
 
-export function visibleTreeBots<
-  Entry extends { kind: 'bot'; id: string; bot: Bot } | { kind: 'group'; id: string }
->(rows: readonly BotSidebarTreeRow<Entry>[], collapsed: boolean): Bot[] {
-  return collapsed
-    ? []
-    : rows.flatMap((row) =>
-        row.kind !== 'folder' && row.entry.kind === 'bot' ? [row.entry.bot] : []
-      )
+export function useVisibleBotShortcuts(
+  entries: readonly BotSidebarSelectionEntry[],
+  collapsed: boolean,
+  onOpen: () => void
+): void {
+  useBotShortcutTargets(
+    collapsed ? [] : entries.flatMap((entry) => (entry.kind === 'bot' ? [entry.bot] : [])),
+    onOpen
+  )
 }
 
 export function BotShortcutModel(): null {
-  const { treeRows } = useBotSidebarModel()
+  const { bots, groups } = useBotWindowScopedLists(false, undefined)
+  const homes = useBotHomeWorkspaces(bots, groups)
+  const saved = getHostKeyedBotSidebarEntries(bots, groups, homes)
+  const { entries } = useBotSidebarList(saved, null, null, false, true)
   const collapsed = useAppStoreKey('collapsedGroups', (value) => value.has(BOTS_GROUP_KEY))
-  const bots = visibleTreeBots(treeRows, collapsed)
-  useBotShortcutTargets(bots, noop)
+  useVisibleBotShortcuts(entries, collapsed, noop)
   return null
 }
 

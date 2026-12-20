@@ -8,6 +8,7 @@ import type { FolderWorkspace } from '../../../../shared/folder-workspaces/folde
 import { BotCollapsedPreview } from './BotCollapsedPreview'
 import { BotsCollapseAllButton } from './BotsCollapseAllButton'
 import { BotSidebarHeaderTools } from './BotSidebarHeaderTools'
+import { FolderMenuContext } from './BotFolderMenu'
 import { BotSidebarNewMenu } from './BotSidebarNewMenu'
 import type { useBotCollapseAll } from './use-bot-collapse-all'
 
@@ -33,7 +34,6 @@ export function BotSidebarSectionHeader({
   canCreateGroup,
   onNewBot,
   onImport,
-  onNewFolder,
   onNewGroup
 }: {
   windowScoped: boolean
@@ -57,10 +57,10 @@ export function BotSidebarSectionHeader({
   canCreateGroup: boolean
   onNewBot: () => void
   onImport: () => void
-  onNewFolder?: () => void
   onNewGroup: () => void
 }): React.JSX.Element {
   const t = useTranslate()
+  const folders = React.useContext(FolderMenuContext)
   return (
     <SidebarSectionHeader
       title={t('bots.section.title', 'Bots')}
@@ -113,7 +113,7 @@ export function BotSidebarSectionHeader({
               onNewBot={onNewBot}
               onImport={onImport}
               onNewGroup={onNewGroup}
-              onNewFolder={onNewFolder}
+              onNewFolder={folders ? () => folders.edit({ kind: 'new', keys: [] }) : undefined}
             />
           </>
         )

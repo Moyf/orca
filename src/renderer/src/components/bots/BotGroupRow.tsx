@@ -1,8 +1,11 @@
-import React, { useState } from 'react'
-import { callBotRpc } from '@/lib/bot-hosts'
-import { ChevronRight, MessageSquarePlus, Move, Trash2, Users } from 'lucide-react'
-import { cn } from '@/lib/class-names'
 import StatusIndicator from '@/components/sidebar/workspace-card/surface/StatusIndicator'
+import { saveFolders } from './bot-folder-storage'
+import { toggleGroup } from './bot-folder-groups'
+import { FOLD_TOGGLE_CLASS } from './BotChatRowControls'
+import { botSidebarEntryKey } from './bot-sidebar-entry-keys'
+import React, { useState } from 'react'
+import { botRefKey, callBotRpc } from '@/lib/bot-hosts'
+import { ChevronRight, Trash2, Users } from 'lucide-react'
 import { toast } from 'sonner'
 import { ContextMenuItem, ContextMenuSeparator } from '@/components/ui/context-menu'
 import { createAgentStatusEpochSelector } from '@/lib/agent-status/evidence/agent-status-epoch-selector'
@@ -17,16 +20,14 @@ import type { FolderWorkspace } from '../../../../shared/folder-workspaces/folde
 import { folderWorkspaceKey } from '../../../../shared/workspace/identity/workspace-scope'
 import { BotAvatar } from './BotAvatar'
 import { botRowLineAge, BotHoverLatestLine, BotRowLineView } from './BotRowActivityLine'
+import { botGroupRowLine } from '../../../../shared/bots/bot-sidebar-entries'
 import type { BotRowLine } from './bot-row-activity-line'
 import { botGroupStatus } from '../../../../shared/bots/bot-group-status'
-import { botGroupRowLine } from '../../../../shared/bots/bot-sidebar-entries'
 import { BotSidebarRow, type BotSidebarRowSelection } from './BotSidebarRow'
-import { BotMoveToFolderSubMenu, BotRowWindowMenuItems } from './BotSidebarPlacementMenus'
+import { BotRowWindowMenuItems } from './BotRowContextMenu'
 import { botErrorMessage, botErrorText } from './bot-presentation'
 import { botGroupFaces } from '../../../../shared/bots/bot-group-face-layout'
 import { BotGroupFaces } from './BotGroupFaces'
-import { FOLD_TOGGLE_CLASS } from './BotChatRowControls'
-import { botSidebarEntryKey } from './bot-sidebar-entry-keys'
 import { WindowMarkerBadge } from '@/components/window-ownership/WindowMarkerBadge'
 import { focusWindowByKey } from '@/lib/workspace/ownership/window-ownership-client'
 import {
@@ -42,36 +43,30 @@ const createBotGroupStatusSelector = () =>
 /** A group in the Bots section: its members' faces, then the room's newest post. */
 export function BotGroupRow({
   group,
+  nestedFolded,
+  hierarchyMenu,
   home,
   members,
   isActive,
   onOpen,
   onManageMembers,
-  onMove,
-  onCreateChild,
-  expanded,
-  onToggle,
   onDelete,
   dragHandle = false,
-  onNewFolder,
   beginRename = false,
   onBeginRenameConsumed,
   selection
 }: {
   group: BotGroup
+  nestedFolded?: boolean
+  hierarchyMenu?: React.ReactNode
   home: FolderWorkspace
   /** Its members' bots, as loaded. */
   members: readonly Bot[]
   isActive: boolean
   onOpen: () => void
   onManageMembers: () => void
-  onMove?: () => void
-  onCreateChild?: () => void
-  expanded?: boolean
-  onToggle?: () => void
   onDelete: () => void
   dragHandle?: boolean
-  onNewFolder?: (entryKeys: readonly string[]) => void
   beginRename?: boolean
   onBeginRenameConsumed?: () => void
   selection?: BotSidebarRowSelection
@@ -96,50 +91,44 @@ export function BotGroupRow({
   }
   return (
     <BotSidebarRow
+      entryKey={botSidebarEntryKey(group)}
       avatar={
-        <BotGroupFaces
-          faces={botGroupFaces(members, botSidebarEntryKey)}
-          className="size-8"
-          slot={32}
-        />
+        <BotGroupFaces faces={botGroupFaces(members, botRefKey)} className="size-8" slot={32} />
       }
       name={group.name}
+      trailing={
+        nestedFolded === undefined ? null : (
+          <button
+            type="button"
+            className={`${FOLD_TOGGLE_CLASS} min-w-8 self-stretch gap-0.5`}
+            aria-expanded={!nestedFolded}
+            aria-label={
+              nestedFolded
+                ? t('bots.chats.unfold', 'Unfold {{name}}', { name: group.name })
+                : t('bots.chats.fold', 'Fold {{name}}', { name: group.name })
+            }
+            onClick={(event) => {
+              event.stopPropagation()
+              void saveFolders((layout) => toggleGroup(layout, botSidebarEntryKey(group)))
+            }}
+            onKeyDown={(event) => event.stopPropagation()}
+          >
+            {status === 'working' ? <StatusIndicator status="working" showTooltip={false} /> : null}
+            <ChevronRight className={nestedFolded ? 'size-3.5' : 'size-3.5 rotate-90'} />
+          </button>
+        )
+      }
       windowBadge={
         windowMarkerKey ? <WindowMarkerBadge windowKey={windowMarkerKey} variant="icon" /> : null
       }
       windowMarkerKey={windowMarkerKey}
       workspaceId={workspaceId}
       hostId={group.hostId}
+      expanded={nestedFolded === undefined ? undefined : !nestedFolded}
       status={status}
       isUnread={home.isUnread}
       isActive={isActive && !windowMarkerKey}
       dragHandle={dragHandle}
-      expanded={expanded}
-      trailing={
-        expanded === undefined ? null : (
-          <button
-            type="button"
-            aria-expanded={expanded}
-            aria-label={
-              expanded
-                ? t('bots.chats.fold', 'Fold {{name}}', { name: group.name })
-                : t('bots.chats.unfold', 'Unfold {{name}}', { name: group.name })
-            }
-            className={cn(
-              FOLD_TOGGLE_CLASS,
-              'min-w-8 self-stretch gap-0.5 focus-visible:ring-2 focus-visible:ring-inset'
-            )}
-            onClick={(event) => {
-              event.stopPropagation()
-              onToggle?.()
-            }}
-            onKeyDown={(event) => event.stopPropagation()}
-          >
-            {status === 'working' ? <StatusIndicator status="working" showTooltip={false} /> : null}
-            <ChevronRight className={cn('size-3.5', expanded && 'rotate-90')} />
-          </button>
-        )
-      }
       beginRename={beginRename}
       onBeginRenameConsumed={onBeginRenameConsumed}
       onOpen={() => {
@@ -186,24 +175,11 @@ export function BotGroupRow({
       }
       menuItems={
         <>
+          {hierarchyMenu}
           <ContextMenuItem onSelect={onManageMembers}>
             <Users className="size-3.5" />
             {t('bots.groups.manageMembersMenu', 'Manage members…')}
           </ContextMenuItem>
-          <ContextMenuItem disabled={!onCreateChild} onSelect={onCreateChild}>
-            <MessageSquarePlus className="size-3.5" />
-            {t('bots.groups.newSubgroup', 'New nested group chat…')}
-          </ContextMenuItem>
-          <ContextMenuItem disabled={!onMove} onSelect={onMove}>
-            <Move className="size-3.5" />
-            {t('bots.groups.moveGroupMenu', 'Move group chat…')}
-          </ContextMenuItem>
-          <BotMoveToFolderSubMenu
-            entryKeys={[botSidebarEntryKey(group)]}
-            currentEntryKey={botSidebarEntryKey(group)}
-            isGroup
-            onNewFolder={onNewFolder}
-          />
         </>
       }
       menuFooter={
@@ -237,10 +213,7 @@ function BotGroupHoverDetails({
       </div>
       <div className="flex flex-col gap-1.5">
         {members.map((bot) => (
-          <div
-            key={botSidebarEntryKey(bot)}
-            className="flex items-center gap-2 text-xs text-foreground"
-          >
+          <div key={botRefKey(bot)} className="flex items-center gap-2 text-xs text-foreground">
             <BotAvatar bot={bot} className="size-5 rounded text-2xs" />
             <span className="min-w-0 truncate">{bot.name}</span>
           </div>

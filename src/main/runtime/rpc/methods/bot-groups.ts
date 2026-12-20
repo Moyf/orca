@@ -1,3 +1,5 @@
+import { requestBotFolders } from './request-bot-folders'
+import { LOCAL_EXECUTION_HOST_ID } from '../../../../shared/execution-host/execution-host'
 import {
   BotGroupCreate,
   BotGroupRead,
@@ -14,7 +16,6 @@ import { discoverStoredBotGroups } from '../../../bots/bot-group-runtime-registr
 import { loadBotSubsystems } from '../../construction/bot-subsystems-slot'
 import type { OrcaRuntimeService } from '../../orca-runtime'
 import { defineMethod, type RpcContext } from '../core'
-import { removeDeletedBotGroupFromSidebar } from './bots-sidebar-folders'
 
 async function botGroups(runtime: OrcaRuntimeService) {
   return (await loadBotSubsystems()).runtimeBotGroups(runtime)
@@ -179,8 +180,14 @@ export const BOT_GROUP_METHODS = [
       assertBotGroupOwner(context)
       const groups = await botGroups(context.runtime)
       await groups.delete(params.groupId)
-      removeDeletedBotGroupFromSidebar(context.runtime, params.groupId)
-      return { deleted: true }
+      const sidebarUpdated = await requestBotFolders({
+        kind: 'forget',
+        groupKey: `${LOCAL_EXECUTION_HOST_ID}/${params.groupId}`
+      }).then(
+        () => true,
+        () => false
+      )
+      return { deleted: true, sidebarUpdated }
     }
   })
 ]

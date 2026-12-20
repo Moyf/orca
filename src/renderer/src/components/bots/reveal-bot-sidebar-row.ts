@@ -1,7 +1,7 @@
+import { unfoldBotFolder } from './bot-folder-storage'
 import { useAppStore } from '@/store'
 import { BOTS_GROUP_KEY } from '../../../../shared/sidebar-list/sections/group-keys'
 import { readBotsEnabled } from '@/lib/bot-catalog'
-import { unfoldBotSidebarEntry } from './unfold-bot-sidebar-folders'
 import { botSidebarVirtualScrollers } from './bot-sidebar-virtual-scroll'
 import { botSidebarHostShown } from '../../../../shared/bots/bot-sidebar-host-filter'
 import { isSharedBotHost } from '@/runtime/hosts/shared-bot-hosts/shared-bot-host-catalog'
@@ -43,7 +43,7 @@ function findListedRow(
 }
 
 /**
- * Unfolds the entry's path, then scrolls its row into the list's view.
+ * Unfolds Bots if folded, then scrolls the entry's row into the list's view.
  * Checks `isCurrent` before unfolding and before scrolling or focusing. Returns a cancel.
  */
 export function revealBotSidebarRow({
@@ -74,9 +74,16 @@ export function revealBotSidebarRow({
   if (!isCurrent()) {
     return cancel
   }
-  unfoldBotSidebarEntry(sidebarKey)
+  const unfolding =
+    !getList()?.hasAttribute('data-bot-window-chat-list') &&
+    unfoldBotFolder(sidebarKey, () => !cancelled && isCurrent())
+  const store = useAppStore.getState()
+  if (store.collapsedGroups.has(BOTS_GROUP_KEY)) {
+    store.toggleCollapsedGroup(BOTS_GROUP_KEY)
+  }
   let retries = defer ? 1 : 0
-  let seekDeadline: number | null = null
+  let sought = false
+  let seekDeadline: number | null = unfolding ? performance.now() + READY_DEADLINE_MS : null
   const step = (): void => {
     frame = null
     if (cancelled || !isCurrent()) {
@@ -85,7 +92,8 @@ export function revealBotSidebarRow({
     const found = findListedRow(sidebarKey, getList)
     if (!found) {
       const list = getList()
-      if (seekDeadline === null && list && botSidebarVirtualScrollers.get(list)?.(sidebarKey)) {
+      if (!sought && list && botSidebarVirtualScrollers.get(list)?.(sidebarKey)) {
+        sought = true
         seekDeadline = performance.now() + READY_DEADLINE_MS
       }
       if (seekDeadline === null ? retries-- > 0 : performance.now() < seekDeadline) {

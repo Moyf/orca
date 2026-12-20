@@ -108,6 +108,7 @@ type DesktopChannelRow = { kind: 'notice' | 'act'; fields: readonly PayloadField
 /** Every channel main sends or requests of the window through the desktop surface. Agent status
  *  names no workspace of its own: its one source classifies each pane (`ownerWindowShowsAgentPane`). */
 export const DESKTOP_CHANNEL_TABLE: Readonly<Record<string, DesktopChannelRow>> = {
+  'bots:folderRequest': { kind: 'act', fields: [] },
   'terminal:requestTabMount': { kind: 'act', fields: ['worktreeId', 'ptyId'] },
   'terminal:requestTabCreate': { kind: 'act', fields: ['worktreeId'] },
   'browser:requestTabCreate': {

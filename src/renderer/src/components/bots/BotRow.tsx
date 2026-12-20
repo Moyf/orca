@@ -1,4 +1,3 @@
-import { useAppStoreKey } from '@/store/use-app-store-keys'
 import React, { useEffect, useId } from 'react'
 import { ChevronDown, Server } from 'lucide-react'
 import StatusIndicator from '@/components/sidebar/workspace-card/surface/StatusIndicator'
@@ -20,6 +19,7 @@ import {
   homeOfPersonWorkspace,
   isPersonWorkspaceKey
 } from '../../../../shared/workspace/identity/person-workspace-key'
+import { useAppStoreKey } from '@/store/use-app-store-keys'
 import { useAppStore } from '@/store'
 import { toast } from 'sonner'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
@@ -36,8 +36,7 @@ import {
 import { BotAvatar } from './BotAvatar'
 import { FOLD_TOGGLE_CLASS } from './BotChatRowControls'
 import { botRowLineAge, BotRowLineView } from './BotRowActivityLine'
-import { BotRowMenuFooter, BotRowMenuItems } from './BotRowContextMenu'
-import { BotRowWindowMenuItems } from './BotSidebarPlacementMenus'
+import { BotRowMenuFooter, BotRowMenuItems, BotRowWindowMenuItems } from './BotRowContextMenu'
 import { BotSidebarRow, type BotSidebarRowSelection } from './BotSidebarRow'
 import { revealBotHome } from './BotHoverNeedsYou'
 import { BotHoverDetails, useBotRowDetails } from './BotHoverDetails'
@@ -69,11 +68,8 @@ type BotRowProps = {
   windowMarkerKey?: string | null
   /** The Bots section's reorder: this row is where a drag starts. */
   dragHandle?: boolean
-  selected?: boolean
   beginRename?: boolean
   onBeginRenameConsumed?: () => void
-  selectedEntryKeys?: readonly string[]
-  onNewFolder?: (entryKeys: readonly string[]) => void
   selection?: BotSidebarRowSelection
 }
 
@@ -85,21 +81,17 @@ export function BotRow({
   fold = null,
   windowMarkerKey = null,
   dragHandle = false,
-  selected = false,
   beginRename = false,
   onBeginRenameConsumed,
-  selectedEntryKeys,
-  onNewFolder,
   selection
 }: BotRowProps): React.JSX.Element {
   const isMarker = Boolean(windowMarkerKey)
   const t = useTranslate()
   const intlLocale = useIntlLocale()
-  // Moy fork: compact rows keep only the actionable parts of a row.
-  const compact = useAppStoreKey('botSidebarView', (value) => value.compactRows === true)
   const details = useBotRowDetails(bot, home, { skipHostReads: isMarker })
   const { workspaceId, status, hostLabel, down, offline, description, line, limit, now } = details
   const isUnread = home.isUnread && !offline
+  const compact = useAppStoreKey('botSidebarView', (view) => view.compactRows === true)
   const upNextNew = useBotUpNextUnseen(isMarker ? null : bot)
   const age = isMarker || compact || offline ? null : botRowLineAge(line, now, intlLocale)
   const shareLine = useBotShareLine(bot)
@@ -107,7 +99,7 @@ export function BotRow({
   const opening = !isMarker && pendingOpen?.hostId === bot.hostId && pendingOpen.botId === bot.id
   // A teammate's agent: its owner's computer runs it, named by the share mark, and only the owner manages it.
   const shared = useSharedBotHostOf(bot.hostId) !== null
-  const hostPill = !compact && hostLabel && !shared ? <BotRowHostIcon label={hostLabel} /> : null
+  const hostPill = hostLabel && !shared ? <BotRowHostIcon label={hostLabel} /> : null
   // The Bots search matches purposes from what each listed row shows; it never reads SOUL.md.
   const purposeKey = botSidebarEntryKey(bot)
   useEffect(() => {
@@ -134,6 +126,7 @@ export function BotRow({
   return (
     <>
       <BotSidebarRow
+        entryKey={purposeKey}
         avatar={
           <BotAvatar
             bot={bot}
@@ -159,7 +152,6 @@ export function BotRow({
         }
         isUnread={isUnread}
         isActive={isMarker ? false : isActive || opening}
-        selected={selected}
         expanded={fold ? !fold.folded : undefined}
         dimmed={bot.paused || offline}
         actionsDisabled={offline || shared}
@@ -177,18 +169,18 @@ export function BotRow({
         age={age}
         // Time by the name, Up next count under it; both end where the fold strip starts.
         line={
-          // Time by the name, Up next count under it; both end where the fold strip starts.
-          // Moy fork: a compact row keeps only the Up next count, so unseen suggestions stay visible.
-          !isMarker &&
-          !compact &&
-          (line || description || fold || upNextNew > 0 || hostPill || offline) ? (
+          isMarker ? null : (
+              compact
+                ? upNextNew > 0 && !offline
+                : line || description || fold || upNextNew > 0 || hostPill || offline
+            ) ? (
             <BotRowLineView
-              line={line}
-              fallback={description}
+              line={compact ? null : line}
+              fallback={compact ? null : description}
               unread={isUnread}
               now={now}
               down={down}
-              leading={hostPill}
+              leading={compact ? null : hostPill}
               trailing={
                 upNextNew > 0 && !offline ? (
                   <BotUpNextCount
@@ -203,19 +195,6 @@ export function BotRow({
                 ) : null
               }
             />
-          ) : compact && offline ? (
-            <BotRowLineView line={null} fallback={null} unread={false} now={now} down={down} />
-          ) : compact && upNextNew > 0 ? (
-            <div className="flex min-w-0 items-center">
-              <BotUpNextCount
-                count={upNextNew}
-                onReveal={() => {
-                  if (openBotFromSidebar(bot, onOpen)) {
-                    revealBotUpNext(bot.id)
-                  }
-                }}
-              />
-            </div>
           ) : null
         }
         trailing={
@@ -258,8 +237,6 @@ export function BotRow({
               bot={bot}
               home={home}
               offline={offline}
-              selectedEntryKeys={selectedEntryKeys}
-              onNewFolder={onNewFolder}
               onShare={sharingOffered ? () => setSharing('people') : undefined}
             />
           )

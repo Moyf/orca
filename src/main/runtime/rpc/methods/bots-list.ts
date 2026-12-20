@@ -1,10 +1,11 @@
-import { readRuntimeBotSidebarState } from './bots-sidebar-folders'
+import { requestBotFolders } from './request-bot-folders'
 import { SHARE_SCOPED } from '../../../../shared/bots/bot-share-rpc-methods'
 import { botShareScopeOf } from '../../../bots/team-share/bot-share-chats'
 import { botShareScopedView } from '../../../bots/team-share/bot-share-scoped-view'
 import { defineMethod } from '../core'
 import { itemsSeenForViewer, itemsViewerOf } from './bots-items-owner-person'
 import { listedBotsFacts, listedNeedsYouFacts, needsLegacyBotCounts } from './bots-list-facts'
+import { normalizeBotSidebarView } from '../../../../shared/bots/bot-sidebar-view'
 import { orcaSignInServer } from '../../../bots/orca-sign-in-server'
 
 export const BOT_LIST_METHOD = defineMethod({
@@ -49,7 +50,11 @@ export const BOT_LIST_METHOD = defineMethod({
         itemActivityMarks: bot.itemActivityMarks ?? {}
       })),
       // The host's Bot options, so a phone lists its bots as this sidebar does.
-      ...readRuntimeBotSidebarState(runtime),
+      botSidebarView: normalizeBotSidebarView(runtime.getUIState().botSidebarView),
+      botSidebarFolders: await requestBotFolders({ kind: 'list' }, 350).then(
+        (result) => result.botSidebarFolders,
+        () => undefined
+      ),
       ...(listing.bots.length > 0 ? await listedBotsFacts(runtime, legacy) : {}),
       ...(webhooks ? { webhooks: webhooks.advertised() } : {}),
       ...(runtime.getConnectorCloud()?.botListFacts() ?? {

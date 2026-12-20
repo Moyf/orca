@@ -34,7 +34,7 @@ export function useBotSidebarSelection(args: {
     () =>
       entries.find((entry) =>
         entry.kind === 'group'
-          ? activeGroupId === entry.group.id
+          ? activeGroupId === entry.id
           : activeWorkspaceId === folderWorkspaceKey(entry.home.id)
       )?.id ?? null,
     [entries, activeGroupId, activeWorkspaceId]

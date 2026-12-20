@@ -1,3 +1,4 @@
+import type { BotFolderRequest, BotFolderReply } from '../../../shared/bots/bot-folder-request'
 import type { ActivityMarkPatch } from '../../../shared/agent-status/activity-marks/activity-mark-patch'
 import type { SleepingMailUiApi } from './ui-sleeping-mail-api'
 import type { UiIndexShortcutEventApi } from './ui-index-shortcut-event-api'
@@ -132,6 +133,9 @@ export type UiCommandEventApi = {
   onOpenTasks: (callback: () => void) => () => void
   onToggleAgentDashboard: (callback: () => void) => () => void
   onWorktreeHistoryNavigate: (callback: (direction: 'back' | 'forward') => void) => () => void
+  onBotFolderRequest?: (callback: (data: BotFolderRequest) => void) => () => void
+  notifyBotFoldersChanged?: () => void
+  replyBotFolder?: (reply: BotFolderReply) => void
   onRequestTabCreate: (callback: (data: BrowserTabCreateRequest) => void) => () => void
   replyTabCreate: (reply: { requestId: string; browserPageId?: string; error?: string }) => void
   /** Tells main this window can take browser tab requests: listening, with its workspaces restored. */

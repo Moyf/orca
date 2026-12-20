@@ -3,7 +3,6 @@ import type { RuntimeClientEvent } from '../../../../shared/remote-runtime/sessi
 import type { GlobalSettings } from '../../../../shared/settings/global-settings-types'
 import type { PersistedUIState } from '../../../../shared/orca-profiles/persisted-ui-state-types'
 import { normalizeBotSidebarView } from '../../../../shared/bots/bot-sidebar-view'
-import { normalizeBotSidebarFolderState } from '../../../../shared/bots/bot-sidebar-folders'
 import { ALL_WORKSPACE_VIEW_UI_FIELDS } from '../../../../shared/workspace-view/workspace-view-ui-fields'
 import type { RuntimeStore } from '../../construction/runtime-store-contract'
 
@@ -51,15 +50,9 @@ export function publishBotSidebarViewChanges(
   if (!store?.getUI || !store.onUIChanged) {
     return
   }
-  let previous = {
-    view: normalizeBotSidebarView(store.getUI().botSidebarView),
-    folders: normalizeBotSidebarFolderState(store.getUI().botSidebarFolders)
-  }
+  let previous = normalizeBotSidebarView(store.getUI().botSidebarView)
   store.onUIChanged((ui) => {
-    const next = {
-      view: normalizeBotSidebarView(ui.botSidebarView),
-      folders: normalizeBotSidebarFolderState(ui.botSidebarFolders)
-    }
+    const next = normalizeBotSidebarView(ui.botSidebarView)
     if (!isDeepStrictEqual(previous, next)) {
       previous = next
       notifyBotsChanged()

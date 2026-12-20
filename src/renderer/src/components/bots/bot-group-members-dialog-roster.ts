@@ -1,3 +1,5 @@
+import { getBotSidebarMemberships } from '../../../../shared/bots/bot-sidebar-folder-rows'
+import { botSidebarEntryKey } from './bot-sidebar-entry-keys'
 import { translate } from '@/i18n/i18n'
 import { stampBotHost } from '@/lib/bot-catalog-snapshot'
 import { botRefKey } from '@/lib/bot-hosts'
@@ -147,4 +149,15 @@ export function remoteRoster(
       ? [(({ computer: _computer, joinedAfter: _joinedAfter, ...rest }) => rest)(kept)]
       : []
   })
+}
+
+export function botGroupMemberBots(group: BotGroup, bots: readonly Bot[]): Bot[] {
+  const listed = new Map(withUnlistedMembers(bots, group).map((bot) => [botRefKey(bot), bot]))
+  return groupMemberKeys(group).flatMap((key) => listed.get(key) ?? [])
+}
+
+export function sidebarMemberships(groups: readonly BotGroup[]) {
+  return getBotSidebarMemberships(
+    new Map(groups.map((group) => [botSidebarEntryKey(group), groupMemberKeys(group, botSidebarEntryKey)]))
+  )
 }

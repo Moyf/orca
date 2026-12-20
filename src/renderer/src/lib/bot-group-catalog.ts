@@ -1,6 +1,4 @@
-import { withBotSidebarFolderPlacement } from '../../../shared/bots/bot-sidebar-folders'
-import { removeBotSidebarGroup } from '../../../shared/bots/bot-sidebar-group-parents'
-import { botSidebarEntryKey } from '@/components/bots/bot-sidebar-entry-keys'
+import { LOCAL_EXECUTION_HOST_ID } from '../../../shared/execution-host/execution-host'
 import type { BotGroup } from '../../../shared/bots/bot-group'
 import { waitForPromiseWithSignal } from '../../../shared/concurrency/abort-signal-reason'
 import { botGroupRoomLabel } from './bot-group-room-label'
@@ -12,6 +10,7 @@ import { useAppStore } from '@/store'
 import { translate } from '@/i18n/i18n'
 import { selectExecutionHostDisplayLabel } from '@/runtime/hosts/display/execution-host-display-label'
 import { folderWorkspaceKey } from '../../../shared/workspace/identity/workspace-scope'
+import { afterPendingTab } from '@/runtime/workspace-layout/intents/layout-owner-pending-tabs'
 import { openContentTabThroughLayoutOwner } from '@/runtime/workspace-layout/intents/layout-owner-content-tab-open'
 import { createNonSecureContextUuid as createBrowserUuid } from '../../../shared/identifiers/non-secure-context-uuid'
 import { cancelPendingBotThreadOpen } from './agent-session/open/bot-thread-open-lifecycle'
@@ -72,7 +71,8 @@ export async function openBotGroupRoom(
   roomId: string,
   label: string,
   current?: () => boolean,
-  signal?: AbortSignal
+  signal?: AbortSignal,
+  completion: 'submitted' | 'shown' = 'submitted'
 ): Promise<boolean> {
   try {
     await waitForPromiseWithSignal(
@@ -130,11 +130,19 @@ export async function openBotGroupRoom(
       entityId: roomId,
       command: { type: 'openRoomTab', tabId, botGroupId: roomId, groupId },
       facts: { label },
-      shown: (shownId) => showRoomTab(workspace, shownId),
-      drawHere: () => drawHere(tabId)
+      shown: (shownId) => {
+        if (!signal?.aborted) {
+          showRoomTab(workspace, shownId, group.hostId)
+        }
+      },
+      drawHere: () => (signal?.aborted ? null : drawHere(tabId))
     })
     if (sent) {
-      return true
+      if (completion === 'submitted') {
+        return true
+      }
+      const pending = new Promise<string | null>((resolve) => afterPendingTab(tabId, resolve))
+      return (await waitForPromiseWithSignal(pending, signal)) !== null
     }
   }
   showRoomTab(workspace, drawHere())
@@ -151,18 +159,15 @@ export function selectActiveBotGroupRoomId(
 
 /** Deletes the group on its host, then closes its room tab. */
 export async function deleteBotGroup(group: BotGroup): Promise<void> {
-  await callBotRpc(group, 'bots.groups.delete', { groupId: group.id })
+  const result = await callBotRpc<{ sidebarUpdated?: boolean }>(group, 'bots.groups.delete', {
+    groupId: group.id
+  })
+  if (group.hostId !== LOCAL_EXECUTION_HOST_ID || !result?.sidebarUpdated) {
+    void import('@/components/bots/bot-folder-storage')
+      .then(({ forgetDeletedGroup }) => forgetDeletedGroup(`${group.hostId}/${group.id}`))
+      .catch(console.error)
+  }
   const state = useAppStore.getState()
-  const key = botSidebarEntryKey(group)
-  await state
-    .setBotSidebarFolders((view) => {
-      const groupParents = removeBotSidebarGroup(view.groupParents, key)
-      const placements = withBotSidebarFolderPlacement(view.placements, key, undefined)
-      return groupParents === view.groupParents && placements === view.placements
-        ? view
-        : { ...view, groupParents, placements }
-    })
-    .catch(console.error)
   for (const roomId of [group.id, ...(group.threads ?? []).map((thread) => thread.id)]) {
     const room = roomTab(state, group, roomId)
     if (room) {

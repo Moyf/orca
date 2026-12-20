@@ -1,4 +1,5 @@
 import type { BotWindowClaim } from '../../../../shared/window-ownership/window-claims'
+import { BotSidebarEntry } from './BotSidebarEntry'
 import { SidebarBotsSectionContent } from './SidebarBotsSectionContent'
 
 export type SidebarBotsSectionProps = {
@@ -14,5 +15,5 @@ export type SidebarBotsSectionProps = {
 
 // Bot windows need their visible rows and shortcut targets in the same commit.
 export function SidebarBotsSection(props: SidebarBotsSectionProps): React.JSX.Element {
-  return <SidebarBotsSectionContent {...props} />
+  return <SidebarBotsSectionContent {...props} Entry={BotSidebarEntry} />
 }
