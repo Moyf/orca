@@ -96,7 +96,7 @@ function FoldedStatus({
   const { count, waiting } = useFolderAttention(members, permissions)
   if (count) {
     return (
-      <Badge asChild variant="warning" className="h-5 px-1.5 py-0 text-3xs leading-none">
+      <Badge asChild variant="warning" className="h-5">
         <button type="button" onClick={() => onReview(waiting())}>
           {count === 1
             ? t('bots.folders.one', '1 needs you')

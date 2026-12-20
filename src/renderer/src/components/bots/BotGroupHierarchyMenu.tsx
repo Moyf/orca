@@ -48,26 +48,28 @@ function BotGroupHierarchyMenu({
             <MessagesSquare className="size-3.5" />
             {t('bots.groups.moveUnder', 'Move under group chat')}
           </ContextMenuSubTrigger>
-          <ContextMenuSubContent className="max-h-80 w-56 overflow-y-auto scrollbar-sleek">
-            {choices.map((group) => {
-              const key = botSidebarEntryKey(group)
-              return (
-                <ContextMenuItem
-                  key={key}
-                  disabled={current === key}
-                  onSelect={() =>
-                    void moveBotGroupInSidebar(entryKey, key).catch((error) =>
-                      toast.error(error.message)
-                    )
-                  }
-                >
-                  <span className="truncate">{group.name}</span>
-                  <span className="ml-auto truncate text-xs text-muted-foreground">
-                    {group.hostId}
-                  </span>
-                </ContextMenuItem>
-              )
-            })}
+          <ContextMenuSubContent className="w-56">
+            <div className="scrollbar-sleek max-h-80 overflow-y-auto">
+              {choices.map((group) => {
+                const key = botSidebarEntryKey(group)
+                return (
+                  <ContextMenuItem
+                    key={key}
+                    disabled={current === key}
+                    onSelect={() =>
+                      void moveBotGroupInSidebar(entryKey, key).catch((error) =>
+                        toast.error(error.message)
+                      )
+                    }
+                  >
+                    <span className="truncate">{group.name}</span>
+                    <span className="ml-auto truncate text-xs text-muted-foreground">
+                      {group.hostId}
+                    </span>
+                  </ContextMenuItem>
+                )
+              })}
+            </div>
           </ContextMenuSubContent>
         </ContextMenuSub>
       )}
