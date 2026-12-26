@@ -1,10 +1,5 @@
-import { useState } from 'react'
 import type { Repo } from '../../../../../../shared/repository/repo-types'
-import {
-  repoIconChoiceKey,
-  type RepoIcon
-} from '../../../../../../shared/repository/appearance/repo-icon'
-import { repoMarkKey } from '../../../../../../shared/repository/appearance/repo-mark-appearance'
+import type { RepoIcon } from '../../../../../../shared/repository/appearance/repo-icon'
 import { RotateCcw } from 'lucide-react'
 import { Button } from '../../../ui/button'
 import { Label } from '../../../ui/label'
@@ -59,11 +54,10 @@ export function RepositoryIconPicker({
   updateRepo
 }: {
   repo: Repo
-  updateRepo: (repoId: string, updates: RepoAppearanceUpdate) => void | Promise<boolean>
+  updateRepo: (repoId: string, updates: RepoAppearanceUpdate) => void
 }): React.JSX.Element {
   const t = useTranslate()
   const actions = useRepositoryIconActions(repo, updateRepo)
-  const [resetRevision, setResetRevision] = useState(0)
   const appearance = useRepoMarkAppearance(repo)
   const selectedLucideName = repo.repoIcon?.type === 'lucide' ? repo.repoIcon.name : null
   const selectedEmoji = repo.repoIcon?.type === 'emoji' ? repo.repoIcon.emoji : ''
@@ -77,8 +71,7 @@ export function RepositoryIconPicker({
           : 'avatar'
   const currentIconLabel = getRepositoryIconLabel(appearance.icon, t)
 
-  const setIcon = async (repoIcon: RepoIcon | null): Promise<boolean> =>
-    (await updateRepo(repo.id, { repoIcon })) !== false
+  const setIcon = (repoIcon: RepoIcon | null) => updateRepo(repo.id, { repoIcon })
   const setBadgeColor = (badgeColor: string) => updateRepo(repo.id, { badgeColor })
 
   return (
@@ -97,11 +90,7 @@ export function RepositoryIconPicker({
           variant="outline"
           size="sm"
           className="gap-2"
-          onClick={() => {
-            // Reset also cancels a pending upload when the saved icon is already the default.
-            setResetRevision((revision) => revision + 1)
-            actions.resetToDefault()
-          }}
+          onClick={actions.resetToDefault}
         >
           <RotateCcw className="size-3.5" />
           {t('auto.components.settings.RepositoryIconPicker.549d126081', 'Reset')}
@@ -111,8 +100,6 @@ export function RepositoryIconPicker({
       <RepositoryIconColorSection badgeColor={repo.badgeColor} onBadgeColorChange={setBadgeColor} />
 
       <RepositoryIconTabs
-        key={repoMarkKey(repo)}
-        iconRevision={`${resetRevision}:${repoIconChoiceKey(repo.repoIcon)}`}
         initialTab={initialTab}
         lettersPanel={<LettersPanel repo={repo} color={appearance.color} onSetIcon={setIcon} />}
         selectedLucideName={selectedLucideName}
