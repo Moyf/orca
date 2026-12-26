@@ -42,9 +42,11 @@ import type { HostMarkAppearance } from '../../../../../../shared/execution-host
 import {
   getWslHostRowDetail,
   getWslHostRowHealth,
+  isUnansweredRuntimeHostEntry,
+  wslHostStatusForDisplay,
   getWslHostRowServerFilesMissingDetail,
   getWslHostRowTurnedOffDetail
-} from '../../host-admission/wsl/wsl-host-row-status'
+} from '@/runtime/hosts/wsl/wsl-host-row-status'
 
 export type SidebarHostOption = {
   id: ExecutionHostId
@@ -168,7 +170,12 @@ export function buildSidebarHostOptions(
         }
       }
       const wsl = wslDistroByHostId.get(host.id)
-      const status = wsl ? args.wslHostStatuses?.[wsl.environmentId] : undefined
+      const status = wsl
+        ? wslHostStatusForDisplay(
+            args.wslHostStatuses?.[wsl.environmentId],
+            isUnansweredRuntimeHostEntry(args.runtimeStatusByEnvironmentId?.get(wsl.environmentId))
+          )
+        : undefined
       return {
         ...host,
         sidebarAppearance,

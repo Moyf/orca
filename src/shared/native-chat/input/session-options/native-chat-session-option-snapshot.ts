@@ -3,7 +3,6 @@ import { unlistedModelLabel } from '../../../agent-session/options/model-catalog
 import { classifyAgentModels } from '../../../agent-session/options/model-catalog/legacy-agent-models'
 import type {
   AgentSessionOptionCatalog,
-  CatalogMidSessionApply,
   CatalogModel,
   CatalogOption
 } from '../../../agent-session/options/catalog-providers/agent-session-option-catalog-types'
@@ -14,15 +13,22 @@ import type {
   SessionOptionSelectChoice,
   SessionOptionValueSource
 } from '../native-chat-session-options'
-import {
-  isFlipOnlyMidSession,
-  type NativeChatSessionOptionRecord,
-  type TrackedNativeChatSessionOption
+import type {
+  NativeChatSessionOptionRecord,
+  TrackedNativeChatSessionOption
 } from './native-chat-session-option-state'
-import { nativeChatOptionsWithoutModel } from './native-chat-session-option-values-without-model'
+import {
+  nativeChatListlessModellessOptions,
+  nativeChatOptionsWithoutModel
+} from './native-chat-session-option-values-without-model'
 import { disambiguateModelChoiceLabels } from './native-chat-model-choice-labels'
+import {
+  actionForApply,
+  settableState,
+  type NativeChatSessionOptionMode
+} from './native-chat-session-option-policy'
 
-export type NativeChatSessionOptionMode = 'draft' | 'live'
+export type { NativeChatSessionOptionMode } from './native-chat-session-option-policy'
 
 function choiceWithCurrent(
   choices: readonly SessionOptionSelectChoice[],
@@ -34,45 +40,6 @@ function choiceWithCurrent(
     result.push({ value: current, label: current })
   }
   return result
-}
-
-function settableState(args: {
-  mode: NativeChatSessionOptionMode
-  liveTransport: NativeChatLiveOptionTransport
-  apply: { launchArgs?: unknown; composedIntoModel?: true; midSession?: CatalogMidSessionApply }
-  composedModelApply?: { midSession?: CatalogMidSessionApply }
-}): Pick<SessionOptionDescriptor, 'settable' | 'disabledReason'> {
-  if (args.mode === 'draft') {
-    return args.apply.launchArgs || args.apply.composedIntoModel
-      ? { settable: true }
-      : { settable: false, disabledReason: 'available-after-session-start' }
-  }
-  if (args.liveTransport === 'agent-session') {
-    return { settable: true }
-  }
-  if (args.apply.composedIntoModel && args.composedModelApply?.midSession?.kind === 'command') {
-    return { settable: true }
-  }
-  const midSession = args.apply.midSession
-  return midSession && midSession.kind !== 'unsupported'
-    ? { settable: true }
-    : { settable: false, disabledReason: 'set-when-session-starts' }
-}
-
-function actionForApply(
-  apply: { midSession?: CatalogMidSessionApply },
-  tracked: TrackedNativeChatSessionOption | undefined,
-  mode: NativeChatSessionOptionMode,
-  liveTransport: NativeChatLiveOptionTransport
-): SessionOptionDescriptor['action'] {
-  if (mode !== 'live' || liveTransport === 'agent-session') {
-    return undefined
-  }
-  if (apply.midSession?.kind === 'agent-picker') {
-    return { type: 'agent-picker' }
-  }
-  // Unknown flip-only options need actions; tracked baselines permit absolute On/Off controls.
-  return isFlipOnlyMidSession(apply.midSession) && !tracked ? { type: 'toggle-command' } : undefined
 }
 
 function optionDescriptor(args: {
@@ -181,7 +148,8 @@ export function withTrackedNativeChatModel(
       id: trackedId,
       label: unlistedModelLabel(record.agent, trackedId),
       description: trackedId,
-      options: []
+      // Only Muse lists no models and keeps its effort here; every other agent's unlisted id gets no options.
+      options: nativeChatListlessModellessOptions(catalog)
     }
   ]
 }
@@ -247,7 +215,7 @@ export function nativeChatSessionOptionDescriptors(args: {
       modelIsCliDefault: args.modelIsCliDefault,
       composedModelApply: catalog.modelApply
     })
-  const modelChoices = models.map(({ id, description, options }, index) => {
+  const modelChoices = models.map(({ id, description, options, hidden: outsideScope }, index) => {
     const speed = options.find(
       ({ id }) => id === 'serviceTier' || (id === 'fastMode' && !args.fastModeRestricted)
     )
@@ -262,26 +230,31 @@ export function nativeChatSessionOptionDescriptors(args: {
       label: labels[index] ?? id,
       ...(description ? { description } : {}),
       ...(legacy.has(id) ? { legacy: true as const } : {}),
-      ...(hidden.has(id) && id !== model.currentId ? { hidden: true as const } : {})
+      ...((outsideScope || hidden.has(id)) && id !== model.currentId
+        ? { hidden: true as const }
+        : {})
     }
   })
   const modelAction = actionForApply(catalog.modelApply, model.tracked, mode, liveTransport)
-  const snapshot: SessionOptionDescriptor[] = [
-    {
-      id: 'model',
-      label: modelLabel,
-      category: 'model',
-      kind: {
-        type: 'select',
-        ...(model.currentId ? { currentValue: model.currentId } : {}),
-        choices: modelChoices
-      },
-      valueSource: model.valueSource,
-      transport: liveTransport,
-      ...settableState({ mode, liveTransport, apply: catalog.modelApply }),
-      ...(modelAction ? { action: modelAction } : {})
-    }
-  ]
+  const snapshot: SessionOptionDescriptor[] =
+    models.length === 0
+      ? []
+      : [
+          {
+            id: 'model',
+            label: modelLabel,
+            category: 'model',
+            kind: {
+              type: 'select',
+              ...(model.currentId ? { currentValue: model.currentId } : {}),
+              choices: modelChoices
+            },
+            valueSource: model.valueSource,
+            transport: liveTransport,
+            ...settableState({ mode, liveTransport, apply: catalog.modelApply }),
+            ...(modelAction ? { action: modelAction } : {})
+          }
+        ]
   for (const option of args.controls) {
     const descriptor = describe(option)
     if (descriptor) {
@@ -304,9 +277,6 @@ export function buildNativeChatSessionOptionSnapshot(args: {
   liveTransport: NativeChatLiveOptionTransport
 }): SessionOptionDescriptor[] {
   const { catalog, models, record } = args
-  if (models.length === 0) {
-    return []
-  }
   const trackedModelId = typeof record.model?.value === 'string' ? record.model.value : null
   const defaultModelId = cliDefaultModelId(catalog, models, trackedModelId)
   const effectiveModelId = trackedModelId ?? defaultModelId
@@ -324,8 +294,12 @@ export function buildNativeChatSessionOptionSnapshot(args: {
     },
     controls: effectiveModelId
       ? (model?.options ?? [])
-      : // Only held values show, so a launch without an effort gets no empty Effort row.
-        nativeChatOptionsWithoutModel(catalog).filter((option) => values[option.id] !== undefined),
+      : models.length === 0
+        ? nativeChatListlessModellessOptions(catalog)
+        : // Only held values show, so a launch without an effort gets no empty Effort row.
+          nativeChatOptionsWithoutModel(catalog).filter(
+            (option) => values[option.id] !== undefined
+          ),
     values,
     modelIsCliDefault: effectiveModelId === defaultModelId
   })

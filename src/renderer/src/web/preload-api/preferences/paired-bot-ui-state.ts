@@ -8,8 +8,10 @@ type BotUiKey =
   | 'hideBotCreatedWorkspaces'
   | 'botSidebarView'
   | 'botSidebarFolders'
+  | 'botSidebarFolderMirror'
   | 'botsVisibleHostIds'
   | 'botChatFolds'
+  | 'botGroupItemsEverywhere'
   | 'botItemActivityMarks'
   | 'activityMarkSeeds'
 type BotUiState = { [K in BotUiKey]: PersistedUIState[K] }
@@ -20,8 +22,10 @@ export function pinnedBotUiState(local: PersistedUIState): BotUiState {
     hideBotCreatedWorkspaces: local.hideBotCreatedWorkspaces,
     botSidebarView: local.botSidebarView,
     botSidebarFolders: local.botSidebarFolders,
+    botSidebarFolderMirror: local.botSidebarFolderMirror,
     botsVisibleHostIds: local.botsVisibleHostIds,
     botChatFolds: local.botChatFolds,
+    botGroupItemsEverywhere: local.botGroupItemsEverywhere,
     botItemActivityMarks: local.botItemActivityMarks,
     activityMarkSeeds: local.activityMarkSeeds
   }

@@ -1,11 +1,14 @@
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { getDefaultPersistedState } from '../../../shared/orca-profiles/constants'
 import type { Repo } from '../../../shared/repository/repo-types'
 import { composeWorktreeHostIdentity } from '../../../shared/worktree/host-qualified-identity'
 import type { WorktreeMeta } from '../../../shared/worktree/meta-types'
+import { loadNoWslMoves } from '../__fixtures__/wsl-mover/wsl-moved-chat-record-seeding'
+import { markWslMovedChatRecordUnreadable } from '../moving-wsl-projects/desktop-state/wsl-moved-chat-record-lookup'
 import {
+  findDeletedStaleWorktreeMeta,
   removeStillStaleWorktreeMeta,
   type StaleWorktreeMetaCandidate,
   WORKTREE_META_GC_GRACE_MS
@@ -30,22 +33,21 @@ function idleMeta(): WorktreeMeta {
 
 describe('removeStillStaleWorktreeMeta', () => {
   it('drops the metadata and identity aliases of every removed row', () => {
-    const workspace = join(tmpdir(), 'workspace')
     const repo: Repo = {
       id: 'r1',
-      path: join(workspace, 'repo'),
+      path: '/workspace/repo',
       displayName: 'repo',
       badgeColor: '#000',
       addedAt: 0
     }
-    const state = getDefaultPersistedState(join(tmpdir(), 'home', 'test'))
+    const state = getDefaultPersistedState('/home/test')
     state.repos = [repo]
     state.worktreeIdentityAliases = {}
     state.worktreeMetaByIdentity = {}
-    const keptKey = `r1::${join(workspace, 'kept')}`
+    const keptKey = 'r1::/workspace/kept'
     const rows = [
-      { key: `r1::${join(workspace, 'gone-a')}`, id: 'id-a' },
-      { key: `r1::${join(workspace, 'gone-b')}`, id: 'id-b' },
+      { key: 'r1::/workspace/gone-a', id: 'id-a' },
+      { key: 'r1::/workspace/gone-b', id: 'id-b' },
       { key: keptKey, id: 'id-kept' }
     ]
     const deleted: StaleWorktreeMetaCandidate[] = []
@@ -60,8 +62,8 @@ describe('removeStillStaleWorktreeMeta', () => {
     }
 
     expect(removeStillStaleWorktreeMeta(state, deleted, NOW)).toEqual([
-      `r1::${join(workspace, 'gone-a')}`,
-      `r1::${join(workspace, 'gone-b')}`
+      'r1::/workspace/gone-a',
+      'r1::/workspace/gone-b'
     ])
 
     expect(Object.keys(state.worktreeMeta)).toEqual([keptKey])
@@ -69,5 +71,31 @@ describe('removeStillStaleWorktreeMeta', () => {
       composeWorktreeHostIdentity('local', keptKey)
     ])
     expect(Object.keys(state.worktreeMetaByIdentity)).toEqual(['id-kept'])
+  })
+})
+
+describe('findDeletedStaleWorktreeMeta and moved WSL repos', () => {
+  const cleanups: (() => void)[] = []
+  afterEach(() => {
+    for (const cleanup of cleanups.splice(0).toReversed()) {
+      cleanup()
+    }
+    vi.restoreAllMocks()
+  })
+  // A row-less moved repo's checkout behind a drive unmapped since reads as a missing folder.
+  const missing = join(tmpdir(), `orca-gc-unmapped-${process.pid}-${Date.now()}`)
+  const orphanState = (repoId: string) => {
+    const state = getDefaultPersistedState('/home/test')
+    state.worktreeMeta[`${repoId}::${missing}`] = idleMeta()
+    return state
+  }
+
+  it('keeps row-less checkout metadata while the moved-chat record is unreadable', async () => {
+    cleanups.push(loadNoWslMoves())
+    expect(await findDeletedStaleWorktreeMeta(orphanState('other'), NOW)).toHaveLength(1)
+
+    markWslMovedChatRecordUnreadable()
+
+    expect(await findDeletedStaleWorktreeMeta(orphanState('other'), NOW)).toEqual([])
   })
 })
