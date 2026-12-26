@@ -1,0 +1,107 @@
+name: AllFeats 323 Windows release
+on:
+  push:
+    branches: ['verify/af-323-win-1']
+
+permissions:
+  contents: read
+
+jobs:
+  build-win:
+    if: github.repository == 'Moyf/orca' && github.ref == 'refs/heads/verify/af-323-win-1'
+    runs-on: windows-2022
+    timeout-minutes: 240
+    env:
+      ORCA_BACKGROUND_LAUNCH: '1'
+      ORCA_BUILD_COMMIT: 1be4ef2e588ad90335a72b0f4b593dee6c51bce0
+      ORCA_LOCAL_BUILD_VERSION: '1.4.323'
+      BASE: d0ea8932dcc60124d16507afa9c7b3b31a541d27
+      CANDIDATE: 1be4ef2e588ad90335a72b0f4b593dee6c51bce0
+      EXPECTED_TREE: 0c1737f325dee7031b9a9d93fa8c54161fac4570
+    steps:
+      - name: Configure checkout on Windows
+        run: |
+          git config --global core.longpaths true
+          git config --global core.autocrlf false
+      - uses: actions/checkout@v6
+        with:
+          ref: 1be4ef2e588ad90335a72b0f4b593dee6c51bce0
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Verify candidate identity and parents
+        shell: bash
+        run: |
+          set -euo pipefail
+          git show -s --format='%H %T %P %s' HEAD
+          test "$(git rev-parse HEAD)" = "$CANDIDATE"
+          test "$(git rev-parse HEAD^{tree})" = "$EXPECTED_TREE"
+          test "$(git show -s --format=%P HEAD)" = "70282c2965f815c85f445227630e0795f34d92f6 $BASE"
+          git merge-base --is-ancestor "$BASE" HEAD
+          git merge-base --is-ancestor "4ef129bdc95b7ed84f0317617cdece00b9a7baed" HEAD
+          test -z "$(git ls-files '.github/workflows/dec26-*.yml')"
+      - uses: ./.github/actions/setup-pnpm
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '24'
+          package-manager-cache: false
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6
+        with:
+          bun-version-file: config/.bun-version
+      - name: Install pinned root dependencies
+        shell: bash
+        run: |
+          set -euo pipefail
+          node --version
+          pnpm --version
+          bun --version
+          test "$(node -p 'process.versions.node.split(".")[0]')" = 24
+          test "$(pnpm --version)" = 12.18.0
+          test "$(bun --version)" = 1.5.0
+          pnpm install --frozen-lockfile
+      - uses: ./.github/actions/install-mobile-dependencies
+      - name: Build Windows release
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(node -p "require('./package.json').version")" = 1.4.323
+          test "$(git rev-parse HEAD)" = "$ORCA_BUILD_COMMIT"
+          git diff --quiet HEAD --
+          pnpm build:release
+          node config/scripts/native-build/node-addons/ensure-native-runtime.mjs --runtime=electron
+          pnpm exec electron-builder --config config/electron-builder.config.cjs --win --publish never
+          cd dist
+          for f in orca-windows-setup.exe orca-windows-setup.exe.blockmap latest.yml; do test -s "$f"; done
+          grep -F '1.4.323' latest.yml
+          grep -F "$(openssl dgst -sha512 -binary orca-windows-setup.exe | openssl base64 -A)" latest.yml
+          sha256sum orca-windows-setup.exe
+      - uses: actions/upload-artifact@v4
+        with:
+          name: allfeats-win
+          path: |
+            dist/orca-windows-setup.exe
+            dist/orca-windows-setup.exe.blockmap
+            dist/latest.yml
+          if-no-files-found: error
+  release:
+    needs: build-win
+    runs-on: windows-2022
+    permissions:
+      contents: write
+      actions: read
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: allfeats-win
+          path: release
+      - name: Publish verified candidate only
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SHA: 1be4ef2e588ad90335a72b0f4b593dee6c51bce0
+          TAG: allfeats-v1.4.323
+        run: |
+          set -euo pipefail
+          test "$(gh api repos/Moyf/orca/branches/all-feats --jq .commit.sha)" = "$SHA"
+          test "$(gh api repos/Moyf/orca/git/commits/$SHA --jq .tree.sha)" = 0c1737f325dee7031b9a9d93fa8c54161fac4570
+          test "$(gh api repos/Moyf/orca/git/matching-refs/tags/$TAG --jq length)" = 0
+          gh release create "$TAG" release/orca-windows-setup.exe release/orca-windows-setup.exe.blockmap release/latest.yml --repo Moyf/orca --target "$SHA" --title "Orca AllFeats $TAG" --notes "Windows x64 unsigned personal build of all-feats @ $SHA. Includes Fast model presets and nested Bot folders."
