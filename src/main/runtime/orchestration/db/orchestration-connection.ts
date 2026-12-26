@@ -41,8 +41,6 @@ export abstract class OrchestrationConnection {
   workerStatusListener: DispatchRowNotice | undefined
   /** Set by a crew-notified mutation while it runs, to learn which Dispatches it wrote. */
   crewDispatchNotice: ((dispatchId: string | null, change: DispatchRowChange) => void) | undefined
-  /** During reset, collect the deleted rows’ creators before their dispatch ids become unreadable. */
-  resetCreators?: Set<string>
   /** Told of the creating chat session whenever one of its Dispatches or workers is written. */
   sessionWorkersListener: ((sessionId: string) => void) | undefined
   /** Told when a paired server's answer for these Dispatches' workers changed; no row was written. */
@@ -106,8 +104,7 @@ export abstract class OrchestrationConnection {
       },
       () => {
         this.armedAutoReleasePaneIdentities = null
-      },
-      (sessionId) => this.resetCreators?.add(sessionId)
+      }
     )
   }
 
