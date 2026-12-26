@@ -5,7 +5,7 @@ import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { BrowserWindow, Display } from 'electron'
 import { getDefaultSettings, getDefaultUIState } from '../../shared/orca-profiles/constants'
-import { DEFAULT_BOT_SIDEBAR_VIEW } from '../../shared/bots/bot-sidebar-view'
+import { DEFAULT_BOT_SIDEBAR_VIEW } from '../../shared/bots/sidebar/bot-sidebar-view'
 import type { PersistedUIState } from '../../shared/orca-profiles/persisted-ui-state-types'
 import { MAIN_WINDOW_KEY } from '../../shared/window-ownership/window-claims'
 import type { Store } from '../persistence/loading-store/store'
@@ -72,7 +72,7 @@ vi.mock('../menu/app-menu-rebuild-scheduler', () => ({
 
 import { browserSiteDisplayController } from '../browser/site-settings/display/browser-site-display-controller'
 import { configureBrowserSiteDisplayStore } from '../browser/site-settings/display/browser-site-display-store'
-import { installStatusBarUsagePolicySync } from '../providers/accounts/provider-account-services'
+import { installStatusBarUsagePolicySync } from '../providers/accounts/status-bar-usage-policy-sync'
 import {
   registerAppWindow,
   resetAppWindowRegistryForTests,
@@ -291,6 +291,7 @@ describe('multi-window per-window UI state isolation and restore', () => {
         hideSleepingBots: true,
         compactRows: true,
         hideBotChats: false,
+        workerDisplay: DEFAULT_BOT_SIDEBAR_VIEW.workerDisplay,
         hideSleepingWorkers: true
       }
     },
@@ -357,6 +358,7 @@ describe('multi-window per-window UI state isolation and restore', () => {
         hideSleepingBots: false,
         hideSharedBots: false,
         hidePoppedOutBots: false,
+        workerDisplay: DEFAULT_BOT_SIDEBAR_VIEW.workerDisplay,
         hideSleepingWorkers: true
       }
     })
@@ -385,6 +387,7 @@ describe('multi-window per-window UI state isolation and restore', () => {
       ...DEFAULT_BOT_SIDEBAR_VIEW,
       sortBy: 'recent',
       hidePausedBots: true,
+      workerDisplay: DEFAULT_BOT_SIDEBAR_VIEW.workerDisplay,
       hideSleepingWorkers: true
     })
 
@@ -417,6 +420,7 @@ describe('multi-window per-window UI state isolation and restore', () => {
         hidePoppedOutBots: false,
         compactRows: true,
         hideBotChats: false,
+        workerDisplay: DEFAULT_BOT_SIDEBAR_VIEW.workerDisplay,
         hideSleepingWorkers: false
       },
       botsVisibleHostIds: ['local']
@@ -465,6 +469,7 @@ describe('multi-window per-window UI state isolation and restore', () => {
       hidePoppedOutBots: false,
       compactRows: true,
       hideBotChats: false,
+      workerDisplay: DEFAULT_BOT_SIDEBAR_VIEW.workerDisplay,
       hideSleepingWorkers: false
     })
     expect(bPush.botsVisibleHostIds).toEqual(['local'])
