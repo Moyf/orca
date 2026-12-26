@@ -1,0 +1,105 @@
+name: AllFeats 323 diagnostics compare7
+on:
+  push:
+    branches: ['verify/dec26-af-compare7']
+
+permissions:
+  contents: read
+
+jobs:
+  full:
+    if: github.repository == 'Moyf/orca' && github.ref == 'refs/heads/verify/dec26-af-compare7'
+    runs-on: windows-2022
+    timeout-minutes: 240
+    env:
+      ORCA_BACKGROUND_LAUNCH: '1'
+      BASE: d0ea8932dcc60124d16507afa9c7b3b31a541d27
+      CANDIDATE: 1be4ef2e588ad90335a72b0f4b593dee6c51bce0
+      EXPECTED_TREE: 0c1737f325dee7031b9a9d93fa8c54161fac4570
+    steps:
+      - name: Configure checkout on Windows
+        run: |
+          git config --global core.longpaths true
+          git config --global core.autocrlf false
+      - uses: actions/checkout@v6
+        with:
+          ref: 1be4ef2e588ad90335a72b0f4b593dee6c51bce0
+          fetch-depth: 2
+          persist-credentials: false
+      - name: Verify candidate identity and parents
+        shell: bash
+        run: |
+          set -euo pipefail
+          git show -s --format='%H %T %P %s' HEAD
+          test "$(git rev-parse HEAD)" = "$CANDIDATE"
+          test "$(git rev-parse HEAD^{tree})" = "$EXPECTED_TREE"
+          git merge-base --is-ancestor "$BASE" HEAD
+      - uses: ./.github/actions/setup-pnpm
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '24'
+          package-manager-cache: false
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6
+        with:
+          bun-version-file: config/.bun-version
+      - name: Install pinned root dependencies
+        shell: bash
+        run: |
+          set -euo pipefail
+          node --version
+          pnpm --version
+          bun --version
+          test "$(node -p 'process.versions.node.split(".")[0]')" = 24
+          test "$(pnpm --version)" = 12.18.0
+          test "$(bun --version)" = 1.5.0
+          pnpm install --frozen-lockfile
+      - uses: ./.github/actions/install-mobile-dependencies
+
+      - name: Check integration on Windows
+        shell: bash
+        run: |
+          set -euo pipefail
+          dest="$RUNNER_TEMP/reports"
+          mkdir -p "$dest"
+          git diff --quiet HEAD --
+          upstream="$RUNNER_TEMP/upstream323"
+          git worktree add --detach "$upstream" "$BASE"
+          (cd "$upstream"; pnpm install --frozen-lockfile)
+          file=src/main/bots/team-share/teammate-own-workspace-writes.test.ts
+          git diff --exit-code "$BASE" HEAD -- "$file"
+          for side in upstream allfeats; do
+            (
+              if [ "$side" = upstream ]; then cd "$upstream"; fi
+              git show -s --format='%H %T' HEAD
+              node --input-type=module <<'JS'
+          import fs from 'node:fs'
+          const team='src/main/bots/team-share/'
+          const marks=(file,items)=>{
+            let s=fs.readFileSync(file,'utf8')
+            for(const [id,part] of Object.entries(items)){
+              const i=s.indexOf('\n  '+part)
+              if(i<0){console.info('missing marker',id); continue}
+              s=s.slice(0,i)+'\n  console.info("AF251 '+id+'",Date.now())'+s.slice(i)
+            }
+            fs.writeFileSync(file,s)
+          }
+          marks(team+'teammate-own-workspace-writes.test.ts',{start:'const r = await rig()',owner:"const ownersTerminal = await openTerminal(",ownerReady:'const opened = await before',mate:"const terminal = await openTerminal(",save:'const saved = r.profile',reload:'const fresh = await rig(',reloaded:'startTerminalsOnTheHost(fresh)',refresh:"await fresh.runtime['refreshPtyWorktreeRecordsWithControllerInventory']",assertions:"expect(fresh.runtime['ptysById']",list:'const listed = Listed.parse(',split:"await fresh.call('mate-desk', 'terminal.split'",end:'const split = ['})
+          marks(team+'teammate-tabs.test-support.ts',{modules:'await loadTeammateRigModules()',configured:'const opened =',settle:'await teammateHomeFirstSettled()'})
+          marks('src/main/runtime/agent-session/lifecycle/structured-agent-session-tab-authority.test-support.ts',{seed:'await seedTestAgentSessionRecordStore',flush:'await profile.flushPendingOrThrowAsync',slot:'await openTestAgentSessionRecordStoreSlot',store:'const store = await runtime.openAgentSessionRecordStore()',assembly:'await runtime.ensureStructuredAgentSessionHost()',reopen:'const fresh = await openAuthorityRuntime(',remove:'await removeTree(root)'})
+          JS
+          canonical="$(node -e 'const fs=require("node:fs"),p=require("node:path");const dir=fs.mkdtempSync(p.join(process.env.RUNNER_TEMP,"af323-"));process.stdout.write(fs.realpathSync.native(dir))')"
+          export TEMP="$canonical" TMP="$canonical" TMPDIR="$canonical" AF_TEMP_ROOT="$canonical"
+              rc=0
+              pnpm test "$file" --maxWorkers=1 > "$RUNNER_TEMP/$side.raw" 2>&1 || rc=$?
+              echo "$side exit=$rc" | tee "$dest/$side.txt"
+              node -e 'const s=require("node:util").stripVTControlCharacters(require("node:fs").readFileSync(process.argv[1],"utf8"));for(const l of s.split(/\r?\n/))if(/AF251 |Test Files|^\s*(Tests |Duration |FAIL |Error: Test timed out|TestTimeoutError|AssertionError)|teammate-own-workspace-writes\.test\.ts[: ]|brings a teammate/.test(l)) console.log(l.slice(0,175))' "$RUNNER_TEMP/$side.raw" | tee -a "$dest/$side.txt"
+              echo "$rc" > "$dest/$side.exit"
+            )
+          done
+          test "$(cat "$dest/upstream.exit")" = 0 && test "$(cat "$dest/allfeats.exit")" = 0
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: integration-checks
+          path: ${{ runner.temp }}/reports/
+          retention-days: 3
