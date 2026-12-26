@@ -26,6 +26,8 @@ type RepositoryIconTabsProps = {
   lettersPanel: React.ReactNode
   /** Changes when the project's icon was changed outside the image input, invalidating its upload. */
   iconRevision: string
+  choiceRevision: React.RefObject<number>
+  onImage: (repoIcon: RepoIcon) => Promise<boolean>
   selectedLucideName: string | null
   selectedEmoji: string
   loadingGitHub: boolean
@@ -37,6 +39,8 @@ export function RepositoryIconTabs({
   initialTab,
   lettersPanel,
   iconRevision,
+  choiceRevision,
+  onImage,
   selectedLucideName,
   selectedEmoji,
   loadingGitHub,
@@ -44,6 +48,8 @@ export function RepositoryIconTabs({
   onUseGitHubAvatar
 }: RepositoryIconTabsProps): React.JSX.Element {
   const t = useTranslate()
+  const [tab, setTab] = useState<string>(initialTab)
+  const avatarActive = tab === 'avatar'
   const [website, setWebsite] = useState('')
   const [invalidWebsite, setInvalidWebsite] = useState(false)
   const websiteField = useFieldError(
@@ -57,7 +63,7 @@ export function RepositoryIconTabs({
   }
 
   return (
-    <Tabs defaultValue={initialTab} data-project-icon-paste="">
+    <Tabs value={tab} onValueChange={setTab} data-project-icon-paste="">
       <TabsList variant="line" className="h-8">
         <TabsTrigger value="letters" className="h-7">
           {t('auto.components.repo.ProjectPeek.styleLetters', 'Letters')}
@@ -75,7 +81,8 @@ export function RepositoryIconTabs({
 
       <TabsContent value="letters">{lettersPanel}</TabsContent>
 
-      <TabsContent value="avatar" className="space-y-3">
+      {/* Switching tabs must not discard an in-flight image conversion. */}
+      <TabsContent value="avatar" forceMount hidden={!avatarActive} className="space-y-3">
         <Button
           type="button"
           variant="default"
@@ -92,7 +99,12 @@ export function RepositoryIconTabs({
             "Used by default — GitHub always provides one, even when the owner hasn't set a custom image."
           )}
         </p>
-        <RepositoryIconImageInput iconRevision={iconRevision} onImage={onSetIcon} />
+        <RepositoryIconImageInput
+          disabled={!avatarActive}
+          iconRevision={iconRevision}
+          choiceRevision={choiceRevision}
+          onImage={onImage}
+        />
         <div className="flex gap-2">
           <Input
             {...websiteField.props}
