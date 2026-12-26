@@ -3,8 +3,7 @@ import type { ExplicitPaletteSelection } from '../selection/palette-enter-action
 import type { PaletteSettingsState } from './palette-settings-load'
 import type { WorktreePaletteRequestGuard } from '@/lib/workspace/search/worktrees/worktree-palette-create-action'
 import { prepareCmdJMiddleQuery } from '@/components/cmd-j/palette-results'
-import type { PaletteFilterSelection } from '@/components/cmd-j/palette-filter'
-import { readWorktreeJumpPaletteOpeningFilter } from '@/components/cmd-j/palette-opening-filter'
+import { EMPTY_PALETTE_FILTER, type PaletteFilterState } from '@/components/cmd-j/palette-filter'
 import { useAppStoreFields, useAppStoreKey } from '@/store/use-app-store-keys'
 import { parseCmdJTaskSourceUrl } from '@/lib/workspace/search/worktrees/worktree-palette-task-url-match'
 import { isTaskIntegrationVisible } from '../../../../../shared/work-items/task-providers'
@@ -71,9 +70,7 @@ export function useWorktreeJumpPaletteLocalState({
   const latestQueryRef = useRef('')
   const autoSelectedItemIdRef = useRef<string | null>(null)
   const explicitSelectionRef = useRef<ExplicitPaletteSelection | null>(null)
-  const [filterSelection, setFilter] = useState<PaletteFilterSelection>(
-    readWorktreeJumpPaletteOpeningFilter
-  )
+  const [filterSelection, setFilter] = useState<PaletteFilterState>(EMPTY_PALETTE_FILTER)
   const [dialogElement, setDialogElement] = useState<HTMLElement | null>(null)
   const previousWorktreeIdRef = useRef<string | null>(null)
   const previousActiveTabTypeRef = useRef<WorkspaceVisibleTabType>('terminal')
@@ -100,7 +97,7 @@ export function useWorktreeJumpPaletteLocalState({
       setExpandedSectionCaps({})
       setQuery(seededQuery)
       setSelectedItemId('')
-      setFilter(readWorktreeJumpPaletteOpeningFilter())
+      setFilter(EMPTY_PALETTE_FILTER)
       setScope('all')
       setScopeHeldQuery('')
     }

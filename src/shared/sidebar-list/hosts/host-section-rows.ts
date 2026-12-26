@@ -19,7 +19,7 @@ import { summarizeHostRows } from './host-section-workspace-count'
 import { localizeProjectHeader, localizeRowsToHost } from './project-header-localization'
 
 export type { HostHeaderRow, HostSectionOption, HostSectionRow } from './host-section-row-types'
-function getRowHostId(row: Row, defaultHostId: ExecutionHostId): ExecutionHostId | null {
+export function getRowHostId(row: Row, defaultHostId: ExecutionHostId): ExecutionHostId | null {
   switch (row.type) {
     case 'item':
       return getWorktreeExecutionHostId(row.worktree, row.repo, defaultHostId)
