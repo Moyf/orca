@@ -1,4 +1,4 @@
-import { canShowRightSidebarForView } from '@/components/right-sidebar/visibility/right-sidebar-visibility'
+import { canShowRightSidebarForView } from '../../../store/slices/right-sidebar/right-sidebar-visibility'
 import type { ActivePluginCommand } from '@/store/plugins/catalog/plugin-contribution-catalog'
 import type { AppState } from '@/store/types'
 

@@ -1,3 +1,4 @@
+import { missingText } from './bot-group-pick-copy'
 import { botErrorText } from './bot-presentation'
 import { suggestGroupName, missingText } from './bot-group-dialog-text'
 export { suggestGroupName } from './bot-group-dialog-text'
@@ -8,8 +9,8 @@ import {
   groupDialogLayout,
   useBotDialogNameRef,
   type BotDialogDismissRef
-} from './bot-dialog-layout'
-import { useImperativeHandle, useMemo, useState } from 'react'
+} from './create/bot-dialog-layout'
+import { useImperativeHandle, useRef, useMemo, useState } from 'react'
 import { Button } from '@/components/ui/button'
 import {
   Dialog,
@@ -22,15 +23,22 @@ import {
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { useBots } from '@/lib/bot-catalog'
+import { publishCreatedBotGroup } from '@/lib/bot-group-catalog-snapshot'
 import { refreshBotGroups } from '@/lib/bot-group-list'
-import { openCreatedBotGroup } from './bot-create-open'
+import { openCreatedBotGroup } from './create/bot-create-open'
 import type { BotGroup } from '../../../../shared/bots/bot-group'
 import type { Bot } from '../../../../shared/bot-types'
 import { LOCAL_EXECUTION_HOST_ID } from '../../../../shared/execution-host/execution-host'
 import { BotGroupMemberHostGroup, BotGroupMemberRow } from './BotGroupMemberRow'
-import { useBotPurposes } from './use-bot-purposes'
-import { BotNameSuggestion, takeSuggestionOnTab } from './BotNameSuggestion'
-import { BotPickFilter, BotPickRows, FILTER_FROM, filterByName } from './BotPickList'
+import { useBotPurposes } from './create/use-bot-purposes'
+import { BotNameSuggestion, takeSuggestionOnTab } from './create/BotNameSuggestion'
+import {
+  BotPickNoMatches,
+  BotPickFilter,
+  BotPickRows,
+  FILTER_FROM,
+  filterByName
+} from './BotPickList'
 import { BotGroupFaceCluster } from './BotGroupFaceCluster'
 import {
   blocksPick,
@@ -85,6 +93,7 @@ export function BotGroupMembersDialog({
   const [name, setName] = useState(group?.name ?? '')
   // In pick order, by host-qualified key: the picture and the suggested name follow it.
   const [selected, setSelected] = useState<string[]>(savedKeys)
+  const filterRef = useRef<HTMLInputElement>(null)
   const [query, setQuery] = useState('')
   const [filterUsed, setFilterUsed] = useState(false)
   const [popped, setPopped] = useState<string | null>(null)
@@ -197,6 +206,7 @@ export function BotGroupMembersDialog({
       await refreshBotGroups()
       onClose()
       if (!group) {
+        publishCreatedBotGroup(saved)
         openCreatedBotGroup(saved)
       }
     } catch (error) {
@@ -305,6 +315,7 @@ export function BotGroupMembersDialog({
           </div>
           {showFilter ? (
             <BotPickFilter
+              inputRef={filterRef}
               value={query}
               onChange={setQuery}
               onFocus={group ? undefined : () => setFilterUsed(true)}
@@ -313,14 +324,8 @@ export function BotGroupMembersDialog({
           ) : null}
         </div>
         <BotPickRows role="group" labelledBy="bot-group-members" compact={!group}>
-          {!group && showFilter ? (
-            <p
-              role="status"
-              aria-atomic="true"
-              className={noMatches ? 'px-2 py-1.5 text-xs text-muted-foreground' : 'sr-only'}
-            >
-              {noMatches ? t('bots.search.noMatches', 'No matches') : null}
-            </p>
+          {showFilter && noMatches ? (
+            <BotPickNoMatches filterRef={filterRef} onChange={setQuery} />
           ) : null}
           {shownByHost
             ? [...shownByHost].map(([hostId, bots]) => (

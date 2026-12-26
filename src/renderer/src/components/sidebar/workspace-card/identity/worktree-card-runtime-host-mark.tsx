@@ -20,7 +20,10 @@ import {
   parseExecutionHostId,
   type ExecutionHostId
 } from '../../../../../../shared/execution-host/execution-host'
-import { useRuntimeHostStatusSelector } from '@/store/slices/runtime-status/views/use-runtime-status-view'
+import {
+  useRuntimeHostConfirmedConnected,
+  useRuntimeHostStatusSelector
+} from '@/store/slices/runtime-status/views/use-runtime-status-view'
 
 /** The mark's state: `disconnected` is the card's own verdict; #54432 splits off a never-dialed host. */
 export function useRuntimeHostMarkState(
@@ -112,20 +115,27 @@ export function WorktreeCardRuntimeHostMark({
   disconnected,
   hostLabel,
   mark,
+  hideWhenConnected = false,
   className
 }: {
   hostId: ExecutionHostId | null
   disconnected: boolean
   hostLabel: string | null
   mark?: HostMarkAppearance
+  hideWhenConnected?: boolean
   className?: string
-}): React.JSX.Element {
+}): React.JSX.Element | null {
   const t = useTranslate()
   const host = hostId ? parseExecutionHostId(hostId) : null
-  const state = useRuntimeHostMarkState(
-    host?.kind === 'runtime' ? host.environmentId : null,
-    disconnected
+  const environmentId = host?.kind === 'runtime' ? host.environmentId : null
+  const state = useRuntimeHostMarkState(environmentId, disconnected)
+  // The mark state folds checking, reconnecting and unavailable into 'connected'; only a confirmed connection hides it.
+  const confirmedConnected = useRuntimeHostConfirmedConnected(
+    hideWhenConnected ? environmentId : null
   )
+  if (hideWhenConnected && state === 'connected' && confirmedConnected) {
+    return null
+  }
   return (
     <Tooltip>
       <TooltipTrigger asChild>

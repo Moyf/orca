@@ -52,11 +52,10 @@ export function AgentLaunchPickerPane(
     open: true,
     discardOnUnmount: browsing
   })
-  // A model write can settle with a different effort. Edit from the same selection the composer shows.
+  // Show and edit the selection the composer shows; it already carries an in-flight pick.
   const settled =
     props.variant === 'switcher' &&
     current &&
-    !props.optionWriteInFlight &&
     !props.disabled &&
     selected?.choices.model === setup.draft.choices.model
       ? selected
@@ -162,7 +161,6 @@ export function AgentLaunchPickerPane(
       <AgentLaunchSetupPanel
         favorites={favorites}
         {...{ entry, browseOnTab: props.browseOnTab, browsing }}
-        mode="select"
         draft={settled ?? setup.draft}
         getDraft={getEditDraft}
         disabled={props.disabled}

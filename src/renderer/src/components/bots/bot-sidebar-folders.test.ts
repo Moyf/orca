@@ -310,3 +310,37 @@ it('keeps automatic membership separate from persisted folder and group placemen
     'local/room': 'local/parent'
   })
 })
+
+it('keeps nested folders and group links while moving a folder across a loose bot', () => {
+  const layout = readFolderLayout(
+    JSON.stringify({
+      folders: [
+        { id: 'a', name: 'A', keys: [] },
+        { id: 'b', name: 'B', parentId: 'a', keys: ['local/parent'] },
+        { id: 'c', name: 'C', keys: [] }
+      ],
+      groupParents: { 'local/child': 'local/parent' }
+    })
+  )
+  const moved = reorderFolder(layout, 'folder:a', 'local/bot', true, ['local/bot'])
+  const saved = readFolderLayout(JSON.stringify(moved))
+  const rows = arrangeFolders(
+    [
+      { id: 'local/bot', kind: 'bot' },
+      { id: 'local/parent', kind: 'group' },
+      { id: 'local/child', kind: 'group' }
+    ],
+    saved,
+    true
+  )
+  expect(rows.rootIds).toEqual(['folder:c', 'local/bot', 'folder:a'])
+  expect(rows.rows.map((r) => r.id)).toEqual([
+    'folder:c',
+    'local/bot',
+    'folder:a',
+    'folder:b',
+    'local/parent',
+    'local/child'
+  ])
+  expect(rows.depths.get('local/child')).toBe(3)
+})
