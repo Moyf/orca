@@ -3,7 +3,7 @@ import { runtimeEnvironmentIdOrLocalUnlessTwin } from '@/lib/workspace/ownership
 import type { BrowserWorkspace } from '../../../../../shared/browser/workspaces/browser-workspace-types'
 import { getBrowserPageRuntimeEnvironmentId } from '../../../../../shared/browser/browser-page-runtime-owner'
 import { getBrowserPagesForWorkspace } from '../../browser-pane/assemble-chrome/browser-pane-page-selection'
-import { getLiveBrowserUrl } from '../../browser-pane/describe-page/live-browser-url-registry'
+import { getLiveBrowserUrl } from '@/lib/browser/navigation/live-browser-url-registry'
 import {
   getOpenableExternalUrl,
   getRemoteRoutedOpenableExternalUrl,
@@ -24,6 +24,9 @@ export function useOpenableBrowserTabUrl(tab: BrowserWorkspace): {
 } {
   // A server-hosted page browses through that server, whose loopback this desktop cannot reach.
   const serverHosted = useAppStore((s) => {
+    if (tab.clientHost?.desktopOnly) {
+      return false
+    }
     const pages = getBrowserPagesForWorkspace(s.browserPagesByWorkspace, tab.id)
     const page = pages.find((candidate) => candidate.id === tab.activePageId) ?? pages[0]
     return Boolean(
