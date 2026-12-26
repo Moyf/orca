@@ -1,0 +1,88 @@
+name: AllFeats 323 diagnostics scan6
+on:
+  push:
+    branches: ['verify/dec26-af-scan6']
+
+permissions:
+  contents: read
+
+jobs:
+  full:
+    if: github.repository == 'Moyf/orca' && github.ref == 'refs/heads/verify/dec26-af-scan6'
+    runs-on: windows-2022
+    timeout-minutes: 240
+    env:
+      ORCA_BACKGROUND_LAUNCH: '1'
+      BASE: d0ea8932dcc60124d16507afa9c7b3b31a541d27
+      CANDIDATE: 4c0f53a704ee733eafcb7b9beb59eb1b7c5ef79c
+      EXPECTED_TREE: 9c3cc27836eaa5144bc412a72617de550e9dabb2
+    steps:
+      - name: Configure checkout on Windows
+        run: |
+          git config --global core.longpaths true
+          git config --global core.autocrlf false
+      - uses: actions/checkout@v6
+        with:
+          ref: 4c0f53a704ee733eafcb7b9beb59eb1b7c5ef79c
+          fetch-depth: 2
+          persist-credentials: false
+      - name: Verify candidate identity and parents
+        shell: bash
+        run: |
+          set -euo pipefail
+          git show -s --format='%H %T %P %s' HEAD
+          test "$(git rev-parse HEAD)" = "$CANDIDATE"
+          test "$(git rev-parse HEAD^{tree})" = "$EXPECTED_TREE"
+          git merge-base --is-ancestor "$BASE" HEAD
+      - uses: ./.github/actions/setup-pnpm
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '24'
+          package-manager-cache: false
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6
+        with:
+          bun-version-file: config/.bun-version
+      - name: Install pinned root dependencies
+        shell: bash
+        run: |
+          set -euo pipefail
+          node --version
+          pnpm --version
+          bun --version
+          test "$(node -p 'process.versions.node.split(".")[0]')" = 24
+          test "$(pnpm --version)" = 12.18.0
+          test "$(bun --version)" = 1.5.0
+          pnpm install --frozen-lockfile
+      - uses: ./.github/actions/install-mobile-dependencies
+
+      - name: Check integration on Windows
+        shell: bash
+        run: |
+          set -euo pipefail
+          dest="$RUNNER_TEMP/reports"
+          mkdir -p "$dest"
+          git diff --quiet HEAD --
+          cat > af-collect-251.mjs <<'JS'
+          import {scanRenderer} from './config/scripts/static-analysis/ratchets/react-compiler/check-react-compiler-compat-ratchet.mjs'
+          import {collectWholeHotMapSelectorCounts} from './config/scripts/static-analysis/ratchets/renderer-state/check-whole-hot-map-selector-ratchet.mjs'
+          import {writeFileSync} from 'node:fs'
+          const scan=await scanRenderer()
+          const counts=collectWholeHotMapSelectorCounts(process.cwd())
+          const snapshot={render:scan.diagnostics,stale:scan.staleUncompiled,hazards:scan.hazards,hot:counts}
+          writeFileSync(process.env.RUNNER_TEMP+'/reports/scans.json',JSON.stringify(snapshot,(k,v)=>v instanceof Map?Object.fromEntries(v):v instanceof Set?[...v]:v,2))
+          JS
+          node af-collect-251.mjs
+          pnpm check:react-compiler-compat-ratchet --prune > "$dest/react.txt" 2>&1
+          pnpm check:whole-hot-map-selector-ratchet --prune > "$dest/hot.txt" 2>&1
+          mc=0
+          pnpm sync:mobile-localization > "$dest/loc.txt" 2>&1 || mc=$?
+          echo "catalog sync $mc"
+          git diff --stat
+          git diff --binary > "$dest/prune.patch"
+          exit "$mc"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: integration-checks
+          path: ${{ runner.temp }}/reports/
+          retention-days: 3
