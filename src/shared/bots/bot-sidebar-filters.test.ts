@@ -6,12 +6,12 @@ import {
   normalizeBotSidebarView,
   withoutPoppedOutBots,
   type BotSidebarEntryActivity
-} from './bot-sidebar-view'
+} from './sidebar/bot-sidebar-view'
 import {
   botSidebarHostOptions,
   filterBotSidebarEntriesByHost,
   shouldShowBotHostFilter
-} from './bot-sidebar-host-filter'
+} from './sidebar/bot-sidebar-host-filter'
 import { BotSidebarViewParam } from '../rpc-contract/client-ui/client-ui-bot-params'
 import type { ExecutionHostId } from '../execution-host/execution-host'
 
