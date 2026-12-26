@@ -15,7 +15,7 @@ import type { WorkspaceListItem } from '../worktree/workspace-list/workspace-lis
 import type { MobileBotSidebarFold } from './bot-sidebar-fold-store'
 import { mobileBotSidebarFoldKey } from './bot-sidebar-fold-store'
 import type { DrawnBotEntry } from './drawn-bot-entry'
-import type { ListedBot } from './host-bots-operations'
+import type { ListedBot } from './core/host-bots-operations'
 import type { HostBotListing } from './host-bot-listing'
 import { mobileBotAvatarSource } from './host-bot-row-facts'
 import { buildMobileBotFolderView } from './host-bot-folder-stats'

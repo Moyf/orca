@@ -3,7 +3,7 @@ import { useMobileTranslation } from '../i18n/use-mobile-translation'
 import { spacing, type } from '../theme/mobile-theme'
 import { themedStyleSheet, useThemedStyles } from '../theme/themed-styles'
 import type { MobileBotMemberRowFacts } from './host-bot-row-facts'
-import { MobileBotAvatar } from './MobileBotAvatar'
+import { MobileBotAvatar } from './avatars/MobileBotAvatar'
 import { mobileBotTreeInset } from './mobile-bot-tree-depth'
 
 export function MobileBotMemberRow({

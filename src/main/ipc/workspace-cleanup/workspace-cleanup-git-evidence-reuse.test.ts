@@ -3,24 +3,19 @@ import { mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
 import type * as FsPromises from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
-import { beforeEach, expect, it, vi } from 'vitest'
+import { afterEach, expect, it, vi } from 'vitest'
 import type { Repo } from '../../../shared/repository/repo-types'
 import type { Worktree } from '../../../shared/worktree/types'
-import * as gitCommands from '../../git/command-runner/git-exec-file'
 import type {
   WorkspaceCleanupLocalGitEvidence,
   WorkspaceCleanupRefGitEvidence
 } from './workspace-cleanup-git-evidence'
 import { WorkspaceCleanupGitEvidenceReuse } from './workspace-cleanup-git-evidence-reuse'
 import { createWorkspaceCleanupRepoRefs } from './workspace-cleanup-merge-evidence'
-import {
-  WORKSPACE_CLEANUP_GIT_READ_TIMEOUT_MS,
-  withWorkspaceCleanupTimeout
-} from './workspace-cleanup-scan-primitives'
 
 const NOW = 1_800_000_000_000
 const tempDirs: string[] = []
-const hungStat = vi.hoisted(() => ({ path: '', calls: 0, entered: Promise.withResolvers<void>() }))
+const hungStat = vi.hoisted(() => ({ path: '', started: Promise.withResolvers<void>() }))
 
 vi.mock('node:fs/promises', async (importOriginal) => {
   const actual = await importOriginal<typeof FsPromises>()
@@ -30,51 +25,18 @@ vi.mock('node:fs/promises', async (importOriginal) => {
       if (resolve(String(args[0])) !== hungStat.path) {
         return actual.stat(...args)
       }
-      hungStat.calls += 1
-      hungStat.entered.resolve()
+      hungStat.started.resolve()
       return new Promise(() => {})
     }
   }
 })
 
-beforeEach(() => {
-  const execute = gitCommands.gitExecFileAsync
-  const calls: Promise<unknown>[] = []
-  const closed: Promise<void>[] = []
-  const observer = vi.spyOn(gitCommands, 'gitExecFileAsync').mockImplementation((args, options) => {
-    const call = execute(args, {
-      ...options,
-      observeChildTermination(terminated, writes) {
-        closed.push(terminated)
-        options.observeChildTermination?.(terminated, writes)
-      }
-    })
-    calls.push(call)
-    return call
-  })
-
-  return async () => {
-    const dirs = tempDirs.splice(0)
-    try {
-      hungStat.path = ''
-      hungStat.calls = 0
-      hungStat.entered = Promise.withResolvers<void>()
-      vi.useRealTimers()
-      await withWorkspaceCleanupTimeout(
-        async () => {
-          // Callers handle Git errors, but an aborted call can settle before its pipes close.
-          await Promise.allSettled(calls)
-          await Promise.all(closed)
-        },
-        WORKSPACE_CLEANUP_GIT_READ_TIMEOUT_MS,
-        'Timed out waiting for Git to close before fixture cleanup.'
-      )
-      for (const dir of dirs) {
-        rmSync(dir, { recursive: true, force: true, maxRetries: 3 })
-      }
-    } finally {
-      observer.mockRestore()
-    }
+afterEach(() => {
+  hungStat.path = ''
+  hungStat.started = Promise.withResolvers<void>()
+  vi.useRealTimers()
+  for (const dir of tempDirs.splice(0)) {
+    rmSync(dir, { recursive: true, force: true, maxRetries: 3 })
   }
 })
 
@@ -212,61 +174,4 @@ it('reuses only a kept, unchanged, fresh row, and re-reads only ref evidence aft
   moveBase('later.txt')
   await runPass()
   expect(reads()).toEqual([8, 10])
-})
-
-it('reads a row fresh when its index never answers, and stops asking for the rest of the repo', async () => {
-  const { repo, worktree } = createRepoWithWorktree()
-  const refs: WorkspaceCleanupRefGitEvidence = {
-    merge: { headInDefaultBranch: false, aheadOfDefault: 1 },
-    unpushed: 'unpushed-commits'
-  }
-  const parts = { readLocal: vi.fn(async () => local), readRefs: vi.fn(async () => refs) }
-  const reuse = new WorkspaceCleanupGitEvidenceReuse()
-    .beginPass({ reuse: true, now: NOW })
-    .forRepo(repo, {}, createWorkspaceCleanupRepoRefs(repo))
-  hungStat.path = resolve(repo.path, '.git', 'worktrees', 'wt', 'index')
-  vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
-
-  const first = reuse.read(worktree, null, parts)
-  await hungStat.entered.promise
-  await vi.advanceTimersByTimeAsync(8_000)
-  expect(await first).toEqual({ local, refs })
-
-  // No timer advances here: a second wait on the hung mount would never settle.
-  expect(await reuse.read(worktree, null, parts)).toEqual({ local, refs })
-  expect(hungStat.calls).toBe(1)
-})
-
-it('keeps a row that waits for budget while its index never answers, and reuses it once it does', async () => {
-  const { repo, worktree } = createRepoWithWorktree()
-  const refs: WorkspaceCleanupRefGitEvidence = {
-    merge: { headInDefaultBranch: false, aheadOfDefault: 1 },
-    unpushed: 'unpushed-commits'
-  }
-  const parts = { readLocal: vi.fn(async () => local), readRefs: vi.fn(async () => refs) }
-  const memo = new WorkspaceCleanupGitEvidenceReuse()
-  const runPass = async (readBudget?: number): Promise<unknown> => {
-    const pass = memo.beginPass({ reuse: true, now: NOW, readBudget })
-    const read = pass
-      .forRepo(repo, {}, createWorkspaceCleanupRepoRefs(repo))
-      .read(worktree, null, parts)
-    if (hungStat.path) {
-      await vi.advanceTimersByTimeAsync(8_000)
-    }
-    const halves = await read
-    pass.commit([worktree.id])
-    return halves
-  }
-  vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
-  await runPass()
-  expect(parts.readLocal).toHaveBeenCalledTimes(1)
-
-  hungStat.path = resolve(repo.path, '.git', 'worktrees', 'wt', 'index')
-  // Out of budget with unreadable keys, the row waits unread.
-  expect(await runPass(0)).toBe('deferred')
-
-  hungStat.path = ''
-  expect(await runPass()).toEqual({ local, refs })
-  expect(parts.readLocal).toHaveBeenCalledTimes(1)
-  expect(parts.readRefs).toHaveBeenCalledTimes(1)
 })

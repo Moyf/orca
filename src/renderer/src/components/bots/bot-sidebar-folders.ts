@@ -1,3 +1,4 @@
+import { movingKeys } from './bot-folder-drop-plan'
 import { detachGroups, projectGroups, readGroupLinks, type GroupLinks } from './bot-folder-groups'
 import { translate } from '@/i18n/i18n'
 import { sanitizeRepoIcon, type RepoIcon } from '../../../../shared/repository/appearance/repo-icon'
@@ -33,7 +34,7 @@ export type FolderLayout = GroupLinks & {
   folders: BotFolder[]
   loose: string[]
 }
-type FolderPlacement = { folder: string | null; relativeTo?: string; after?: boolean }
+export type FolderPlacement = { folder: string | null; relativeTo?: string; after?: boolean }
 
 export function folderNameKey(name: string): string {
   return name.trim().normalize('NFKC').toLowerCase()
@@ -46,9 +47,12 @@ export function readFolderLayout(raw: string | null): FolderLayout {
   const value: FolderLayout = JSON.parse(raw)
   const claimed = new Set<string>()
   const ids = new Set<string>()
-  const clean = (keys: string[]): string[] =>
+  const clean = (keys: string[], root = false): string[] =>
     keys.filter((key) => {
       if (typeof key !== 'string' || !key || claimed.has(key)) {
+        return false
+      }
+      if (isFolderKey(key) && (!root || !ids.has(key.slice(7)))) {
         return false
       }
       claimed.add(key)
@@ -88,8 +92,7 @@ export function readFolderLayout(raw: string | null): FolderLayout {
     (k) => typeof k === 'string' && k.includes('/') && !claimed.has(k)
   )
   return {
-    folders,
-    loose: clean(value.loose ?? []),
+    ...withFolderSlots(folders, clean(value.loose ?? [], true)),
     migratedRoots: value.migratedRoots === true ? true : undefined,
     explicitRoot: explicitRoot.length ? explicitRoot : undefined,
     ...readGroupLinks(value),
@@ -106,6 +109,7 @@ export function deleteBotFolder(layout: FolderLayout, id: string): FolderLayout 
   const dormant = folder.keys.filter((key) => layout.groupParents?.[key])
   return {
     ...layout,
+    loose: layout.loose.filter((key) => key !== `folder:${id}`),
     explicitRoot: dormant.length
       ? [...new Set([...(layout.explicitRoot ?? []), ...dormant])]
       : layout.explicitRoot,
@@ -113,6 +117,75 @@ export function deleteBotFolder(layout: FolderLayout, id: string): FolderLayout 
       .filter((f) => f.id !== id)
       .map((f) => (f.parentId === id ? { ...f, parentId } : f))
   }
+}
+
+export function isFolderKey(key: string): boolean {
+  return key.startsWith('folder:')
+}
+
+// The folder list owns relative folder order, including after a reorder in an older client.
+export function withFolderSlots(folders: BotFolder[], order: string[], layout?: FolderLayout): FolderLayout {
+  const roots = folders.filter((folder) => !folder.parentId)
+  const slots = new Set(roots.map((folder) => `folder:${folder.id}`))
+  order = order.filter((key) => !isFolderKey(key) || slots.delete(key))
+  const first = order.findIndex((key) => !isFolderKey(key))
+  if (first === -1) {
+    return { ...layout, folders, loose: [] }
+  }
+  const suffix = order.slice(first)
+  let index = roots.length - suffix.filter(isFolderKey).length
+  const loose = suffix.map((key) => (isFolderKey(key) ? `folder:${roots[index++]!.id}` : key))
+  return { ...layout, folders, loose }
+}
+
+export function rootOrder(layout: FolderLayout, unplaced: readonly string[]): string[] {
+  const roots = layout.folders.filter((folder) => !folder.parentId)
+  // AF profiles listed loose entries first until a manual root placement was saved.
+  if (layout.migratedAF && !layout.loose.length) {
+    return [...unplaced, ...roots.map((folder) => `folder:${folder.id}`)]
+  }
+  const leading = roots.length - layout.loose.filter(isFolderKey).length
+  return [
+    ...roots.slice(0, leading).map((folder) => `folder:${folder.id}`),
+    ...unplaced,
+    ...layout.loose
+  ]
+}
+
+// Seed manual order from the current non-Manual display order before applying a positional drop.
+export function snapshotVisibleOrder(
+  layout: FolderLayout,
+  visibleOrder: readonly string[]
+): FolderLayout {
+  const rank = new Map(visibleOrder.map((key, index) => [key, index]))
+  const sortVisible = (keys: readonly string[]): string[] => {
+    const visible: string[] = []
+    const hidden: string[] = []
+    for (const key of keys) {
+      if (rank.has(key)) {
+        visible.push(key)
+      } else {
+        hidden.push(key)
+      }
+    }
+    visible.sort((left, right) => rank.get(left)! - rank.get(right)!)
+    return [...visible, ...hidden]
+  }
+  const folders = layout.folders.map((folder) => ({
+    ...folder,
+    followHostOrder: undefined,
+    keys: sortVisible(folder.keys)
+  }))
+  const filed = new Set(folders.flatMap((folder) => folder.keys))
+  const visibleLoose = visibleOrder.filter((key) => !isFolderKey(key) && !filed.has(key) && !layout.groupParents?.[key])
+  const hiddenLoose = layout.loose.filter(
+    (key) => !isFolderKey(key) && !filed.has(key) && !rank.has(key)
+  )
+  return withFolderSlots(folders, [
+    ...folders.map((folder) => `folder:${folder.id}`),
+    ...visibleLoose,
+    ...hiddenLoose
+  ], layout)
 }
 
 // Only explicit moves remove keys. A missing entry may be filtered or on an offline host.
@@ -140,13 +213,14 @@ export function moveToFolder(
   }
   const existing = new Set(dest?.keys ?? [])
   const filed = new Set(layout.folders.flatMap((f) => f.keys))
-  const moving = new Set(
-    keys.filter(
-      (key) =>
-        place.relativeTo !== undefined ||
-        (dest ? !existing.has(key) : filed.has(key) || layout.groupParents?.[key])
-    )
-  )
+  const moving = movingKeys(layout, keys, place)
+  if (!dest && !anchor) {
+    for (const key of keys) {
+      if (layout.groupParents?.[key]) {
+        moving.add(key)
+      }
+    }
+  }
   if (!moving.size || (place.relativeTo && moving.has(place.relativeTo))) {
     return layout
   }
@@ -163,48 +237,69 @@ export function moveToFolder(
   }
   // Include hidden rows on the first manual drag, but don't pin host order for a no-op.
   const known = new Set(layout.loose)
+  const unplaced = looseOrder.filter((k) => !isFolderKey(k) && !known.has(k) && !filed.has(k) && !layout.groupParents?.[k])
   const before =
     dest?.followHostOrder && anchor
       ? [
           ...looseOrder.filter((k) => existing.has(k)),
           ...dest.keys.filter((k) => !looseOrder.includes(k))
         ]
-      : (dest?.keys ?? [
-          ...looseOrder.filter((k) => !known.has(k) && !filed.has(k) && !layout.groupParents?.[k]),
-          ...layout.loose
-        ])
+      : (dest?.keys ?? rootOrder(layout, unplaced))
   const next = remove(before)
   const index = anchor ? next.indexOf(anchor) : -1
+  if ((anchor && index === -1) || keys.some((k) => isFolderKey(k) && !before.includes(k))) {
+    return layout
+  }
   next.splice(index < 0 ? next.length : index + Number(!!place.after), 0, ...moving)
   if (before.length === next.length && before.every((key, i) => key === next[i])) {
     return layout
   }
-  return {
-    ...detached,
-    explicitRoot,
-    loose: dest ? remove(layout.loose) : next,
-    folders: layout.folders.map((f) => ({
-      ...f,
-      followHostOrder: dest === f && anchor ? undefined : f.followHostOrder,
-      keys: dest === f ? next : remove(f.keys)
-    }))
+  const folders = layout.folders.map((f) => ({
+    ...f,
+    followHostOrder: dest === f && anchor ? undefined : f.followHostOrder,
+    keys: dest === f ? next : remove(f.keys)
+  }))
+  const state = { ...detached, explicitRoot }
+  if (dest) {
+    const order = layout.loose.some(isFolderKey) ? [...unplaced, ...layout.loose] : layout.loose
+    return withFolderSlots(folders, remove(order), state)
   }
+  if (keys.some(isFolderKey)) {
+    const byId = new Map(folders.map((folder) => [`folder:${folder.id}`, folder]))
+    const roots = next.filter(isFolderKey).map((key) => byId.get(key)!)
+    let index = 0
+    return withFolderSlots(folders.map((folder) => folder.parentId ? folder : roots[index++]!), next, state)
+  }
+  return withFolderSlots(folders, next, state)
 }
 
-export function reorderFolder(layout: FolderLayout, id: string, target: string): FolderLayout {
+export function reorderFolder(
+  layout: FolderLayout,
+  id: string,
+  target: string,
+  after?: boolean,
+  manualOrder?: readonly string[]
+): FolderLayout {
+  if (manualOrder && (layout.loose.length || !isFolderKey(target))) {
+    return moveToFolder(layout, [id], { folder: null, relativeTo: target, after }, manualOrder)
+  }
   const folders = layout.folders.slice()
-  const from = folders.findIndex((f) => f.id === id)
-  const to = folders.findIndex((f) => f.id === target)
+  const from = folders.findIndex((f) => (after === undefined ? f.id : `folder:${f.id}`) === id)
+  const to = folders.findIndex((f) => (after === undefined ? f.id : `folder:${f.id}`) === target)
   if (from === -1 || to === -1 || from === to) {
     return layout
   }
   const targetParent = folders[to]!.parentId
-  if (!canParent(folders, id, targetParent)) {
+  if (!canParent(folders, folders[from]!.id, targetParent)) {
+    return layout
+  }
+  const index = after === undefined ? to : to - Number(from < to) + Number(after)
+  if (index === from && folders[from]!.parentId === targetParent) {
     return layout
   }
   const [moving] = folders.splice(from, 1)
-  folders.splice(to, 0, { ...moving!, parentId: targetParent })
-  return { ...layout, folders }
+  folders.splice(index, 0, { ...moving!, parentId: targetParent })
+  return withFolderSlots(folders, layout.loose, layout)
 }
 
 export type FolderRow<T> = {
@@ -228,14 +323,14 @@ export function arrangeFolders<T extends { id: string; kind?: string }>(
       byKey.set(key, folder)
     }
   }
-  const loose: T[] = []
+  const loose = new Map<string, T>()
   const groups = projectGroups(entries, layout, memberships)
   for (const entry of groups.roots) {
     const folder = byKey.get(entry.id)
     if (folder) {
       buckets.get(folder.id)?.push(entry)
     } else {
-      loose.push(entry)
+      loose.set(entry.id, entry)
     }
   }
   function ordered(items: T[], keys: string[]): T[] {
@@ -245,9 +340,9 @@ export function arrangeFolders<T extends { id: string; kind?: string }>(
     const positions = new Map(keys.map((key, i) => [key, i]))
     return items.sort((a, b) => (positions.get(a.id) ?? -1) - (positions.get(b.id) ?? -1))
   }
-  const all = groups.expand(ordered(loose, layout.loose), 0)
-  const visible = all.filter(groups.shown)
-  const rows: (T | FolderRow<T>)[] = [...visible]
+  const all: T[] = []
+  const visible: T[] = []
+  const rows: (T | FolderRow<T>)[] = []
   const children = new Map<string | undefined, BotFolder[]>()
   for (const folder of layout.folders) {
     const siblings = children.get(folder.parentId) ?? []
@@ -256,9 +351,23 @@ export function arrangeFolders<T extends { id: string; kind?: string }>(
   }
 
   type Step = { folder: BotFolder; depth: number; summary?: T[] }
-  const stack: Step[] = (children.get(undefined) ?? [])
-    .toReversed()
-    .map((folder) => ({ folder, depth: 0 }))
+  const roots = new Map((children.get(undefined) ?? []).map((folder) => [`folder:${folder.id}`, folder]))
+  const known = new Set(layout.loose)
+  const order = manual
+    ? rootOrder(layout, [...loose.keys()].filter((key) => !known.has(key)))
+    : [...roots.keys(), ...loose.keys()]
+  const rootIds = order.filter((key) => roots.has(key) || loose.has(key))
+  for (const key of rootIds) {
+    const root = roots.get(key)
+    if (!root) {
+      const members = groups.expand([loose.get(key)!], 0)
+      const shown = members.filter(groups.shown)
+      all.push(...members)
+      visible.push(...shown)
+      rows.push(...shown)
+      continue
+    }
+    const stack: Step[] = [{ folder: root, depth: 0 }]
   while (stack.length) {
     const { folder, depth, summary } = stack.pop()!
     const members = groups.expand(
@@ -287,7 +396,8 @@ export function arrangeFolders<T extends { id: string; kind?: string }>(
       stack.push({ folder: child, depth: depth + 1, summary: aggregate })
     }
   }
-  return { rows, visible, all, byKey, depths: groups.depths, groupChildren: groups.children }
+  }
+  return { rows, visible, all, byKey, rootIds, depths: groups.depths, groupChildren: groups.children }
 }
 
 export function canParent(folders: BotFolder[], id: string, parent?: string): boolean {

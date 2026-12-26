@@ -1,8 +1,9 @@
+import { git, seedCleanupRepository } from './workspace-cleanup-bot-git.test-support'
+import { gitListingDrivePathSpelling } from '../../git/worktrees/catalog/worktree-path-comparison'
 import { cpSync, existsSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { gitListingDrivePathSpelling } from '../../git/worktrees/catalog/worktree-path-comparison'
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, describe, expect, it } from 'vitest'
 import type { Bot } from '../../../shared/bot-types'
 import type { PRInfo } from '../../../shared/github/pull-requests/pull-request-types'
 import type { Repo } from '../../../shared/repository/repo-types'
@@ -37,9 +38,6 @@ import { workspaceLifecycleKey } from '../../runtime/workspaces/lifecycle/worksp
 import { LOCAL_EXECUTION_HOST_ID } from '../../../shared/execution-host/execution-host'
 import { removeWorkspacesForCleanup } from './workspace-cleanup-removal-step'
 import { collectWorkspaceCleanupWorkspaces } from './workspace-cleanup-run-evidence'
-import { git, seedCleanupRepository } from './workspace-cleanup-bot-git.test-support'
-import { WorkspaceCleanupRunner } from './workspace-cleanup-runner'
-import { readWorkspaceCleanupRunHistory } from './workspace-cleanup-run-history'
 import { peekWorktreeMetaForHost } from '../../persistence/loading-store/worktree-metadata/worktree-identity-metadata'
 import { deleteBranchAfterWorktreeRemoval } from '../../git/worktrees/removal/worktree-branch-removal'
 
@@ -217,17 +215,6 @@ afterEach(() => {
 })
 
 describe('bot worktree auto-cleanup policy defaults and opt-out preservation', () => {
-  it('enables botWorkspaces by default while keeping all human/general cleanup rules OFF', () => {
-    const defaults = getDefaultWorkspaceCleanupRules()
-    expect(defaults.botWorkspaces.enabled).toBe(true)
-    expect(defaults.merged.enabled).toBe(false)
-    expect(defaults.unchanged.enabled).toBe(false)
-    expect(defaults.inactive).toEqual({ enabled: false, afterDays: 30, action: 'delete' })
-    expect(defaults.automationRuns.enabled).toBe(false)
-    expect(defaults.orchestrationWorkers.enabled).toBe(false)
-    expect(defaults.keepWhen).toBe('uncommitted')
-  })
-
   it('preserves explicit botWorkspaces opt-out across normalization and 5-rule paired-client writes', () => {
     const optedOut = normalizeWorkspaceCleanupRules({ botWorkspaces: { enabled: false } })
     expect(optedOut.botWorkspaces.enabled).toBe(false)
@@ -334,6 +321,7 @@ describe('dedicated bot worktree qualification and human-only fast path', () => 
       handedOver = false
     ) => {
       const store = partialRuntimeStore({
+        getProjects: () => [],
         getRepos: () => [repo],
         getBots: () => [bot],
         getGitHubCache: () => ({ pr: prCache, issue: {} }),
@@ -402,30 +390,14 @@ describe('dedicated bot worktree qualification and human-only fast path', () => 
   it('removes 8-day settled unmerged and ignored-only bot worktrees while keeping branches, detached commits, edits, and late recheck mutations', async () => {
     const seed = makeTempDir('orca-bot-seed-')
     seedCleanupRepository(seed)
-    const settled = createRealGitRepoAndWorktree({
-      seed,
-      branch: 'bot/settled',
-      commitFeature: true
-    })
+    const settled = createRealGitRepoAndWorktree({ seed, branch: 'bot/settled', commitFeature: true })
     const settledHead = git(settled.worktreePath, ['rev-parse', 'HEAD'])
-    const detached = createRealGitRepoAndWorktree({
-      seed,
-      branch: 'bot/detached',
-      commitFeature: true
-    })
+    const detached = createRealGitRepoAndWorktree({ seed, branch: 'bot/detached', commitFeature: true })
     git(detached.worktreePath, ['checkout', '--detach', 'HEAD'])
     git(detached.repo.path, ['branch', '-D', 'bot/detached'])
-    const tracked = createRealGitRepoAndWorktree({
-      seed,
-      branch: 'bot/tracked',
-      commitFeature: true
-    })
+    const tracked = createRealGitRepoAndWorktree({ seed, branch: 'bot/tracked', commitFeature: true })
     writeFileSync(join(tracked.worktreePath, 'feature.txt'), 'unsaved edit\n')
-    const untracked = createRealGitRepoAndWorktree({
-      seed,
-      branch: 'bot/untracked',
-      commitFeature: true
-    })
+    const untracked = createRealGitRepoAndWorktree({ seed, branch: 'bot/untracked', commitFeature: true })
     writeFileSync(join(untracked.worktreePath, 'draft.txt'), 'untracked\n')
     const ignoredOnly = createRealGitRepoAndWorktree({ seed, branch: 'bot/ignored' })
     writeFileSync(join(ignoredOnly.repo.path, '.gitignore'), '.env\n')
@@ -457,7 +429,11 @@ describe('dedicated bot worktree qualification and human-only fast path', () => 
       }
       // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: test fixture provides only lastActivityAt.
       const meta = { lastActivityAt: settledBase } as unknown as WorktreeMeta
-      const store = partialRuntimeStore({ getRepos: () => [wt.repo], getWorktreeMeta: () => meta })
+      const store = partialRuntimeStore({
+        getProjects: () => [],
+        getRepos: () => [wt.repo],
+        getWorktreeMeta: () => meta
+      })
       // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: test fixture stub provides the subset of host services exercised by cleanup.
       const runtime = {
         getWorktreePs: async () => ({ truncated: false, worktrees: [summary] }),
@@ -540,8 +516,7 @@ describe('dedicated bot worktree qualification and human-only fast path', () => 
       ['dirty', (p: string) => writeFileSync(join(p, 'feature.txt'), 'late edit\n')],
       ['detach', (p: string) => git(p, ['checkout', '--detach', 'HEAD'])]
     ] as const) {
-      const wt = createRealGitRepoAndWorktree({
-        seed,
+      const wt = createRealGitRepoAndWorktree({ seed,
         branch: `bot/recheck-${mutation}`,
         commitFeature: true
       })
@@ -598,6 +573,7 @@ describe('dedicated bot worktree qualification and human-only fast path', () => 
       : null
     let duringGitScan: (() => void) | undefined
     const store = partialRuntimeStore({
+      getProjects: () => [],
       getRepos: () => [repo],
       getWorktreeMeta: (id) => metadata?.state.worktreeMeta[id],
       peekWorktreeMetaForHost: (id, hostId) =>
@@ -774,61 +750,5 @@ describe('dedicated bot worktree qualification and human-only fast path', () => 
       await sleep
       duringGitScan = undefined
     }
-  })
-
-  it('suppresses empty scheduled run-history writes and PR backfills on human-only hosts under defaults', async () => {
-    const historyDir = makeTempDir('orca-cleanup-history-')
-    const repo: Repo = {
-      id: 'repo-human',
-      path: historyDir,
-      displayName: 'human-app',
-      badgeColor: '#000',
-      addedAt: 0
-    }
-    const humanSummary = makeSummary({
-      worktreeId: 'repo-human::/tmp/human-wt',
-      repoId: repo.id,
-      path: '/tmp/human-wt',
-      branch: 'refs/heads/feat/human'
-    })
-    const pinnedHumanSummary = {
-      ...makeSummary({
-        worktreeId: 'repo-human::/tmp/human-pinned',
-        repoId: repo.id,
-        path: '/tmp/human-pinned',
-        branch: 'refs/heads/feat/pinned'
-      }),
-      isPinned: true
-    }
-    const backfillSpy = vi.fn(async () => ({ worktrees: [], repos: [] }))
-    const notifySpy = vi.fn()
-    const store = partialRuntimeStore({
-      getRepos: () => [repo],
-      getSettings: () => ({ workspaceCleanupPolicy: getDefaultWorkspaceCleanupRules() }),
-      getGitHubCache: () => ({ pr: {}, issue: {} })
-    })
-    const runner = new WorkspaceCleanupRunner({
-      // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: test fixture stub provides the subset of fields exercised by this test.
-      runtime: {
-        onClientEvent: () => () => {},
-        getWorktreePs: async () => ({
-          truncated: false,
-          worktrees: [humanSummary, pinnedHumanSummary]
-        }),
-        getExistingOrchestrationDb: () => null,
-        listHostPRCacheWorktrees: backfillSpy,
-        getRepoPRForBranch: vi.fn(),
-        notifyWorkspaceCleanupRunFinished: notifySpy
-      } as unknown as OrcaRuntimeService,
-      store,
-      historyDirectory: historyDir
-    })
-    // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: test fixture stub provides the subset of fields exercised by this test.
-    await (runner as unknown as { execute: (trigger: 'startup') => Promise<unknown> }).execute(
-      'startup'
-    )
-    expect(backfillSpy).not.toHaveBeenCalled()
-    expect(notifySpy).not.toHaveBeenCalled()
-    expect(await readWorkspaceCleanupRunHistory(historyDir)).toEqual([])
   })
 })

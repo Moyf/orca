@@ -6,7 +6,7 @@ import type { AgentDetectionTarget } from '@/lib/agent-session/launch/inventory/
 
 /**
  * A local agent list refused while its WSL distro was stopped stays failed. The user opening a
- * launch picker is a user act, so it retries that list once as a wake (E9). Any other failure,
+ * launch picker is a user act, so it retries that list once as a wake. Any other failure,
  * native or WSL, is left to the normal retry so an open picker never loops probes.
  */
 export function useAgentPickerRefusedWake(

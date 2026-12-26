@@ -1,3 +1,4 @@
+import { DEFAULT_BOT_SIDEBAR_VIEW } from '../../../../shared/bots/bot-sidebar-view'
 import { useAppStoreKey } from '@/store/use-app-store-keys'
 import { useRef } from 'react'
 import { defineFixture } from '../../component-fixtures/component-fixture'
@@ -182,6 +183,7 @@ export const compactHidden = defineFixture({
   store: {
     ...chatsAndWorkspaces.store,
     botSidebarView: {
+      ...DEFAULT_BOT_SIDEBAR_VIEW,
       sortBy: 'manual',
       hidePausedBots: false,
       hideSleepingBots: false,

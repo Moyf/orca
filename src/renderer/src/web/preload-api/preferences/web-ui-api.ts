@@ -1,6 +1,8 @@
+import { webClipboardWriteRevision } from '@/lib/clipboard/clipboard-copy-order'
 import { subscribeWebWorkspaceSleep } from '../workspaces/web-workspace-sleep-notices'
 import { savePastedTextAsWebAgentSessionAttachment } from '../agents/web-pasted-text-upload'
 import { createWebExplorerRootSync } from '../workspaces/web-explorer-root-sync'
+import { createWebStatusBarCompat, webStatusBarHostKey } from './web-status-bar-compat'
 import { createWebJiraFilterStateApi } from '../jira/web-jira-filter-state-api'
 import { WEB_PENDING_LINK_API } from './web-pending-link-api'
 import { createWebUiNativeWindowApi } from './web-ui-native-window'
@@ -18,6 +20,7 @@ import {
 import { preparePairedBotSidebarFolds } from './paired-bot-ui-state'
 import {
   clipboardHasImage,
+  performWebSelectionAction,
   readClipboardImageThumbnail,
   saveWebClipboardImageAsTempFile,
   writeWebClipboardImage,
@@ -50,23 +53,24 @@ export type WebUiApi = NonNullable<PreloadApi['ui']> & {
 /** Combines browser-local preferences with host persistence; acknowledged writes remain distinct from best-effort writes. */
 export function createWebUiApi(): WebUiApi {
   const explorerRoots = createWebExplorerRootSync()
-  /** Captures the target host and strips browser-local or unsupported fields before sending a UI update. */
+  const statusBarCompat = createWebStatusBarCompat()
+  const activeHostKey = () => webStatusBarHostKey(requireActiveEnvironmentOrNull())
   const prepareHostUpdates = (updates: UIUpdates, previousFolds?: readonly string[]) => {
     const environmentId = requireActiveEnvironmentOrNull()?.id
     const hostUpdates = omitPairingLocalUiFields(updates)
     preparePairedBotSidebarFolds(updates, hostUpdates, previousFolds)
     explorerRoots.prepare(environmentId, hostUpdates)
-    return { environmentId, hostUpdates }
+    return { environmentId, hostKey: activeHostKey(), hostUpdates }
   }
-  const sendHostUpdatesWithAck = async (
-    updates: UIUpdates,
-    previousFolds?: readonly string[]
-  ): Promise<void> => {
-    const { environmentId, hostUpdates } = prepareHostUpdates(updates, previousFolds)
-    if (Object.keys(hostUpdates).length > 0) {
-      await callRuntimeResult('ui.set', hostUpdates, 15_000)
-      explorerRoots.acknowledge(environmentId, hostUpdates)
-    }
+  const sendHostUiSet = (hostKey: string | undefined, hostUpdates: UIUpdates) =>
+    statusBarCompat.send(hostKey, hostUpdates, {
+      sendRpc: (payload) => callRuntimeResult<{ ui?: PairedUiState }>('ui.set', payload, 15_000),
+      isStillActive: () => activeHostKey() === hostKey
+    })
+  const sendHostUpdatesWithAck = async (updates: UIUpdates, previousFolds?: readonly string[]): Promise<void> => {
+    const { environmentId, hostKey, hostUpdates } = prepareHostUpdates(updates, previousFolds)
+    await sendHostUiSet(hostKey, hostUpdates)
+    explorerRoots.acknowledge(environmentId, hostUpdates)
     if (
       updates.explorerDisplayRootByWorktree !== undefined &&
       hostUpdates.explorerDisplayRootByWorktree === undefined
@@ -107,12 +111,14 @@ export function createWebUiApi(): WebUiApi {
     get: async () => {
       try {
         const environmentId = requireActiveEnvironmentOrNull()?.id
+        const hostKey = activeHostKey()
         const result = await callRuntimeResult<{ ui: PairedUiState }>('ui.get', undefined, 15_000)
-        if (environmentId !== requireActiveEnvironmentOrNull()?.id) {
+        if (hostKey !== activeHostKey()) {
           return readLocalWebUIState()
         }
+        statusBarCompat.observeHostRead(hostKey, result.ui)
         await explorerRoots.read(environmentId, result.ui)
-        if (environmentId !== requireActiveEnvironmentOrNull()?.id) {
+        if (hostKey !== activeHostKey()) {
           return readLocalWebUIState()
         }
         return persistHostState(result.ui)
@@ -131,8 +137,8 @@ export function createWebUiApi(): WebUiApi {
     },
     /** Rejects failed or stripped host updates so the diff writer cannot acknowledge preferences the host never received. */
     setWithAck: async (updates) => {
-      persistLocalUpdates(updates)
-      await sendHostUpdatesWithAck(updates)
+      const previousFolds = persistLocalUpdates(updates)
+      await sendHostUpdatesWithAck(updates, previousFolds)
     },
     setPersistedUIWithAck: (updates, marks, baseline) => {
       let nextZoomLevel = zoomLevel
@@ -184,6 +190,7 @@ export function createWebUiApi(): WebUiApi {
     restoreNativeChatPastes: async () => [],
     onAgentSessionUploadRemoved: () => noopUnsubscribe,
     readClipboardImageThumbnail: () => readClipboardImageThumbnail().catch(() => null),
+    clipboardWriteRevision: webClipboardWriteRevision,
     writeClipboardText: writeWebClipboardText,
     writeTerminalClipboardText: writeWebClipboardText,
     writeSecretClipboardText: writeWebSecretClipboardText,
@@ -194,13 +201,7 @@ export function createWebUiApi(): WebUiApi {
     performNativePaste: () => {
       document.execCommand?.('paste')
     },
-    performNativeSelectionAction: async (action) => {
-      try {
-        return document.execCommand?.(action === 'copy' ? 'copy' : 'selectAll') === true
-      } catch {
-        return false
-      }
-    },
+    performNativeSelectionAction: performWebSelectionAction,
     onExportPdfRequested: () => noopUnsubscribe,
     onAppMenuPaste: () => noopUnsubscribe,
     onAppMenuSelectionAction: () => noopUnsubscribe,
@@ -287,6 +288,7 @@ export function createWebUiApi(): WebUiApi {
     onSplitTerminal: () => noopUnsubscribe,
     onRenameTerminal: () => noopUnsubscribe,
     onSetPaneTitle: () => noopUnsubscribe,
+    onDismissWorkspaceOverlays: () => noopUnsubscribe,
     onFocusTerminal: () => noopUnsubscribe,
     onFocusEditorTab: () => noopUnsubscribe,
     onCloseSessionTab: () => noopUnsubscribe,
