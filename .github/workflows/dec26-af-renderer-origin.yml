@@ -1,0 +1,92 @@
+name: AllFeats 323 diagnostics renderer-origin
+on:
+  push:
+    branches: ['verify/dec26-af-renderer-origin']
+
+permissions:
+  contents: read
+
+jobs:
+  full:
+    if: github.repository == 'Moyf/orca' && github.ref == 'refs/heads/verify/dec26-af-renderer-origin'
+    runs-on: windows-2022
+    timeout-minutes: 240
+    env:
+      ORCA_BACKGROUND_LAUNCH: '1'
+      BASE: d0ea8932dcc60124d16507afa9c7b3b31a541d27
+      CANDIDATE: 1be4ef2e588ad90335a72b0f4b593dee6c51bce0
+      EXPECTED_TREE: 0c1737f325dee7031b9a9d93fa8c54161fac4570
+    steps:
+      - name: Configure checkout on Windows
+        run: |
+          git config --global core.longpaths true
+          git config --global core.autocrlf false
+      - uses: actions/checkout@v6
+        with:
+          ref: 1be4ef2e588ad90335a72b0f4b593dee6c51bce0
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Verify candidate identity and parents
+        shell: bash
+        run: |
+          set -euo pipefail
+          git show -s --format='%H %T %P %s' HEAD
+          test "$(git rev-parse HEAD)" = "$CANDIDATE"
+          test "$(git rev-parse HEAD^{tree})" = "$EXPECTED_TREE"
+          git merge-base --is-ancestor "$BASE" HEAD
+      - uses: ./.github/actions/setup-pnpm
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '24'
+          package-manager-cache: false
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6
+        with:
+          bun-version-file: config/.bun-version
+      - name: Install pinned root dependencies
+        shell: bash
+        run: |
+          set -euo pipefail
+          node --version
+          pnpm --version
+          bun --version
+          test "$(node -p 'process.versions.node.split(".")[0]')" = 24
+          test "$(pnpm --version)" = 12.18.0
+          test "$(bun --version)" = 1.5.0
+          pnpm install --frozen-lockfile
+      - uses: ./.github/actions/install-mobile-dependencies
+
+      - name: Inspect renderer boot character origins
+        shell: bash
+        run: |
+          set -euo pipefail
+          dest="$RUNNER_TEMP/reports"
+          mkdir -p "$dest"
+          git diff --quiet HEAD --
+          export ORCA_LOCAL_BUILD_VERSION=1.4.323 ORCA_BUILD_COMMIT="$CANDIDATE" ORCA_ELECTRON_VITE_TARGET=renderer
+          rc=0
+          pnpm build:electron-vite > "$RUNNER_TEMP/renderer.log" 2>&1 || rc=$?
+          echo "renderer contract exit=$rc" | tee "$dest/exit.txt"
+          tail -15 "$RUNNER_TEMP/renderer.log" | cut -c1-200
+          node --input-type=module <<'JS'
+          import fs from 'node:fs'
+          const dir='out/renderer/assets/'
+          const files=fs.readdirSync(dir).filter(f=>/^App-[a-zA-Z0-9_-]+\.js$/.test(f))
+          const report=[]
+          for (const file of files){
+            const text=fs.readFileSync(dir+file,'utf8')
+            const hits=[...text.matchAll(/[\u0100-\uffff]+/g)]
+            const rows=hits.slice(0,24).map(m=>({position:m.index,code:[...m[0]].slice(0,16).map(c=>c.codePointAt(0).toString(16)),snippet:text.slice(Math.max(0,m.index-75),m.index+80).replace(/[a-z0-9_-]{32,}/ig,'...')}))
+            report.push({file,total:hits.length,rows})
+          }
+          const out=JSON.stringify(report,null,2)
+          fs.writeFileSync(process.env.RUNNER_TEMP+'/reports/chars.json',out)
+          console.info(out.slice(0,1500))
+          if(!files.length)process.exitCode=1
+          JS
+          git diff --quiet HEAD --
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: integration-checks
+          path: ${{ runner.temp }}/reports/
+          retention-days: 3
