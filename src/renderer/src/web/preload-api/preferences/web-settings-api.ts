@@ -115,9 +115,6 @@ export function createWebSettingsApi(): Pick<Partial<PreloadApi>, 'agentAwake'> 
           delete localUpdates.worktreeVisibilityDefaults
           delete localUpdates.workspaceDir
           delete localUpdates.nestWorkspaces
-          // Paired integration choices are persisted locally only after the host acknowledges them.
-          delete localUpdates.jiraIntegrationVisible
-          delete localUpdates.linearIntegrationVisible
         }
         const next = mergeSettings(stored, localUpdates, {
           preserveAutoRenameBranchFromWorkUpdate: 'autoRenameBranchFromWork' in sanitizedUpdates

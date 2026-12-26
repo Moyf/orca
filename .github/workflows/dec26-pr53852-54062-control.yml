@@ -1,0 +1,89 @@
+name: Compare Windows Git and localization with pinned upstream
+on:
+  push:
+    branches: ['verify/dec26-pr53852-54062-control']
+
+permissions:
+  contents: read
+
+jobs:
+  full:
+    if: github.repository == 'Moyf/orca' && github.ref == 'refs/heads/verify/dec26-pr53852-54062-control'
+    runs-on: windows-2022
+    timeout-minutes: 240
+    env:
+      ORCA_BACKGROUND_LAUNCH: '1'
+      BASE: ceb0e114526aa4fb0ef44004cb4eb016a37c132d
+    steps:
+      - name: Configure checkout on Windows
+        run: |
+          git config --global core.longpaths true
+          git config --global core.autocrlf false
+      - uses: actions/checkout@v6
+        with:
+          ref: ceb0e114526aa4fb0ef44004cb4eb016a37c132d
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: ./.github/actions/setup-pnpm
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '24'
+          package-manager-cache: false
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6
+        with:
+          bun-version-file: config/.bun-version
+      - name: Install pinned root dependencies
+        shell: bash
+        run: |
+          set -euo pipefail
+          node --version
+          pnpm --version
+          bun --version
+          test "$(node -p 'process.versions.node.split(".")[0]')" = 24
+          test "$(pnpm --version)" = 12.18.0
+          test "$(bun --version)" = 1.5.0
+          pnpm install --frozen-lockfile > "$RUNNER_TEMP/root-install.log" 2>&1
+      - uses: ./.github/actions/install-mobile-dependencies
+      - name: Compare pinned extraction on upstream and 54062
+        shell: bash
+        run: |
+          set -euo pipefail
+          for sha in "$BASE" "1b1b9949d05a151dc097efe2d0c8dd5fad755f88"; do
+            git checkout -q --detach "$sha"
+            git diff --quiet "$BASE" HEAD -- pnpm-lock.yaml package.json
+            git show -s --format='extraction %H %T' HEAD
+            rc=0
+            pnpm verify:localization-extraction > "$RUNNER_TEMP/loc.log" 2>&1 || rc=$?
+            echo "extraction exit=$rc"
+            grep -E '^(Extracted|Catalog keys no|Inline defaults|  [a-zA-Z0-9_.-]+$|Error: )' "$RUNNER_TEMP/loc.log" |head -25 || true
+          done
+      - name: Compare six Windows test files on upstream and 53852
+        shell: bash
+        run: |
+          set -euo pipefail
+          canonical="$(node -e 'const fs=require("node:fs"),p=require("node:path");const dir=fs.mkdtempSync(p.join(process.env.RUNNER_TEMP,"af314-"));process.stdout.write(fs.realpathSync.native(dir))')"
+          export TEMP="$canonical" TMP="$canonical" TMPDIR="$canonical"
+          files=(
+            src/main/runtime/repositories/runtime-repository-clone-cancellation.test.ts
+            src/main/runtime/workspaces/removal/runtime-local-worktree-removal-identity.test.ts
+            src/main/runtime/workspaces/removal/runtime-local-worktree-removal-unconfirmed.test.ts
+            src/main/workspaces/catalog/wsl-moved-project-local-reads.test.ts
+            src/main/workspaces/cleanup/workspace-cleanup-bot-auto-cleanup.test.ts
+            src/main/workspaces/cleanup/workspace-cleanup-bot-safety-holds.test.ts
+          )
+          git diff --quiet "$BASE" "3ad7923d25d7f74b1971641416425037f2e35a9f" -- "${files[@]}"
+          for sha in "$BASE" "3ad7923d25d7f74b1971641416425037f2e35a9f"; do
+            git checkout -q --detach "$sha"
+            git diff --quiet "$BASE" HEAD -- pnpm-lock.yaml package.json
+            git show -s --format='unit %H %T' HEAD
+            rc=0
+            pnpm test --maxWorkers=1 "${files[@]}" > "$RUNNER_TEMP/unit.log" 2>&1 || rc=$?
+            echo "unit exit=$rc"
+            node --input-type=commonjs <<'JS'
+          const log=require('fs').readFileSync(require('path').join(process.env.RUNNER_TEMP,'unit.log'),'utf8').replace(/\x1b\[[0-9;]*m/g,'')
+          for(const line of log.split(/\r?\n/)){
+            if (/^\s*(?:FAIL\s|❯\s+src\/|✓\s+src\/|Test Files|Tests\s|AssertionError|Error:|×\s+)/.test(line))console.log(line.trim().slice(0,190))
+            if(/^[+-] |^\s*(?:Expected|Received):/.test(line) && /[A-Z]:[\\/]/i.test(line))console.log("path diff",line.trim().replace(/[A-Za-z0-9_-]{13,}/g,"…").slice(0,160))
+          }
+          JS
+          done

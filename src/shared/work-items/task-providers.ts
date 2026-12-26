@@ -1,22 +1,5 @@
 export type TaskProvider = 'github' | 'gitlab' | 'linear' | 'jira'
 
-export type TaskIntegrationProvider = Extract<TaskProvider, 'jira' | 'linear'>
-
-export type TaskIntegrationVisibility = {
-  jiraIntegrationVisible?: boolean
-  linearIntegrationVisible?: boolean
-}
-
-export function isTaskIntegrationVisible(
-  settings: TaskIntegrationVisibility | null | undefined,
-  provider: string
-): boolean {
-  if (provider === 'jira' || provider === 'linear') {
-    return settings?.[`${provider}IntegrationVisible`] !== false
-  }
-  return true
-}
-
 export const TASK_PROVIDERS: readonly TaskProvider[] = ['github', 'gitlab', 'linear', 'jira']
 
 const TASK_PROVIDER_SET = new Set<TaskProvider>(TASK_PROVIDERS)
@@ -66,30 +49,6 @@ export function normalizeVisibleTaskProviders(value: unknown): TaskProvider[] {
   return normalized.length > 0 ? normalized : [...TASK_PROVIDERS]
 }
 
-export function resolveIntegrationVisibleTaskProviders(
-  preferredProviders: readonly TaskProvider[],
-  integrationVisibility?: TaskIntegrationVisibility | null
-): TaskProvider[] {
-  const visible = preferredProviders.filter((provider) =>
-    isTaskIntegrationVisible(integrationVisibility, provider)
-  )
-  return visible.length > 0 ? visible : ['github']
-}
-
-export function hideTaskProviderPreference(
-  preferredProviders: readonly TaskProvider[],
-  defaultProvider: TaskProvider,
-  provider: TaskProvider
-): { visibleTaskProviders: TaskProvider[]; defaultTaskSource: TaskProvider } {
-  const remaining = preferredProviders.filter((entry) => entry !== provider)
-  // An empty preference means all providers, so explicitly retain a fallback.
-  const visibleTaskProviders: TaskProvider[] = remaining.length > 0 ? remaining : ['github']
-  return {
-    visibleTaskProviders,
-    defaultTaskSource: resolveVisibleTaskProvider(defaultProvider, visibleTaskProviders)
-  }
-}
-
 export type TaskProviderAvailability = {
   gitlabInstalled: boolean
   linearConnected: boolean
@@ -109,20 +68,13 @@ export function filterAvailableTaskProviders(
 export function restoreAvailableDefaultTaskProvider(
   visibleProviders: readonly TaskProvider[],
   availability: TaskProviderAvailability,
-  preferredProvider: unknown,
-  integrationVisibility?: TaskIntegrationVisibility | null
+  preferredProvider: unknown
 ): TaskProvider[] {
-  const available = filterAvailableTaskProviders(
-    visibleProviders.filter((provider) =>
-      isTaskIntegrationVisible(integrationVisibility, provider)
-    ),
-    availability
-  )
+  const available = filterAvailableTaskProviders(visibleProviders, availability)
 
   // Retain access to a saved default even when other providers become available.
   if (
     isTaskProvider(preferredProvider) &&
-    isTaskIntegrationVisible(integrationVisibility, preferredProvider) &&
     isTaskProviderAvailable(preferredProvider, availability) &&
     !available.includes(preferredProvider)
   ) {

@@ -1,5 +1,4 @@
 import React from 'react'
-import { isTaskIntegrationVisible } from '../../../../../../shared/work-items/task-providers'
 import { getWorkspaceAttachments } from '../../../../../../shared/workspace-attachments/workspace-attachments'
 import { HoverCard, HoverCardTrigger } from '@/components/ui/hover-card'
 import { lazyWithRetry } from '@/app-shell/startup/lazy-with-retry'
@@ -10,10 +9,7 @@ import type { WorktreeCardDetailsHoverProps } from '../metadata/worktree-card-me
 import { preloadCommentMarkdown } from '../../../comment-markdown/comment-markdown-lazy'
 import { useActivityThreadHoverCardIntent } from '@/components/activity/thread-preview/activity-thread-hover-card-intent'
 import type * as WorktreeCardHoverContentModule from './WorktreeCardHoverContent'
-import {
-  getUnstoredLiveReviewRow,
-  getWorkspaceHoverAttachments
-} from '../review/workspace-hover-attachments'
+import { getUnstoredLiveReviewRow } from '../review/workspace-hover-attachments'
 
 const loadWorktreeCardHoverContent = (): Promise<typeof WorktreeCardHoverContentModule> =>
   import('./WorktreeCardHoverContent')
@@ -69,9 +65,7 @@ export function WorktreeCardDetailsHover({
     onOpenChange: handleEffectiveHoverOpenChange,
     openDelay
   })
-  const attachments = getWorkspaceAttachments(workspace ?? {}).filter((item) =>
-    isTaskIntegrationVisible(content.integrationVisibility, item.provider)
-  )
+  const attachments = getWorkspaceAttachments(workspace ?? {})
   const linkedItemsFilter =
     linkedItems === 'reviews' || linkedItems === 'tasks' ? linkedItems : undefined
   const showAttachmentCollection = Boolean(
@@ -82,15 +76,10 @@ export function WorktreeCardDetailsHover({
         )
       : attachments.length > 1 ||
         (attachments.length === 1 &&
-          (attachments[0].type === 'issue'
-            ? workspace !== undefined &&
-              !getWorkspaceHoverAttachments(
-                workspace,
-                { issue, linearIssue, jiraIssue, review },
-                referenceDetails,
-                attachments
-              ).liveMatched[0]
-            : !review || getUnstoredLiveReviewRow(attachments, review, referenceDetails) !== null)))
+          ((!issue && !linearIssue && !jiraIssue && !review) ||
+            // A stored review that is not the live one stays listed beside it.
+            (attachments[0].type !== 'issue' &&
+              getUnstoredLiveReviewRow(attachments, review, referenceDetails) !== null))))
   )
   const effectiveOpen = workspaceTitleEditing || (!contextMenuOpen && hoverOpen)
   const hasOpenedHover = useLatchedOpen(effectiveOpen)

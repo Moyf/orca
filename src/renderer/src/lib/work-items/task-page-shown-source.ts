@@ -17,8 +17,7 @@ export function taskPageShownSource(
       gitlabInstalled: state.preflightStatus?.glab?.installed === true,
       linearConnected: state.linearStatus?.connected === true
     },
-    state.settings?.defaultTaskSource,
-    state.settings
+    state.settings?.defaultTaskSource
   )
   return resolveVisibleTaskProvider(
     requested ?? state.settings?.defaultTaskSource,

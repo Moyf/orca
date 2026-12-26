@@ -94,8 +94,7 @@ export function useFeatureWallTaskSourcePresentation(
     jiraStatus,
     jiraStatusChecked,
     jiraStatusContextKey,
-    providerRuntimeContextKey,
-    taskIntegrationVisibility: settings
+    providerRuntimeContextKey
   })
 
   return {

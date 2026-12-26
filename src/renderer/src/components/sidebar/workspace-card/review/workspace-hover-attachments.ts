@@ -26,15 +26,15 @@ type LiveDetails = {
 export function getWorkspaceHoverAttachments(
   workspace: Worktree,
   details: LiveDetails,
-  referenceDetails?: WorkspaceReferenceDetailsMap,
-  items: readonly WorkspaceAttachment[] = getWorkspaceAttachments(workspace)
+  referenceDetails?: WorkspaceReferenceDetailsMap
 ): {
   items: WorkspaceAttachment[]
   activeKey: string | null
-  storedItems: readonly WorkspaceAttachment[]
+  storedItems: WorkspaceAttachment[]
   /** Per item: whether it is the card's own review, issue or task, enriched from live details. */
   liveMatched: boolean[]
 } {
+  const items = getWorkspaceAttachments(workspace)
   const liveMatched: boolean[] = []
   const matches = (item: WorkspaceAttachment): boolean => {
     if (item.provider === 'github' && item.type === 'issue') {
@@ -126,14 +126,12 @@ export type WorkspaceLinkedItemRow = {
 export function getWorkspaceLinkedItemRows(
   workspace: Worktree,
   details: LiveDetails,
-  referenceDetails: WorkspaceReferenceDetailsMap | undefined,
-  attachments?: readonly WorkspaceAttachment[]
+  referenceDetails: WorkspaceReferenceDetailsMap | undefined
 ): WorkspaceLinkedItemRow[] {
   const { items, activeKey, storedItems, liveMatched } = getWorkspaceHoverAttachments(
     workspace,
     details,
-    referenceDetails,
-    attachments
+    referenceDetails
   )
   const review = details.review
   // Why: references are stored in link order; surfaces list the newest first.

@@ -25,7 +25,6 @@ import type {
   NotificationSettings
 } from '../../../../shared/notifications/notification-settings-types'
 import type { SourceControlAiActionDefaults } from '../../../../shared/source-control/ai/recipes/source-control-ai-actions'
-import type { RuntimeTaskSourceSettings } from './runtime-task-source-settings'
 import type { NativeChatDefaultSettings } from '../../../../shared/agent-launch/choices/structured-native-chat-launch-route'
 import {
   applyHostChatNamingUpdate,
@@ -56,6 +55,9 @@ export type RuntimeClientSettings = Pick<
   | 'terminalScrollOnUserInput'
   | 'terminalScrollbackRows'
   | 'terminalWordSeparator'
+  | 'defaultTaskSource'
+  | 'defaultTaskViewPreset'
+  | 'visibleTaskProviders'
   | 'defaultRepoSelection'
   | 'defaultLinearTeamSelection'
   | 'githubProjects'
@@ -104,8 +106,7 @@ export type RuntimeClientSettings = Pick<
   /** Where a phone's Linear account setup goes (the "New projects open on" host); the phone reads it once
    *  when setup starts so a later change cannot move the key. Absent on older hosts. */
   trackerAccountHost: ExecutionHostId
-} & ReportedHostOwnedSettings &
-  RuntimeTaskSourceSettings
+} & ReportedHostOwnedSettings
 
 export function projectRuntimeClientSettingsDefaults(
   settings: Parameters<typeof hostNativeChatDefaults>[0] &
@@ -225,8 +226,6 @@ export type RuntimeClientSettingsUpdate = Pick<
   | 'defaultTaskSource'
   | 'defaultTaskViewPreset'
   | 'visibleTaskProviders'
-  | 'jiraIntegrationVisible'
-  | 'linearIntegrationVisible'
   | 'defaultRepoSelection'
   | 'defaultLinearTeamSelection'
   | 'githubProjects'

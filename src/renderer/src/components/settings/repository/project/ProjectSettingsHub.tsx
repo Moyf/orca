@@ -76,7 +76,6 @@ export function getProjectSubPageTitle(subpage: ProjectSettingsSubpage, t: Trans
 }
 
 type ProjectSettingsHubProps = {
-  jiraVisible?: boolean
   repo: Repo
   project: Project | null
   yamlHooks: OrcaHooks | null
@@ -87,7 +86,6 @@ type ProjectSettingsHubProps = {
 }
 
 export function ProjectSettingsHub({
-  jiraVisible,
   repo,
   project,
   yamlHooks,
@@ -132,14 +130,10 @@ export function ProjectSettingsHub({
         <SettingsNavigationRow
           icon={<Settings2 className="size-4" />}
           title={t('settings.project.hub.general', 'General')}
-          description={
-            jiraVisible
-              ? t(
-                  'settings.project.hub.generalDesc',
-                  'Display name, icon, Jira project, and sidebar visibility'
-                )
-              : t('settings.project.general.identityDesc', 'Name, icon, and project-wide defaults.')
-          }
+          description={t(
+            'settings.project.hub.generalDesc',
+            'Display name, icon, Jira project, and sidebar visibility'
+          )}
           onClick={() => onOpenSubpage('general')}
         />
       </SettingsGroup>

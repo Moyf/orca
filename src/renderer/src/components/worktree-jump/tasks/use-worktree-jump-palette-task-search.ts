@@ -96,19 +96,20 @@ export function useWorktreeJumpPaletteTaskSearch({
     [runtimeStatusByEnvironmentId]
   )
   const session = useMemo(() => ({ visible }), [visible])
-  const expanded = filter.hostIds.flatMap((id) => [
-    id,
-    ...(filterModel.equivalentHostIdsById?.get(id) ?? [])
-  ])
-  const effectiveFilter = { ...filter, hostIds: [...new Set(expanded)] }
+  const effectiveFilter = {
+    ...filter,
+    hostIds: [
+      ...new Set(
+        filter.hostIds.flatMap((id) => [id, ...(filterModel.equivalentHostIdsById?.get(id) ?? [])])
+      )
+    ]
+  }
   const searchEnabled = visible && isCmdJTaskSearchQuery(query)
   const searchKey = JSON.stringify([
     query.trim(),
     effectiveFilter,
     defaultHostId,
     settings?.visibleTaskProviders,
-    settings?.jiraIntegrationVisible,
-    settings?.linearIntegrationVisible,
     repos.map((repo) => [
       repo.id,
       repo.path,

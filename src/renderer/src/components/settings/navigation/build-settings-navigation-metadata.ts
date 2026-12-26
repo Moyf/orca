@@ -13,7 +13,6 @@ import {
   buildBotsPageSettingsSections
 } from './settings-navigation-bots-sections'
 import type { SettingsNavigationBuildOptions } from './settings-navigation-build-options'
-import { isTaskIntegrationVisible } from '../../../../../shared/work-items/task-providers'
 import {
   buildCapabilitySettingsSections,
   buildSetupSettingsSections
@@ -48,7 +47,6 @@ export function buildSettingsNavigationMetadata(
     isDev = import.meta.env.DEV,
     showAgentDashboardExperiment = false,
     isLinearConnected = false,
-    taskIntegrationVisibility,
     accountSelfDeleteAvailable = false,
     mcpServersAvailable = false,
     defaultWorktreeHostAvailable = false,
@@ -106,9 +104,7 @@ export function buildSettingsNavigationMetadata(
     optInOnlyExperiments: {
       agentDashboard: showAgentDashboardExperiment
     },
-    isLinearConnected:
-      isLinearConnected && isTaskIntegrationVisible(taskIntegrationVisibility, 'linear'),
-    taskIntegrationVisibility,
+    isLinearConnected,
     accountSelfDeleteAvailable,
     mcpServersAvailable,
     defaultWorktreeHostAvailable,
