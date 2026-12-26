@@ -1,5 +1,5 @@
-import { shallow } from 'zustand/shallow'
-import { useAppStateValueWithHostStatuses } from '@/store/slices/runtime-status/views/use-runtime-status-view'
+import type { AppState } from '@/store/types'
+import type { RuntimeStatuses } from '@/store/slices/runtime-status/views/runtime-status-owner'
 import { chatProviderAgents } from '@/runtime/native-chat/agent-catalogs/chat-provider-agents'
 import { readHostStructuredAgentsForRuntime } from '@/runtime/native-chat/agent-catalogs/host-structured-agents'
 import {
@@ -14,12 +14,13 @@ import type { TuiAgent } from '../../../../../../shared/agent-launch/catalog/tui
 import { chatProgramInstalled } from '../../../../../../shared/agent-launch/picker/agent-launch-picker-rows'
 import { STRUCTURED_AGENT_SESSION_REGISTERED_AGENTS_RUNTIME_CAPABILITY as CATALOG } from '../../../../../../shared/agent-session/capabilities/structured-agent-session-surface-capabilities'
 
-export function useSettingsChatInventory(
+export function readSettingsChatInventory(
+  appState: AppState,
+  statuses: RuntimeStatuses,
   workspace: ProspectiveWorkspace,
   detected: readonly TuiAgent[] | null,
   chatSupported: boolean
 ) {
-  return useAppStateValueWithHostStatuses((appState, statuses) => {
     if (!chatSupported) {
       return { chatOnlyKey: '', chatInventoryReady: true }
     }
@@ -45,5 +46,4 @@ export function useSettingsChatInventory(
       }
     }
     return { chatOnlyKey: chatOnly.join(' '), chatInventoryReady }
-  }, shallow)
 }
