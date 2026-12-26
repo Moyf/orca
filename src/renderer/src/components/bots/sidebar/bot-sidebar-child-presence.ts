@@ -6,9 +6,9 @@ const rows = new Map<string, Children>()
 const listeners = createListenerSet()
 let snapshot = botSidebarHasChildren
 
-function botSidebarHasChildren(key: string, hideChats = false): boolean {
+export function botSidebarHasChildren(key: string): boolean {
   const row = rows.get(key)
-  return !!row?.available && (row.workspaces || (!hideChats && row.chats))
+  return !!row?.available && (row.workspaces || row.chats)
 }
 
 export function hasBotSidebarChildPresence(key: string): boolean {
@@ -16,7 +16,7 @@ export function hasBotSidebarChildPresence(key: string): boolean {
 }
 
 function publish(): void {
-  snapshot = (key, hideChats) => botSidebarHasChildren(key, hideChats)
+  snapshot = (key) => botSidebarHasChildren(key)
   listeners.notify()
 }
 
@@ -24,13 +24,8 @@ function publish(): void {
 export function setBotSidebarChildren(key: string, update: Partial<Children>): void {
   const hadRow = rows.has(key)
   const before = botSidebarHasChildren(key)
-  const hadVisibleWorkspaces = botSidebarHasChildren(key, true)
   rows.set(key, { workspaces: false, chats: false, available: true, ...rows.get(key), ...update })
-  if (
-    !hadRow ||
-    before !== botSidebarHasChildren(key) ||
-    hadVisibleWorkspaces !== botSidebarHasChildren(key, true)
-  ) {
+  if (!hadRow || before !== botSidebarHasChildren(key)) {
     publish()
   }
 }

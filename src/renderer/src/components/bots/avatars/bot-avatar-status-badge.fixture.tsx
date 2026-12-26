@@ -24,8 +24,7 @@ const states: [string, BotAvatarBadgeState][] = [
       stopTip: { title: 'Usage limit reached', detail: 'Resumes Mon, Nov 30, 8:13 PM' }
     }
   ],
-  ['No status', { status: null, sleeping: false }],
-  ['Offline', { status: null, sleeping: false, offline: true }]
+  ['No status', { status: null, sleeping: false }]
 ]
 
 export const statesOverview = defineFixture({
