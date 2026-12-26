@@ -208,9 +208,9 @@
         },
         "events": {
           "default": [],
-          "description": "Events delivered to the plugin worker. At most 6.",
+          "description": "Events delivered to the plugin worker. At most 5.",
           "x-orca-since": "1.4.160",
-          "maxItems": 6,
+          "maxItems": 5,
           "type": "array",
           "items": {
             "$ref": "#/$defs/EventContribution"
@@ -782,7 +782,6 @@
         "on": {
           "type": "string",
           "enum": [
-            "agent.liveChats.changed",
             "workspace.created",
             "workspace.removed",
             "agent.status.changed",
@@ -792,7 +791,6 @@
           "description": "Event delivered to the plugin worker.",
           "x-orca-since": "1.4.160",
           "x-orca-enum-since": {
-            "agent.liveChats.changed": "1.4.302",
             "workspace.created": "1.4.245",
             "workspace.removed": "1.4.245",
             "agent.status.changed": "1.4.160",

@@ -21,7 +21,6 @@ import type { PluginAppearanceService } from '../../appearance/plugin-appearance
 import type { PluginEditorTypographySource } from '../../appearance/plugin-editor-typography'
 
 export type PluginRuntimeDelegate = {
-  readChatTabFrame?: PluginHostServices['readChatTabFrame']
   resolveActiveWorktreeContext(): Promise<{
     worktreeId: string
     identityKey?: string
@@ -102,7 +101,6 @@ export function bindPluginHostServices(input: {
       )
       return result.terminals.slice(0, PLUGIN_WORKSPACE_TERMINAL_LIMIT).map(pluginWorkspaceTerminal)
     },
-    readChatTabFrame: delegate.readChatTabFrame,
     listAgentStatuses: () => delegate.listAgentStatuses?.() ?? [],
     listAgentTaskTitles: () => {
       try {

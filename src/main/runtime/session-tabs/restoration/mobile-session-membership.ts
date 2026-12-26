@@ -194,19 +194,15 @@ export abstract class OrcaRuntimeWithTouchMobileSessionTabsForWorktree extends O
 
   /** A workspace's chat tabs, from the tab state alone: no PTY inventory, which only terminal tabs need.
    *  Bot reads (chats tree, Activity, Look around) ask this for a bot home, which has no terminals. */
-  async readChatTabFrame(worktreeId: string) {
+  async listChatSessionTabs(worktreeId: string): Promise<{ sessionId: string; title: string }[]> {
     this.hydrateHeadlessMobileSessionTabsFromWorkspaceSession(worktreeId, {
       allowAttachedWindow: true,
       onlyRuntimeOwnedTerminals: true
     })
     this.hydrateHeadlessMobileSessionTabsFromWorkspaceSession(worktreeId)
-    return this.getMobileSessionTabsForWorktree(worktreeId, undefined, {
+    const snapshot = await this.getMobileSessionTabsForWorktree(worktreeId, undefined, {
       includeAgentSenders: false
     })
-  }
-
-  async listChatSessionTabs(worktreeId: string): Promise<{ sessionId: string; title: string }[]> {
-    const snapshot = await this.readChatTabFrame(worktreeId)
     return snapshot.tabs.flatMap((tab) =>
       tab.type === 'agent-session' ? [{ sessionId: tab.sessionId, title: tab.title }] : []
     )
