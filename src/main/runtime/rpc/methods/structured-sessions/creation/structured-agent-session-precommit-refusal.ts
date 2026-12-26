@@ -16,6 +16,7 @@ import {
   AgentConversationCopyStartError
 } from '../../../../../native-chat/conversation-adoption/agent-conversation-copy-error'
 import { tuiAgentDisplayName } from '../../../../../../shared/agent-launch/catalog/tui-agent-display-names'
+import { errorMessage } from '../../../../../../shared/errors/error-message'
 
 export type StructuredCreateRefused = { refusal: AgentSessionWireRefusal }
 
@@ -26,7 +27,7 @@ const UNCODED_PRECOMMIT_REFUSAL_CODE: AgentSessionWireRefusalCode =
 function wireRefusalCode(error: unknown): AgentSessionWireRefusalCode | null {
   const candidates = [
     error instanceof Error && 'code' in error ? (error as { code: unknown }).code : undefined,
-    error instanceof Error ? error.message : String(error)
+    errorMessage(error)
   ]
   for (const candidate of candidates) {
     if (

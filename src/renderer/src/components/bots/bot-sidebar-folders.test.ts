@@ -1,3 +1,4 @@
+import { folderLayoutHere, snapshotPartialOrder } from './bot-folder-partial-view'
 import { foldedPath, placeGroup, forgetGroup, groupPath, toggleGroup } from './bot-folder-groups'
 import { importFolders } from './import-af-bot-folders'
 import { expect, it } from 'vitest'
@@ -309,4 +310,68 @@ it('keeps automatic membership separate from persisted folder and group placemen
   expect(readFolderLayout(JSON.stringify(layout)).groupParents).toEqual({
     'local/room': 'local/parent'
   })
+})
+
+it('keeps nested folders and group links while moving a folder across a loose bot', () => {
+  const layout = readFolderLayout(
+    JSON.stringify({
+      folders: [
+        { id: 'a', name: 'A', keys: [] },
+        { id: 'b', name: 'B', parentId: 'a', keys: ['local/parent'] },
+        { id: 'c', name: 'C', keys: [] }
+      ],
+      groupParents: { 'local/child': 'local/parent' }
+    })
+  )
+  const moved = reorderFolder(layout, 'folder:a', 'local/bot', true, ['local/bot'])
+  const saved = readFolderLayout(JSON.stringify(moved))
+  const rows = arrangeFolders(
+    [
+      { id: 'local/bot', kind: 'bot' },
+      { id: 'local/parent', kind: 'group' },
+      { id: 'local/child', kind: 'group' }
+    ],
+    saved,
+    true
+  )
+  expect(rows.rootIds).toEqual(['folder:c', 'local/bot', 'folder:a'])
+  expect(rows.rows.map((r) => r.id)).toEqual([
+    'folder:c',
+    'local/bot',
+    'folder:a',
+    'folder:b',
+    'local/parent',
+    'local/child'
+  ])
+  expect(rows.depths.get('local/child')).toBe(3)
+})
+
+it('keeps hidden descendants and group ancestry after saving the order of a partial window', () => {
+  const layout = readFolderLayout(
+    JSON.stringify({
+      migratedAF: true,
+      folders: [
+        { id: 'a', name: 'A', keys: [] },
+        { id: 'b', name: 'B', parentId: 'a', keys: ['local/parent', 'peer/offline'] },
+        { id: 'c', name: 'C', keys: ['local/other'] },
+        { id: 'd', name: 'D', parentId: 'c', keys: ['peer/hidden'] }
+      ],
+      groupParents: { 'local/child': 'local/parent' }
+    })
+  )
+  const here = folderLayoutHere(layout, [{ id: 'local/parent' }], new Set(['bot-folder:a']))
+  expect(here.folders.map((f) => [f.id, f.folded])).toEqual([
+    ['a', true],
+    ['b', false]
+  ])
+  const moved = snapshotPartialOrder(layout, ['folder:c', 'folder:a'], ['local/child'])
+  const saved = readFolderLayout(JSON.stringify(moved))
+  expect(saved.folders.map((f) => [f.id, f.parentId, f.keys])).toEqual([
+    ['c', undefined, ['local/other']],
+    ['b', 'a', ['local/parent', 'peer/offline']],
+    ['a', undefined, []],
+    ['d', 'c', ['peer/hidden']]
+  ])
+  expect(groupPath(saved, 'local/child')).toEqual(['local/child', 'local/parent'])
+  expect(saved.migratedAF).toBe(true)
 })

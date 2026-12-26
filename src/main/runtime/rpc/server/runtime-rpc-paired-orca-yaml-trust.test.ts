@@ -1,8 +1,9 @@
 import '../dispatch/testing/unused-default-rpc-methods.test-fixture'
-import { mkdtempSync, rmSync } from 'node:fs'
+import { mkdtempSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, expect, it, vi } from 'vitest'
+import { removeTree } from '../../../../shared/file-write/windows-transient-lock-removal'
 import { ORCHESTRATION_PERSON_APPROVALS_CLIENT_CAPABILITY } from '../../../../shared/orchestration/orchestration-runtime-capabilities'
 import { Store } from '../../../persistence/loading-store/store'
 import {
@@ -22,17 +23,18 @@ vi.mock('electron', () => ({
   safeStorage: { isEncryptionAvailable: () => false }
 }))
 
-const cleanups: (() => void)[] = []
-afterEach(() => {
-  for (const cleanup of cleanups.splice(0).toReversed()) {
-    cleanup()
+const roots: string[] = []
+afterEach(async () => {
+  // The profile database must release its Windows file handles before its directory is removed.
+  await closeTestStores()
+  for (const root of roots.splice(0)) {
+    await removeTree(root)
   }
-  closeTestStores()
 })
 
 it('enforces person-only atomic orca.yaml hook trust mutations and blocks non-person self-approval', async () => {
   const root = mkdtempSync(join(tmpdir(), 'orca-paired-hooks-trust-'))
-  cleanups.push(() => rmSync(root, { recursive: true, force: true }))
+  roots.push(root)
 
   const store = createSqliteTestStore(Store, { dataFile: join(root, 'state.json') })
   const repoA = {

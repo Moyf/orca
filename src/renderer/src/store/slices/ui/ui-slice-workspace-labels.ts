@@ -1,4 +1,5 @@
-import type { UISlice, UISliceGet, UISliceSet } from './ui-slice-contract'
+import type { UISlice } from './ui-slice-contract'
+import type { AppStoreSet, AppStoreGet } from '../../types'
 import {
   normalizeWorkspaceLabels,
   validateWorkspaceLabelName
@@ -6,8 +7,8 @@ import {
 import { createNonSecureContextUuid } from '../../../../../shared/identifiers/non-secure-context-uuid'
 
 export function createWorkspaceLabelActions(
-  set: UISliceSet,
-  get: UISliceGet
+  set: AppStoreSet,
+  get: AppStoreGet
 ): Pick<UISlice, 'workspaceLabels' | 'setWorkspaceLabels' | 'addWorkspaceLabel'> {
   return {
     workspaceLabels: [],
