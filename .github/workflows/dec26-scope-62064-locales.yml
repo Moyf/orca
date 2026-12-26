@@ -1,0 +1,77 @@
+name: Orca 62064 locale comparison
+on:
+  push:
+    branches: ['verify/dec26-scope-62064-locales']
+
+permissions:
+  contents: read
+
+jobs:
+  full:
+    if: github.repository == 'Moyf/orca' && github.ref == 'refs/heads/verify/dec26-scope-62064-locales'
+    runs-on: windows-2022
+    timeout-minutes: 240
+    env:
+      ORCA_BACKGROUND_LAUNCH: '1'
+      BASE: e2af2e94c643c7c7625eb118760b48d518b9db20
+      CANDIDATE: 09e1952423f64c25298101d76c014815bfcb623c
+      EXPECTED_TREE: dd3777305eb08acc80a3a715d46c87043e835377
+    steps:
+      - name: Configure checkout on Windows
+        run: |
+          git config --global core.longpaths true
+          git config --global core.autocrlf false
+      - uses: actions/checkout@v6
+        with:
+          ref: 09e1952423f64c25298101d76c014815bfcb623c
+          fetch-depth: 2
+          persist-credentials: false
+      - name: Verify candidate identity and parents
+        shell: bash
+        run: |
+          set -euo pipefail
+          git show -s --format='%H %T %P %s' HEAD
+          test "$(git rev-parse HEAD)" = "$CANDIDATE"
+          test "$(git rev-parse HEAD^{tree})" = "$EXPECTED_TREE"
+          git merge-base --is-ancestor "$BASE" HEAD
+      - uses: ./.github/actions/setup-pnpm
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '24'
+          package-manager-cache: false
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6
+        with:
+          bun-version-file: config/.bun-version
+      - name: Install pinned root dependencies
+        shell: bash
+        run: |
+          set -euo pipefail
+          node --version
+          pnpm --version
+          bun --version
+          test "$(node -p 'process.versions.node.split(".")[0]')" = 24
+          test "$(pnpm --version)" = 12.18.0
+          test "$(bun --version)" = 1.5.0
+          pnpm install --frozen-lockfile
+      - name: Compare localization extraction on the parent and candidate
+        shell: bash
+        run: |
+          set -euo pipefail
+          git diff --quiet "$BASE" "$CANDIDATE" -- package.json pnpm-lock.yaml
+          node config/scripts/workspace-package-build/build-workspace-packages.mjs
+          for sha in "$BASE" "$CANDIDATE"; do
+            git checkout --detach -q "$sha"
+            echo "extract commit=$(git rev-parse HEAD) tree=$(git rev-parse HEAD^{tree})"
+            rc=0
+            node config/scripts/localization/source-extraction/verify-localization-extraction.mjs --translation-calls-only > "$RUNNER_TEMP/extract.log" 2>&1 || rc=$?
+            echo "extraction exit=$rc"
+            node --input-type=commonjs <<'JS'
+          const fs = require('node:fs')
+          const src = fs.readFileSync(require('node:path').join(process.env.RUNNER_TEMP,'extract.log'),'utf8').replace(/\x1b\[[0-9;]*m/g,'')
+          for (const line of src.split(/\r?\n/)) {
+            if (/^  [A-Za-z_][A-Za-z0-9_.-]{1,250}$/.test(line)) console.log('key=' + line.trim())
+            if (/^(Extracted keys missing|Extracted defaults with incompatible|Catalog keys no source|Inline defaults differ|Localization extraction|  \.\.\.and [0-9])/.test(line)) console.log(line.split(':')[0].slice(0,180))
+            for (const m of line.matchAll(/\b(?:[A-Za-z]+Error|Error|ENOENT|EPERM|ENOMEM|EACCES|ERR_[A-Z_]+|ETIMEDOUT)\b/g)) console.log('error=' + m[0])
+          }
+          JS
+          done
