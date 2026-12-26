@@ -1,0 +1,96 @@
+name: AllFeats 323 diagnostics rev5
+on:
+  push:
+    branches: ['verify/dec26-af-rev5']
+
+permissions:
+  contents: read
+
+jobs:
+  full:
+    if: github.repository == 'Moyf/orca' && github.ref == 'refs/heads/verify/dec26-af-rev5'
+    runs-on: windows-2022
+    timeout-minutes: 240
+    env:
+      ORCA_BACKGROUND_LAUNCH: '1'
+      BASE: d0ea8932dcc60124d16507afa9c7b3b31a541d27
+      CANDIDATE: f856c34b910564c09abf5f467ba7fe61718a7fda
+      EXPECTED_TREE: aa09f85994d82ea41549b37f0f490cf9eff1db37
+    steps:
+      - name: Configure checkout on Windows
+        run: |
+          git config --global core.longpaths true
+          git config --global core.autocrlf false
+      - uses: actions/checkout@v6
+        with:
+          ref: f856c34b910564c09abf5f467ba7fe61718a7fda
+          fetch-depth: 2
+          persist-credentials: false
+      - name: Verify candidate identity and parents
+        shell: bash
+        run: |
+          set -euo pipefail
+          git show -s --format='%H %T %P %s' HEAD
+          test "$(git rev-parse HEAD)" = "$CANDIDATE"
+          test "$(git rev-parse HEAD^{tree})" = "$EXPECTED_TREE"
+          git merge-base --is-ancestor "$BASE" HEAD
+      - uses: ./.github/actions/setup-pnpm
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '24'
+          package-manager-cache: false
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6
+        with:
+          bun-version-file: config/.bun-version
+      - name: Install pinned root dependencies
+        shell: bash
+        run: |
+          set -euo pipefail
+          node --version
+          pnpm --version
+          bun --version
+          test "$(node -p 'process.versions.node.split(".")[0]')" = 24
+          test "$(pnpm --version)" = 12.18.0
+          test "$(bun --version)" = 1.5.0
+          pnpm install --frozen-lockfile
+      - uses: ./.github/actions/install-mobile-dependencies
+
+      - name: Check integration on Windows
+        shell: bash
+        run: |
+          set -euo pipefail
+          dest="$RUNNER_TEMP/reports"
+          mkdir -p "$dest"
+          git diff --quiet HEAD --
+          git diff --name-only --diff-filter=AM -z "$BASE" HEAD -- '*.ts' '*.tsx' '*.json' '*.mjs' '*.css' | xargs -0 -n 45 pnpm exec oxfmt --write --no-error-on-unmatched-pattern > "$dest/format.txt" 2>&1 || echo 'Formatting diagnostics'
+          pnpm sync:localization-catalog > "$dest/catalog.txt" 2>&1 || exit 2
+          pnpm sync:localization-runtime-catalog >> "$dest/catalog.txt" 2>&1 || exit 3
+          git diff --binary > "$dest/format.patch"
+          canonical="$(node -e 'const fs=require("node:fs"),p=require("node:path");const dir=fs.mkdtempSync(p.join(process.env.RUNNER_TEMP,"af323-"));process.stdout.write(fs.realpathSync.native(dir))')"
+          export TEMP="$canonical" TMP="$canonical" TMPDIR="$canonical" AF_TEMP_ROOT="$canonical"
+          trc=0
+          pnpm test src/main/runtime/repositories/runtime-repository-clone-cancellation.test.ts src/main/workspaces/cleanup/workspace-cleanup-bot-auto-cleanup.test.ts src/main/workspaces/cleanup/workspace-cleanup-bot-safety-holds.test.ts src/main/workspaces/cleanup/workspace-cleanup-progress.test.ts src/renderer/src/components/bots/bot-sidebar-folders.test.ts src/renderer/src/components/bots/bot-folder-create.test.ts --maxWorkers=1 > "$dest/targeted.txt" 2>&1 || trc=$?
+          echo "targeted $trc"
+          lint=0
+          git diff --name-only --diff-filter=AM -z "$BASE" HEAD -- '*.ts' '*.tsx' '*.mjs' | xargs -0 -n 70 pnpm exec oxlint > "$dest/lint.txt" 2>&1 || lint=$?
+          echo "lint $lint"
+          rc=0
+          pnpm tc > "$dest/desktop.txt" 2>&1 || rc=$?
+          echo "desktop $rc"
+          mc=0
+          pnpm --dir mobile typecheck > "$dest/mobile.txt" 2>&1 || mc=$?
+          echo "mobile $mc"
+          grep -E 'error TS|^::error' "$dest/"*.txt | cut -c1-260 | head -30 || true
+          qc=0
+          node config/scripts/preflight/changed-checks/check-changed-code-quality.mjs "$BASE" > "$dest/quality.txt" 2>&1 || qc=$?
+          echo "quality $qc"
+          lc=0
+          pnpm verify:localization-extraction > "$dest/extraction.txt" 2>&1 || lc=$?
+          echo "extraction $lc"
+          exit $((rc || mc || qc || lc || trc || lint))
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: integration-checks
+          path: ${{ runner.temp }}/reports/
+          retention-days: 3
