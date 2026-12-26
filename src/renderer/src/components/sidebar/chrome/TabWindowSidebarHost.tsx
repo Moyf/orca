@@ -41,7 +41,6 @@ import type { ProjectGroup } from '../../../../../shared/project/groups/project-
 import { createHostScopedRepoOf } from '../../../../../shared/sidebar-list/feed/sidebar-feed-index'
 import { SidebarLoadingStatus } from '../SidebarLoadingStatus'
 import { ScopedWindowSidebarList } from './ScopedWindowSidebarList'
-import { SidebarBotShortcuts } from '../SidebarBotSections'
 import { readWorktreeListShortcut } from '../worktree-list/navigation/use-keyboard'
 import { watchSidebarInput } from '../worktree-list/navigation/watch-pending-sidebar-rename'
 
@@ -113,25 +112,23 @@ function TabWindowFallbackSidebar({
 
 /** Dispatches popped-out tab, workspace, and project sidebars without mounting tab hooks in non-tab windows. */
 export function ScopedWindowSidebarHost(
-  props: { isTab: boolean; onOpenBot: () => void; shortcutsOnly?: boolean } & React.ComponentProps<
+  props: { isTab: boolean; onOpenBot: () => void } & React.ComponentProps<
     typeof ScopedWindowSidebarList
   >
-): React.JSX.Element | null {
+): React.JSX.Element {
   return props.isTab ? <TabWindowSidebarHost {...props} /> : <ScopedWindowSidebarList {...props} />
 }
 
 /** Routes a popped-out tab window's sidebar to its source bot, workspace, floating terminal, or unavailable fallback. */
 export function TabWindowSidebarHost({
   onOpenBot,
-  shortcutsOnly = false,
   ...listProps
 }: {
   onOpenBot: () => void
-  shortcutsOnly?: boolean
 } & Omit<
   React.ComponentProps<typeof ScopedWindowSidebarList>,
   'projectRepoId'
->): React.JSX.Element | null {
+>): React.JSX.Element {
   const snapshot = useWindowOwnershipSnapshot()
   const tabRef = useMemo(() => currentWindowWorkspaceRef(snapshot), [snapshot])
   const botsEnabled = useBotsEnabled()
@@ -243,7 +240,7 @@ export function TabWindowSidebarHost({
   const [focusSource, setFocusSource] = useState<string | null>()
   useLayoutEffect(() => {
     const cancel = () => setFocusSource(undefined)
-    if (shortcutsOnly || scope.kind !== 'pending') {
+    if (scope.kind !== 'pending') {
       cancel()
       return
     }
@@ -255,19 +252,7 @@ export function TabWindowSidebarHost({
         cancel()
       }
     })
-  }, [scope.kind, shortcutsOnly, tabIdentity])
-
-  if (shortcutsOnly) {
-    return botScopedClaims ? (
-      <SidebarBotShortcuts
-        botScoped
-        botsShown={false}
-        tabScoped
-        scopedClaims={botScopedClaims}
-        onOpenBot={onOpenBot}
-      />
-    ) : null
-  }
+  }, [scope.kind, tabIdentity])
 
   if (scope.kind === 'pending') {
     return <div data-scoped-window-sidebar="" className="flex min-h-0 flex-1 flex-col pt-1" />

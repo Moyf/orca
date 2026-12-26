@@ -267,7 +267,6 @@ const MAIN_PROCESS_INTERCEPTED_ACTIONS: Partial<
   'dashboard.toggle': 'afterBrowserChords',
   'tab.previousRecent': 'beforeBrowserChords',
   'workspace.selectByIndex': 'afterBrowserChords',
-  'bot.selectByIndex': 'afterBrowserChords',
   'tab.selectByIndex': 'afterBrowserChords',
   'tab.openQuickCommandsMenu': 'afterBrowserChords'
 }

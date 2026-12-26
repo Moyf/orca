@@ -158,10 +158,6 @@ export const uiStateAndMenuCommandsApi = {
     const listener = (_event: Electron.IpcRendererEvent, index: number) => callback(index)
     return subscribeToIpc('ui:jumpToTabIndex', listener)
   },
-  onJumpToBotIndex: (callback: (index: number) => void): (() => void) => {
-    const listener = (_event: Electron.IpcRendererEvent, index: number) => callback(index)
-    return subscribeToIpc('ui:jumpToBotIndex', listener)
-  },
   onWorktreeHistoryNavigate: (callback: (direction: 'back' | 'forward') => void): (() => void) => {
     const listener = (_event: Electron.IpcRendererEvent, direction: 'back' | 'forward') =>
       callback(direction)

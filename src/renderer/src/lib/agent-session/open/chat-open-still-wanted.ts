@@ -50,7 +50,6 @@ export type ChatOpenPickFence = {
 export function watchChatOpenPickFence(target: {
   worktreeId: string
   sessionId?: string
-  onSuperseded?: () => void
 }): ChatOpenPickFence {
   let baseline = readChatOpenView(useAppStore.getState())
   let knownSession = target.sessionId !== undefined
@@ -63,7 +62,6 @@ export function watchChatOpenPickFence(target: {
     pendingPickedSessions.clear()
     unsubscribe?.()
     unsubscribe = null
-    target.onSuperseded?.()
     return false
   }
   const observe = (state: AppState): void => {

@@ -10,7 +10,7 @@ import {
   getLineageGroupKey
 } from '../../../../../shared/sidebar-list/sections/group-keys'
 import { folderWorkspaceKey } from '../../../../../shared/workspace/identity/workspace-scope'
-import { openBotFromNumberShortcut, openBotFromSidebar } from './rows/BotRow'
+import { openBotFromSidebar } from './rows/BotRow'
 import type { BotSearchEntry } from './rows/BotSearchResultRow'
 import { pruneBotAutoUnfoldMemory } from './bot-auto-unfold-memory'
 import { botErrorMessage } from '../core/bot-presentation'
@@ -36,7 +36,7 @@ export type BotSidebarSearchState = {
   /** Esc: close and put focus back on the toggle. */
   cancel: () => void
   /** Opens a result; it closes the search and shows the entry's row unless something newer came first. */
-  select: (entry: BotSearchEntry, target?: 'home') => void
+  select: (entry: BotSearchEntry) => void
   /** The query changed, or focus left the search: a result still opening no longer touches the search. */
   supersede: () => void
   /** The section fold clicked while searching ends the search; true when that was all it did. */
@@ -170,11 +170,10 @@ export function useBotSidebarSearch({
   )
 
   const select = useCallback(
-    (entry: BotSearchEntry, target?: 'home'): void => {
+    (entry: BotSearchEntry): void => {
       const session = endSession()
       if (entry.kind === 'bot') {
         if (
-          target !== 'home' &&
           routeWorkspaceSelectionToOwner(
             folderWorkspaceKey(entry.bot.folderWorkspaceId),
             entry.bot.hostId
@@ -183,8 +182,7 @@ export function useBotSidebarSearch({
           complete(entry.id)
           return
         }
-        const openBot = target === 'home' ? openBotFromNumberShortcut : openBotFromSidebar
-        openBot(entry.bot, () => {
+        openBotFromSidebar(entry.bot, () => {
           if (session === generation.current) {
             onOpenBot()
             complete(entry.id)

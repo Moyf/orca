@@ -6,7 +6,6 @@ import SidebarHeader from './chrome/SidebarHeader'
 import SidebarNav from './chrome/SidebarNav'
 import { ScopedWindowSidebarHost } from './chrome/TabWindowSidebarHost'
 import { SecondarySidebarContent } from './chrome/SecondarySidebarContent'
-import { SidebarBotShortcuts } from './SidebarBotSections'
 import { SidebarResizeSeam } from './chrome/SidebarResizeSeam'
 import {
   isProjectWindow,
@@ -265,21 +264,6 @@ function Sidebar({
       )}
     </React.Fragment>
   )
-  const scopedSidebar = (
-    <ScopedWindowSidebarHost
-      {...{ visible: sidebarOpen, shortcutsOnly: !rowsMounted, isTab: tabWindow }}
-      projectRepoId={projectClaim?.repoId}
-      onOpenBot={closeWorkspaceBoard}
-      {...{ worktreeScrollOffsetRef, worktreeScrollAnchorRef, workspaceBoardOpen }}
-      onWorktreeCardClick={closeWorkspaceBoard}
-      onWorkspaceBoardMenuOpenChange={setWorkspaceBoardMenuOpen}
-      onWorkspaceBoardDragPreviewStart={previewWorkspaceBoardFromDrag}
-      onWorkspaceBoardDragPreviewCommit={solidifyWorkspaceBoardFromDrag}
-      onWorkspaceBoardDragPreviewCancel={cancelWorkspaceBoardDragPreview}
-      projectsCollapseTarget={collapseTarget}
-      onProjectsCollapseTargetChange={setCollapseTarget}
-    />
-  )
   const sections = {
     bots: botsSection,
     projects: projectsSection,
@@ -336,7 +320,22 @@ function Sidebar({
                       onProjectsCollapseTargetChange={setCollapseTarget}
                     />
                   ) : tabWindow || projectScoped ? (
-                    scopedSidebar
+                    <ScopedWindowSidebarHost
+                      visible={sidebarOpen}
+                      isTab={tabWindow}
+                      projectRepoId={projectClaim?.repoId}
+                      onOpenBot={closeWorkspaceBoard}
+                      worktreeScrollOffsetRef={worktreeScrollOffsetRef}
+                      worktreeScrollAnchorRef={worktreeScrollAnchorRef}
+                      workspaceBoardOpen={workspaceBoardOpen}
+                      onWorktreeCardClick={closeWorkspaceBoard}
+                      onWorkspaceBoardMenuOpenChange={setWorkspaceBoardMenuOpen}
+                      onWorkspaceBoardDragPreviewStart={previewWorkspaceBoardFromDrag}
+                      onWorkspaceBoardDragPreviewCommit={solidifyWorkspaceBoardFromDrag}
+                      onWorkspaceBoardDragPreviewCancel={cancelWorkspaceBoardDragPreview}
+                      projectsCollapseTarget={collapseTarget}
+                      onProjectsCollapseTargetChange={setCollapseTarget}
+                    />
                   ) : (
                     <>
                       {!rowsMounted || (activityInbox && sidebarBody === 'agents') ? null : (
@@ -378,17 +377,6 @@ function Sidebar({
               )}
             </>
           )}
-          {!rowsMounted &&
-            (tabWindow && !secondarySidebar ? (
-              scopedSidebar
-            ) : (
-              <SidebarBotShortcuts
-                botScoped={secondarySidebar}
-                botsShown={botsShown}
-                standalone={botsOnly}
-                onOpenBot={closeWorkspaceBoard}
-              />
-            ))}
 
           {!setScoped && sidebarOpen && affordance.visible ? (
             <SidebarProjectDropOverlay affordance={affordance} />
