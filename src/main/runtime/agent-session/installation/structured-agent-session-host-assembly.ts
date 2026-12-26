@@ -1,3 +1,4 @@
+import { structuredQuestionStatusObserver } from './structured-agent-session-question-status-observer'
 import { pruneSharedCodexProofs } from '../../../codex/app-server/shared-servers/codex-shared-server-pool'
 // Loaded on first host install: the host, router and every provider adapter stay out of startup.
 
@@ -43,13 +44,14 @@ import type { CatalogOwner } from '../model-catalog/structured-agent-model-catal
 import type { StructuredAgentSessionRuntimeDeps } from './structured-agent-session-runtime-contract'
 import type { AgentSessionRecord } from '../../../../shared/agent-session/lifecycle/agent-session-record'
 import { observePRWatchCommittedRows } from '../lifecycle/pr-watch-runtime'
+import { wslMovedChatCheckpointFolder } from '../../../persistence/moving-wsl-projects/desktop-state/wsl-moved-chat-record-lookup'
+import { createHostSidecarPromptSuggestions } from '../../../native-chat/prompt-suggestions/structured-prompt-suggestion-host-factory'
 
 export async function installOnJournal(
   deps: StructuredAgentSessionRuntimeDeps,
   { journalDatabase, store }: OpenedAgentSessionRecordStore,
   catalogOwner: CatalogOwner
 ): Promise<InstalledRuntime> {
-  const envResolvers = catalogOwner.environment
   let host: StructuredAgentSessionHost | null = null
   let chatFileCleanup: ChatFileCleanup | null = null
   const lifecycle = createStructuredAgentSessionLifecycleDelivery({
@@ -67,7 +69,7 @@ export async function installOnJournal(
     deps,
     store,
     journalDatabase,
-    environment: envResolvers,
+    environment: catalogOwner.environment,
     deliverLifecycle: lifecycle.deliver,
     followUps: createStructuredAgentSessionDispatchFollowUps({
       host: () => host,
@@ -88,19 +90,16 @@ export async function installOnJournal(
   })
   const isReadOnly = (sessionId: string): boolean =>
     (deps.readOnlySession?.(sessionId) ?? null) !== null
-  const nameProvider = (record: AgentSessionRecord): void => {
+  const nameProvider = (record: AgentSessionRecord, inheritance = false): void => {
     if (!isReadOnly(record.sessionId)) {
-      void providerNaming.push(record)
+      void providerNaming.push(record, inheritance)
     }
   }
   host = new StructuredAgentSessionHost({
     store,
     adapter,
-    nameProviderConversation: (record) => {
-      if (!isReadOnly(record.sessionId)) {
-        void providerNaming.push(record, true)
-      }
-    },
+    sidecarPromptSuggestions: createHostSidecarPromptSuggestions(deps, store, adapter, () => host),
+    nameProviderConversation: (record) => nameProvider(record, true),
     agents,
     recoveryCapsule: new AgentSessionRecoveryCapsule(deps.stateDirectory),
     journalDatabase,
@@ -109,11 +108,16 @@ export async function installOnJournal(
     ...(deps.assertQueuedMessageAllowed
       ? { assertQueuedMessageAllowed: deps.assertQueuedMessageAllowed }
       : {}),
+    ...(deps.restartContinued ? { restartContinued: deps.restartContinued } : {}),
     ...(deps.idleSweep ? { idleSweep: deps.idleSweep } : {}),
     ...(deps.idleCompaction ? { idleCompaction: deps.idleCompaction } : {}),
     probeOwner: createStructuredAgentSessionOwnerProbe(deps.hostId),
     probeOwners: createStructuredAgentSessionOwnerProbes(deps.hostId),
     resolveWorkspacePath: deps.resolveWorkspacePath,
+    checkpointFolder: wslMovedChatCheckpointFolder,
+    ...(deps.createWorkspacePathResolver
+      ? { createWorkspacePathResolver: deps.createWorkspacePathResolver }
+      : {}),
     ...(deps.isWorkspaceGone ? { isWorkspaceGone: deps.isWorkspaceGone } : {}),
     ...(deps.resolveSwitchAccountHome
       ? { resolveSwitchAccountHome: deps.resolveSwitchAccountHome }
@@ -126,6 +130,7 @@ export async function installOnJournal(
     ...(deps.onIdleProviderDeath ? { onIdleProviderDeath: deps.onIdleProviderDeath } : {}),
     ...(deps.onUserClosedProvider ? { onUserClosedProvider: deps.onUserClosedProvider } : {}),
     ...(deps.onProviderSwitched ? { onProviderSwitched: deps.onProviderSwitched } : {}),
+    ...(deps.onContextCleared ? { onContextCleared: deps.onContextCleared } : {}),
     ...(deps.resolveDefaultTargetSelection
       ? { resolveDefaultTargetSelection: deps.resolveDefaultTargetSelection }
       : {}),
@@ -137,12 +142,11 @@ export async function installOnJournal(
       return record && chatFileCleanup ? chatFileCleanup.chatAgentEnded(record) : Promise.resolve()
     },
     observeCommittedRows: observePRWatchCommittedRows,
-    ...(deps.onSessionStatusChanged ? { onSessionStatusChanged: deps.onSessionStatusChanged } : {}),
+    onSessionStatusChanged: structuredQuestionStatusObserver(deps, store),
+    onSessionAtRest: deps.onSessionAtRest,
     bindWorkerRuntime: deps.bindWorkerRuntime,
     ...(deps.readWorkerDockPresence ? { readWorkerDockPresence: deps.readWorkerDockPresence } : {}),
-    ...(deps.sessionMembershipCurrent
-      ? { sessionMembershipCurrent: deps.sessionMembershipCurrent }
-      : {}),
+    sessionMembershipCurrent: deps.sessionMembershipCurrent,
     ...(deps.statusSink ? { statusSink: deps.statusSink } : {}),
     ...(deps.conversationNaming
       ? { conversationNaming: withProviderNaming(deps.conversationNaming, nameProvider) }
@@ -192,7 +196,8 @@ export async function installOnJournal(
           event.type === 'prompt' ? event.prompt.sessionId : event.completion.sessionId
         delivery.deliver(event, installed.readStatusSummary(sessionId))
       },
-      onState: delivery.reconcile
+      onState: delivery.reconcile,
+      onClosed: delivery.forget
     })
   }
   const turnContextHost = host
@@ -213,7 +218,7 @@ export async function installOnJournal(
   let stopVisualsSweep: (() => void) | undefined
   let stopCommands: (() => void) | undefined
   let detachCatalog: (() => void) | undefined
-  const stopBackgroundWork = () => {
+  const stopOwnedWork = (): Promise<void> => {
     stopAccountRecovery?.()
     stopCodexProofPruning()
     turnAttention?.stop()
@@ -224,6 +229,8 @@ export async function installOnJournal(
     stopChatFileSweep?.()
     stopVisualsSweep?.()
     deps.turnContext?.dispose?.()
+    deps.attentionDelivery?.clear()
+    host?.deps.sidecarPromptSuggestions?.dispose()
     return namingStopped
   }
   try {
@@ -289,7 +296,7 @@ export async function installOnJournal(
     setStructuredAgentSessionHost(host)
     turnAttention?.start()
   } catch (error) {
-    await stopBackgroundWork()
+    await stopOwnedWork()
     throw error
   }
   return {
@@ -302,6 +309,6 @@ export async function installOnJournal(
       store,
       deps.logger
     ),
-    stopBackgroundWork
+    stopBackgroundWork: stopOwnedWork
   }
 }

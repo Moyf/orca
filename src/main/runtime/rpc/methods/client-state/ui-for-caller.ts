@@ -9,10 +9,10 @@ import { isHostOwnPhone } from '../../callers/host-own-phone'
 
 export function uiForCaller(
   state: PersistedUIState,
-  context: Pick<RpcContext, 'clientKind' | 'pairedDeviceParentId'>
+  context: Pick<RpcContext, 'clientKind' | 'pairedDeviceParentId' | 'runtime'>
 ): PairedUiState & Pick<PersistedUIState, 'hideWorkspacesFromOtherDevices'> {
   const ui = {
-    ...omitPairingLocalUiFields(state),
+    ...omitPairingLocalUiFields({ ...state, trustedOrcaHooks: context.runtime.getCommittedTrustedOrcaHooks?.() ?? state.trustedOrcaHooks ?? {} }),
     collapsedGroups: sharedCollapsedGroups(state.collapsedGroups)
   }
   // Presence tells the phone this host shares the filter; older hosts omit it, preserving the phone's local value.
