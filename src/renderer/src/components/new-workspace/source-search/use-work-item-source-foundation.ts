@@ -29,7 +29,7 @@ import { localPreflightContextKey } from '../../../runtime/hosts/preflight/local
 import type {
   NormalizedWorkItemSourceSearchProps,
   RepoBackedSearchTarget
-} from '../name-field/smart-workspace-name-field-model'
+} from '@/lib/workspace/creation/smart-workspace-name-field-model'
 
 export function useWorkItemSourceFoundation(props: NormalizedWorkItemSourceSearchProps) {
   const {
@@ -222,7 +222,7 @@ export function useWorkItemSourceFoundation(props: NormalizedWorkItemSourceSearc
     linearStatusChecked: hasLinearSearchSource || linearStatusChecked,
     linearStatusPending: hasLinearSearchSource && !linearConnection.loaded,
     checkLinearConnection,
-    jiraSourceConnected
+    jiraConnection
   })
   const linearUrlIntent = linearVisible
     ? parseBoundedSmartWorkspaceLinearIssueUrlIntent(value)
@@ -248,14 +248,14 @@ export function useWorkItemSourceFoundation(props: NormalizedWorkItemSourceSearc
     JSON.stringify([linearResultScope, query]),
     [],
     recomputeOn([providerRuntimeSessionGeneration], () => getLinearSourceScope(source)),
-    (previousData, previousTarget) => {
-      const previous: unknown = JSON.parse(previousTarget)
+    ({ target, value: previousValue }) => {
+      const previous: unknown = JSON.parse(target)
       return ordinaryLinearQuery &&
         query.trim() !== '' &&
         Array.isArray(previous) &&
         previous[0] === linearResultScope
-        ? previousData
-        : []
+        ? { data: previousValue.data }
+        : {}
     }
   )
 
@@ -294,7 +294,9 @@ export function useWorkItemSourceFoundation(props: NormalizedWorkItemSourceSearc
     repoBackedSearchTargets,
     linearSourceContext,
     jiraConnectionStatus,
+    jiraConnection,
     jiraSource,
+    jiraSourceConnected,
     ...jiraProject,
     showJiraSiteContext:
       availability.mode === 'jira' && jiraConnectionStatus?.selectedSiteId === 'all',

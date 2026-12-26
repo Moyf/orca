@@ -1,9 +1,10 @@
 import { replaceEqualDeep, useQueryClient } from '@tanstack/react-query'
+import { reconcileJiraConnection } from '../providers/jira/jira-mobile-connection'
 import { useHostQuery } from '../../query/host-query'
 import { restoreStoredHostQueries } from '../../query/host-query-persistence'
 import { connectionHostStatus } from '../../query/host-status-query'
 import type { ClientSettingsActionsModel } from './use-mobile-tasks-client-settings-actions'
-import { resolveHydratedTaskViewState } from '../task-list/mobile-tasks-hydrated-view-state'
+import { normalizeLinearFilter } from '../item-detail/mobile-tasks-item-mapping'
 import { taskRuntimeStatusRead } from './mobile-task-runtime-operations'
 import { firstPaintTaskKeys, NO_TASK_INPUT, TASKS_TARGET } from './task-query-storage'
 import {
@@ -46,7 +47,7 @@ function providerView(
     preferredProviders.includes('linear') && !availableProviders.includes('linear')
       ? [...availableProviders, 'linear' as const]
       : availableProviders
-  return { visibleProviders, linearIsConnected }
+  return { preferredProviders, visibleProviders, linearIsConnected }
 }
 
 export function useMobileTasksRuntimeHydration(model: ClientSettingsActionsModel) {
@@ -55,18 +56,12 @@ export function useMobileTasksRuntimeHydration(model: ClientSettingsActionsModel
     connState,
     defaultLinearTeamSelectionRef,
     hostId,
-    provider,
-    requestedTaskSource,
     resetGitHubItemsState,
     resetWorkspaceCreateState,
     setActionItem,
-    setAppliedQuery,
-    setDefaultGitHubPreset,
     setDetailPayload,
     setError,
-    setGithubKind,
-    setGithubMode,
-    setGithubPreset,
+    setGitlabMissing,
     setGithubProjectHiddenFieldIdsByView,
     setGithubProjectSettings,
     setGithubProjectTable,
@@ -79,7 +74,6 @@ export function useMobileTasksRuntimeHydration(model: ClientSettingsActionsModel
     jiraAccountBindingRef,
     linearAccountBindingRef,
     jiraStatusRequestIdRef,
-    setJiraFilter,
     setLinearFilter,
     setLinearStatusPickerItem,
     setLinearTeams,
@@ -94,8 +88,6 @@ export function useMobileTasksRuntimeHydration(model: ClientSettingsActionsModel
     setProjectRepoNotInOrca,
     setProjectRowDetail,
     setProjectRowItem,
-    setProvider,
-    setQuery,
     setRuntimeTaskSettings,
     setSelectedLinearTeamIds,
     setSelectedLinearWorkspaceId,
@@ -111,6 +103,8 @@ export function useMobileTasksRuntimeHydration(model: ClientSettingsActionsModel
     setTasksSupportState,
     setTrustedOrcaHooks,
     setVisibleProviders,
+    provider,
+    setProvider,
     taskResumeRef,
     taskUiReady,
     visibleProviders
@@ -120,14 +114,14 @@ export function useMobileTasksRuntimeHydration(model: ClientSettingsActionsModel
   const [hydrationAttempt, setHydrationAttempt] = useState(0)
   // Set once this screen has drawn a view, so a dropped connection keeps what the user has on screen.
   const viewShownRef = useRef(false)
-  // What the screen draws: source, filters and query. Safe from a stored copy, which nothing acts on.
+  // What the screen draws: sources and filters. Safe from a stored copy, which nothing acts on.
   function applyView(hydration: TaskHydration): void {
     viewShownRef.current = true
     const { settings } = hydration
     const resume = hydration.ui?.taskResumeState ?? {}
     setGithubProjectHiddenFieldIdsByView(resume.githubProjectHiddenFieldIdsByView ?? {})
 
-    const { visibleProviders: nextVisibleProviders, linearIsConnected } = providerView(
+    const { preferredProviders, visibleProviders: nextVisibleProviders, linearIsConnected } = providerView(
       settings,
       hydration.glabInstalled,
       hydration.linearConnected
@@ -138,27 +132,15 @@ export function useMobileTasksRuntimeHydration(model: ClientSettingsActionsModel
       setLinearTeams([])
       setSelectedLinearTeamIds(new Set())
       setSelectedLinearWorkspaceId(null)
+    } else if (hydration.linearWorkspaceId !== undefined) {
+      setSelectedLinearWorkspaceId(hydration.linearWorkspaceId)
     }
     setSelectedRepoIds(new Set(settings.defaultRepoSelection ?? []))
     defaultLinearTeamSelectionRef.current = settings.defaultLinearTeamSelection ?? null
-    const view = resolveHydratedTaskViewState({
-      settings,
-      resume,
-      requestedTaskSource,
-      visibleProviders: nextVisibleProviders
-    })
-
     setVisibleProviders(nextVisibleProviders)
-    setProvider(view.provider)
-    setGithubMode(resume.githubMode === 'project' ? 'project' : 'items')
-    setDefaultGitHubPreset(view.defaultGithubPreset)
-    setGithubPreset(view.githubPreset)
-    setGithubKind(view.githubKind)
-    setLinearFilter(view.linearFilter)
-    setJiraFilter(view.jiraFilter)
+    setGitlabMissing(preferredProviders.includes('gitlab') && !hydration.glabInstalled)
+    setLinearFilter(normalizeLinearFilter(resume.linearPreset))
     setGithubProjectSettings(settings.githubProjects ?? EMPTY_GITHUB_PROJECT_SETTINGS)
-    setQuery(view.query)
-    setAppliedQuery(view.appliedQuery)
   }
 
   // Until Tasks is ready the screen keeps the view it last had, from this document or an earlier launch.
@@ -317,7 +299,12 @@ export function useMobileTasksRuntimeHydration(model: ClientSettingsActionsModel
         .then((connection) => {
           if (!stale && jiraStatusRequestIdRef.current === jiraRequestId) {
             // Unchanged keeps its identity, so the list read it feeds is not restarted.
-            setJiraConnection((current) => replaceEqualDeep(current, connection))
+            setJiraConnection((current) =>
+              replaceEqualDeep(
+                current,
+                current.sitePicked ? reconcileJiraConnection(current, connection) : connection
+              )
+            )
           }
         })
         .catch(() => {})
@@ -355,7 +342,7 @@ export function useMobileTasksRuntimeHydration(model: ClientSettingsActionsModel
     return () => {
       stale = true
     }
-  }, [client, connState, hostId, hydrationAttempt, requestedTaskSource])
+  }, [client, connState, hostId, hydrationAttempt])
 
   // Observe the same hydration as the opening read. On a host visibility change only update
   // the provider controls: replaying the whole saved view would overwrite an in-progress search.
@@ -370,7 +357,7 @@ export function useMobileTasksRuntimeHydration(model: ClientSettingsActionsModel
     liveHydration?.settings ?? {}
   const glabInstalled = liveHydration?.glabInstalled
   const linearConnected = liveHydration?.linearConnected
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (!taskUiReady || glabInstalled === undefined || linearConnected === undefined) {
       return
     }
