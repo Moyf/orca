@@ -1,4 +1,3 @@
-import { parseBoundedSmartWorkspaceLinearIssueUrlIntent } from '../../../../../shared/new-workspace/smart-workspace-linear-intent'
 import { useEffect, useMemo } from 'react'
 import { filterAvailableTaskProviders } from '../../../../../shared/work-items/task-providers'
 import type { ExecutionHostId } from '../../../../../shared/execution-host/execution-host'
@@ -44,12 +43,10 @@ export function useSmartWorkspaceFieldAvailability({
   expectedPreflightContextKey,
   refreshPreflightStatus,
   linearStatus,
-  linearVisible,
   linearStatusChecked,
   linearStatusPending,
   checkLinearConnection,
-  jiraConnection,
-  jiraEnabled
+  jiraConnection
 }: {
   props: NormalizedWorkItemSourceSearchProps
   state: FieldState
@@ -62,12 +59,10 @@ export function useSmartWorkspaceFieldAvailability({
   expectedPreflightContextKey: string
   refreshPreflightStatus: () => Promise<void>
   linearStatus: { connected?: boolean }
-  linearVisible: boolean
   linearStatusChecked: boolean
   /** The searched host's Linear status is still loading. */
   linearStatusPending: boolean
   checkLinearConnection: () => Promise<void>
-  jiraEnabled: boolean
   jiraConnection: ReturnType<typeof useJiraSourceConnection>
 }) {
   const t = useTranslate()
@@ -97,13 +92,10 @@ export function useSmartWorkspaceFieldAvailability({
     () =>
       filterAvailableTaskProviders(['github', 'gitlab', 'linear'], {
         gitlabInstalled: gitlabSourceAvailable,
-        linearConnected: linearVisible && linearStatus.connected === true
+        linearConnected: linearStatus.connected === true
       }),
-    [gitlabSourceAvailable, linearStatus.connected, linearVisible]
+    [gitlabSourceAvailable, linearStatus.connected]
   )
-  const linearUrlIntent = linearVisible
-    ? parseBoundedSmartWorkspaceLinearIssueUrlIntent(value)
-    : null
   const linearAvailable = availableTaskProviders.includes('linear')
   const availableModes = getSmartWorkspaceNameModes(t).filter((item) => {
     if (textOnly) {
@@ -119,9 +111,6 @@ export function useSmartWorkspaceFieldAvailability({
       return linearAvailable
     }
     if (item.id === 'jira') {
-      if (!jiraEnabled) {
-        return false
-      }
       return (
         jiraConnection.status?.connected === true ||
         jiraConnection.failed ||
@@ -136,7 +125,7 @@ export function useSmartWorkspaceFieldAvailability({
   // Why: an unknown status is not a disconnect; keep a chosen Linear tab until it settles.
   const mode =
     availableModes.some((item) => item.id === storedMode) ||
-    (storedMode === 'linear' && linearVisible && linearStatusPending && !textOnly) ||
+    (storedMode === 'linear' && linearStatusPending && !textOnly) ||
     (storedMode === 'gitlab' && !preflightStatusCurrent && !textOnly && !repoBackedSourcesDisabled)
       ? storedMode
       : (availableModes[0]?.id ?? 'text')
@@ -154,14 +143,13 @@ export function useSmartWorkspaceFieldAvailability({
     if (!preflightStatusChecked || !preflightStatusCurrent) {
       void refreshPreflightStatus()
     }
-    if (linearVisible && !linearStatusChecked) {
+    if (!linearStatusChecked) {
       void checkLinearConnection()
     }
   }, [
     checkLinearConnection,
     disabled,
     linearStatusChecked,
-    linearVisible,
     preflightStatusChecked,
     preflightStatusCurrent,
     refreshPreflightStatus,
@@ -177,8 +165,6 @@ export function useSmartWorkspaceFieldAvailability({
     mode,
     gitlabSourceAvailable,
     linearAvailable,
-    jiraSourceConnected: jiraEnabled && jiraConnection.status?.connected === true,
-    linearUrlIntent,
     availableModes,
     mrStateFilters
   }

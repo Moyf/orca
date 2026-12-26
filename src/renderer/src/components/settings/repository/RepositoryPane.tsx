@@ -30,7 +30,6 @@ import { getRepositoryPaneSearchMetadata } from './repository-search'
 import type { RepositoryPaneRepoUpdate } from './repository-pane-repo-update'
 import { useTranslate } from '@/i18n/use-translate'
 import { matchesRepositoryIdentitySearch } from './identity/repository-identity-search'
-import { isTaskIntegrationVisible } from '../../../../../shared/work-items/task-providers'
 import { ProjectConfigurationSections } from './project/ProjectConfigurationSections'
 import { ProjectSettingsHub, type ProjectSettingsSubpage } from './project/ProjectSettingsHub'
 import { ProjectSettingsSubpageView } from './project/ProjectSettingsSubpageView'
@@ -110,7 +109,6 @@ export function RepositoryPane({
   )
   const searchQuery = useAppStoreKey('settingsSearchQuery')
   const settings = useAppStoreKey('settings')
-  const jiraVisible = isTaskIntegrationVisible(settings, 'jira')
   const worktreeVisibilityDefaultsByHost = useAppStoreKey('worktreeVisibilityDefaultsByHost')
   const repoOwnerSettings = settings
     ? {
@@ -176,7 +174,7 @@ export function RepositoryPane({
     projectRuntime: projectRuntimeEntries,
     removeProject: removeProjectEntry,
     sidebarVisibility: sidebarVisibilityEntry
-  } = getRepositoryPaneSearchMetadata(repo, { isLocalWindowsProject, jiraVisible }, t)
+  } = getRepositoryPaneSearchMetadata(repo, { isLocalWindowsProject }, t)
 
   const hooksSection =
     hooksSupported &&
@@ -328,7 +326,6 @@ export function RepositoryPane({
       return (
         <div ref={setRepositoryPaneRootRef}>
           <ProjectSettingsHub
-            jiraVisible={jiraVisible}
             repo={repo}
             project={project}
             yamlHooks={yamlHooks}

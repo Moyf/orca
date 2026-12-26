@@ -17,7 +17,6 @@ import {
   type TaskSourceContext
 } from '../../../../shared/work-items/task-source-context'
 import {
-  isTaskIntegrationVisible,
   normalizeVisibleTaskProviders,
   type TaskProvider
 } from '../../../../shared/work-items/task-providers'
@@ -61,9 +60,7 @@ export function createCmdJTaskSearchRequests(args: {
 }): CmdJTaskSearchRequest[] {
   const { query, settings, filter, signal, hostLabels, unreachableHostIds } = args
   const state = useAppStore.getState()
-  const providers = normalizeVisibleTaskProviders(settings?.visibleTaskProviders).filter(
-    (provider) => isTaskIntegrationVisible(settings, provider)
-  )
+  const providers = normalizeVisibleTaskProviders(settings?.visibleTaskProviders)
   const requests: CmdJTaskSearchRequest[] = []
   const eligibleRepos = args.repos.filter(
     (repo) =>

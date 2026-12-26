@@ -21,14 +21,6 @@ import { SettingsGroup } from '../section-layout/SettingsGroup'
 import { INTEGRATION_SETTING_TARGET_IDS } from './integrations-search'
 import { useTranslate } from '@/i18n/use-translate'
 import type { SettingsHostScope } from '@/runtime/hosts/selection/settings-host-scope'
-import { appStoreActions } from '@/store/actions'
-import { useAppStoreKey } from '@/store/use-app-store-keys'
-import { toast } from 'sonner'
-import {
-  isTaskIntegrationVisible,
-  type TaskIntegrationProvider
-} from '../../../../../shared/work-items/task-providers'
-import { SettingsSwitchRow } from '../form-controls/SettingsFormControls'
 import { SettingsHostBadge, settingsHostSentenceName } from '../host-scope/SettingsHostBadge'
 import { useScopeServerName } from '../../provider-accounts/use-provider-host-scope'
 
@@ -92,50 +84,6 @@ export function IntegrationsHostBadge({
   )
 }
 
-function TaskIntegrationRow({
-  provider,
-  label,
-  directory,
-  children
-}: {
-  provider: TaskIntegrationProvider
-  label: string
-  directory: Pick<React.ComponentProps<typeof ProviderRow>, 'expanded' | 'setExpanded'>
-  children: React.ReactNode
-}): React.JSX.Element {
-  const t = useTranslate()
-  const visible = useAppStoreKey('settings', (settings) =>
-    isTaskIntegrationVisible(settings, provider)
-  )
-
-  return (
-    <ProviderRow {...directory} id={INTEGRATION_SETTING_TARGET_IDS[provider]}>
-      <SettingsSwitchRow
-        className="px-4"
-        label={label}
-        description={t(
-          'settings.integrations.taskProviderVisibility',
-          'Show this integration in Orca. Turning it off keeps your connection and settings.'
-        )}
-        checked={visible}
-        onChange={() => {
-          void appStoreActions
-            .updateSettingsOrThrow({ [`${provider}IntegrationVisible`]: !visible })
-            .catch(() => {
-              toast.error(
-                t(
-                  'settings.integrations.taskProviderVisibilityFailed',
-                  'Could not save integration visibility.'
-                )
-              )
-            })
-        }}
-      />
-      {visible ? children : null}
-    </ProviderRow>
-  )
-}
-
 export function IntegrationsPane({
   hostScope
 }: {
@@ -186,20 +134,12 @@ export function IntegrationsPane({
             'Browse tasks and start workspaces with linked issue details.'
           )}
         >
-          <TaskIntegrationRow
-            provider="linear"
-            label={t('settings.integrations.showLinear', 'Show Linear in Orca')}
-            directory={directory}
-          >
+          <ProviderRow {...directory} id={INTEGRATION_SETTING_TARGET_IDS.linear}>
             <LinearIntegrationCard hostScope={hostScope} />
-          </TaskIntegrationRow>
-          <TaskIntegrationRow
-            provider="jira"
-            label={t('settings.integrations.showJira', 'Show Jira in Orca')}
-            directory={directory}
-          >
+          </ProviderRow>
+          <ProviderRow {...directory} id={INTEGRATION_SETTING_TARGET_IDS.jira}>
             <JiraIntegrationCard hostScope={hostScope} />
-          </TaskIntegrationRow>
+          </ProviderRow>
         </SettingsGroup>
       </div>
     </IntegrationCardPresentationProvider>

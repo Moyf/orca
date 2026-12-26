@@ -3375,13 +3375,7 @@
       },
       "azureDevOps": {
         "selfHostedBaseUrlHint": "Для локального Azure DevOps Server также задайте ORCA_AZURE_DEVOPS_API_BASE_URL."
-      },
-      "description": "Подключайте сервисы хостинга кода и выбирайте, какие интеграции для задач отображаются в Orca.",
-      "showJira": "Показывать Jira в Orca",
-      "showLinear": "Показывать Linear в Orca",
-      "taskProviderVisibility": "Показывать эту интеграцию в Orca. Если скрыть её, подключение и настройки сохранятся.",
-      "taskProviderVisibilityDisabled": "Снова показать эту интеграцию.",
-      "taskProviderVisibilityFailed": "Не удалось сохранить настройку видимости интеграции."
+      }
     },
     "deleteAccount": {
       "description": "Навсегда удаляет ваш аккаунт Orca и его данные в облаке.",
@@ -3776,11 +3770,6 @@
       },
       "description": "Оставьте видимым хотя бы один раздел.",
       "botsUnavailable": "Bots выключены."
-    },
-    "tasks": {
-      "providerCardsDescription": "На каждой карточке видны шаги настройки и указано, отображается ли источник в разделе «Задачи».",
-      "providersDescription": "Выберите, какие системы отслеживания задач отображаются в разделе «Задачи».",
-      "setupDescription": "Настройте источники задач и выберите, какие из них отображаются в разделе «Задачи»."
     }
   },
   "menu": {
@@ -32302,9 +32291,6 @@
       "tile12": {
         "title": "PDF, изображения, CSV, Markdown"
       }
-    },
-    "integrations": {
-      "codeHostTasksSummary": "Задачи из <provider>{{provider}}</provider> доступны в списке задач"
     }
   },
   "setupScriptPrompt": {

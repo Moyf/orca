@@ -16,8 +16,6 @@ import type { WorkspaceStatusDefinition } from '../../../../../../shared/worktre
 import { getWorkspaceStatusVisualMeta } from '../../workspace-status/presentation/workspace-status'
 import WorkspaceStatusAppearancePopover from '../../workspace-status/presentation/WorkspaceStatusAppearancePopover'
 import { useTranslate } from '@/i18n/use-translate'
-import { useAppStoreKey } from '@/store/use-app-store-keys'
-import { isTaskIntegrationVisible } from '../../../../../../shared/work-items/task-providers'
 import { translateWorkspaceBoardStatusLabel } from '../../workspace-status/presentation/workspace-board-status-label'
 
 type WorkspaceKanbanSettingsMenuProps = {
@@ -46,9 +44,6 @@ export default function WorkspaceKanbanSettingsMenu({
   onAddStatus
 }: WorkspaceKanbanSettingsMenuProps): React.JSX.Element {
   const t = useTranslate()
-  const linearVisible = useAppStoreKey('settings', (settings) =>
-    isTaskIntegrationVisible(settings, 'linear')
-  )
   const { i18n } = useTranslation()
   const language = i18n.resolvedLanguage ?? i18n.language
   const hostManagedLabelId = React.useId()
@@ -90,36 +85,34 @@ export default function WorkspaceKanbanSettingsMenu({
           }
         }}
       >
-        {linearVisible ? (
-          <div className="px-1 pb-2">
-            <div className="flex items-start justify-between gap-3 rounded-md px-1.5 py-1.5 hover:bg-worktree-sidebar-accent/70">
-              <span className="min-w-0 space-y-0.5">
-                <span className="block text-[12px] font-medium leading-4 text-foreground">
-                  {t(
-                    'auto.components.sidebar.WorkspaceKanbanSettingsMenu.87d24a0c2f',
-                    'Sync board and issue status'
-                  )}
-                </span>
-                <span className="block text-[11px] leading-4 text-muted-foreground">
-                  {t(
-                    'auto.components.sidebar.WorkspaceKanbanSettingsMenu.4c2eaa78cc',
-                    'Moving a linked workspace updates its Linear issue status when a matching workflow state exists.'
-                  )}
-                </span>
-              </span>
-              <Switch
-                checked={syncTaskStatusFromWorkspaceBoard}
-                onCheckedChange={() =>
-                  onSyncTaskStatusFromWorkspaceBoardChange(!syncTaskStatusFromWorkspaceBoard)
-                }
-                aria-label={t(
+        <div className="px-1 pb-2">
+          <div className="flex items-start justify-between gap-3 rounded-md px-1.5 py-1.5 hover:bg-worktree-sidebar-accent/70">
+            <span className="min-w-0 space-y-0.5">
+              <span className="block text-[12px] font-medium leading-4 text-foreground">
+                {t(
                   'auto.components.sidebar.WorkspaceKanbanSettingsMenu.87d24a0c2f',
                   'Sync board and issue status'
                 )}
-              />
-            </div>
+              </span>
+              <span className="block text-[11px] leading-4 text-muted-foreground">
+                {t(
+                  'auto.components.sidebar.WorkspaceKanbanSettingsMenu.4c2eaa78cc',
+                  'Moving a linked workspace updates its Linear issue status when a matching workflow state exists.'
+                )}
+              </span>
+            </span>
+            <Switch
+              checked={syncTaskStatusFromWorkspaceBoard}
+              onCheckedChange={() =>
+                onSyncTaskStatusFromWorkspaceBoardChange(!syncTaskStatusFromWorkspaceBoard)
+              }
+              aria-label={t(
+                'auto.components.sidebar.WorkspaceKanbanSettingsMenu.87d24a0c2f',
+                'Sync board and issue status'
+              )}
+            />
           </div>
-        ) : null}
+        </div>
         <DropdownMenuLabel>
           {t('auto.components.sidebar.WorkspaceKanbanSettingsMenu.395e541d5d', 'Statuses')}
         </DropdownMenuLabel>

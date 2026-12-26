@@ -3162,13 +3162,7 @@
       },
       "azureDevOps": {
         "selfHostedBaseUrlHint": "若使用自行架設的 Azure DevOps Server，還需設定 ORCA_AZURE_DEVOPS_API_BASE_URL。"
-      },
-      "description": "連接程式碼託管服務，並選擇要在 Orca 中顯示的任務整合。",
-      "showJira": "在 Orca 中顯示 Jira",
-      "showLinear": "在 Orca 中顯示 Linear",
-      "taskProviderVisibility": "關閉後會隱藏此整合，並保留既有的連線和設定。",
-      "taskProviderVisibilityDisabled": "重新顯示此整合。",
-      "taskProviderVisibilityFailed": "無法儲存整合的顯示設定。"
+      }
     },
     "shareSkills": {
       "teamDisabled": "你的團隊已關閉技能分享功能。",
@@ -3556,11 +3550,6 @@
     "openIn": {
       "labelRequired": "請輸入選單標籤以儲存此應用程式。",
       "commandRequired": "請輸入終端機命令以儲存此應用程式。"
-    },
-    "tasks": {
-      "providerCardsDescription": "每張卡片會顯示設定步驟，以及該來源是否顯示於任務頁面。",
-      "providersDescription": "選擇要在任務頁面顯示的任務來源。",
-      "setupDescription": "設定任務來源，並選擇要在任務頁面顯示的來源。"
     }
   },
   "menu": {
@@ -31114,9 +31103,6 @@
       "tile12": {
         "title": "PDF、圖片、CSV、Markdown"
       }
-    },
-    "integrations": {
-      "codeHostTasksSummary": "可在任務頁面查看 <provider>{{provider}}</provider> 的議題"
     }
   },
   "setupScriptPrompt": {

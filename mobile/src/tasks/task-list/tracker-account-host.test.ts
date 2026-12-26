@@ -1,4 +1,3 @@
-import { closeHiddenTrackerSetup } from './tracker-setup-visibility'
 import { describe, expect, it, vi } from 'vitest'
 import type { RpcClient } from '../../transport/rpc/rpc-client-contract'
 import type { RpcResponse } from '../../transport/rpc/rpc-wire-types'
@@ -74,46 +73,6 @@ async function connect(target: RpcClient): Promise<void> {
 }
 
 describe('trackerAccountWriteClient', () => {
-  it('closes hidden Linear setup and refuses its pending write without closing Jira', async () => {
-    const tracker: Tracker = { value: 'local' }
-    const { client, sent } = desktop(tracker)
-    const bound = bindTrackerAccount(client, CAPS)
-    await bound.destination
-    const setup = {
-      linearAccountBindingRef: { current: bound },
-      jiraAccountBindingRef: { current: bound },
-      setShowLinearConnect: vi.fn(),
-      setLinearApiKeyDraft: vi.fn(),
-      setLinearConnectState: vi.fn(),
-      setLinearConnectError: vi.fn(),
-      setShowJiraConnect: vi.fn()
-    }
-    closeHiddenTrackerSetup({ linearIntegrationVisible: true }, setup)
-    expect(setup.linearAccountBindingRef.current).toBe(bound)
-    expect(setup.setShowLinearConnect).not.toHaveBeenCalled()
-    expect(setup.setLinearApiKeyDraft).not.toHaveBeenCalled()
-
-    let release!: () => void
-    tracker.pauseSettings = new Promise<void>((resolve) => {
-      release = resolve
-    })
-    const pending = trackerAccountWriteClient(setup.linearAccountBindingRef, client).then((target) =>
-      target.sendRequest('linear.connect')
-    )
-    await Promise.resolve()
-    closeHiddenTrackerSetup({ linearIntegrationVisible: false }, setup)
-    release()
-    await expect(pending).rejects.toMatchObject({ reason: 'changed', requiresReopen: true })
-    expect(sent.some((call) => call.method === 'linear.connect')).toBe(false)
-    expect(setup.linearAccountBindingRef.current).toBeNull()
-    expect(setup.setShowLinearConnect).toHaveBeenCalledWith(false)
-    expect(setup.setLinearApiKeyDraft).toHaveBeenCalledWith('')
-    expect(setup.setLinearConnectState).toHaveBeenCalledWith('idle')
-    expect(setup.setLinearConnectError).toHaveBeenCalledWith('')
-    expect(setup.jiraAccountBindingRef.current).toBe(bound)
-    expect(setup.setShowJiraConnect).not.toHaveBeenCalled()
-  })
-
   it.each(['jira.connect', 'linear.connect', 'linear.selectWorkspace'])(
     'refuses %s when an unrelated pending settings read predates the switch',
     async (method) => {

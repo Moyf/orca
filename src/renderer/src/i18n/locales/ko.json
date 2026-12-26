@@ -2030,13 +2030,7 @@
       },
       "azureDevOps": {
         "selfHostedBaseUrlHint": "자체 호스팅 Azure DevOps Server를 사용하는 경우 ORCA_AZURE_DEVOPS_API_BASE_URL도 설정하세요."
-      },
-      "description": "코드 호스팅 서비스를 연결하고 Orca에 표시할 작업 연동을 선택하세요.",
-      "showJira": "Orca에서 Jira 표시",
-      "showLinear": "Orca에서 Linear 표시",
-      "taskProviderVisibility": "이 연동을 Orca에 표시합니다. 숨겨도 연결과 설정은 유지됩니다.",
-      "taskProviderVisibilityDisabled": "이 연동을 다시 표시합니다.",
-      "taskProviderVisibilityFailed": "연동 표시 설정을 저장하지 못했습니다."
+      }
     },
     "shareSkills": {
       "teamDisabled": "팀에서 스킬 공유를 꺼 두었습니다.",
@@ -2445,11 +2439,6 @@
       },
       "description": "최소 한 개의 섹션은 표시하세요.",
       "botsUnavailable": "Bots가 꺼져 있습니다."
-    },
-    "tasks": {
-      "providerCardsDescription": "각 카드는 설정 단계와 해당 공급자가 작업에 표시되는지 여부를 보여 줍니다.",
-      "providersDescription": "작업에 표시할 이슈 추적 도구를 선택하세요.",
-      "setupDescription": "공급자를 설정하고 작업에 표시할 공급자를 선택하세요."
     }
   },
   "menu": {
@@ -31190,9 +31179,6 @@
       "tile12": {
         "title": "PDF, 이미지, CSV, Markdown"
       }
-    },
-    "integrations": {
-      "codeHostTasksSummary": "<provider>{{provider}}</provider>의 이슈를 작업으로 사용 가능"
     }
   },
   "setupScriptPrompt": {

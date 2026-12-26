@@ -5,10 +5,7 @@ import type { GlobalSettings } from '../../../../../shared/settings/global-setti
 import {
   type TaskProvider,
   TASK_PROVIDERS,
-  isTaskIntegrationVisible,
-  hideTaskProviderPreference,
   normalizeVisibleTaskProviders,
-  resolveIntegrationVisibleTaskProviders,
   resolveVisibleTaskProvider
 } from '../../../../../shared/work-items/task-providers'
 import { JiraIcon } from '@/components/icons/JiraIcon'
@@ -101,26 +98,19 @@ const PROVIDER_META: Record<
 export function TasksPane({ settings, updateSettings }: TasksPaneProps): React.JSX.Element {
   const t = useTranslate()
   const visibleProviders = normalizeVisibleTaskProviders(settings.visibleTaskProviders)
-  const integrationProviders = TASK_PROVIDERS.filter((provider) =>
-    isTaskIntegrationVisible(settings, provider)
-  )
-  const visibleIntegrationProviders = resolveIntegrationVisibleTaskProviders(
-    visibleProviders,
-    settings
-  )
   const openSettingsPage = appStoreActions.openSettingsPage
   const openSettingsTarget = appStoreActions.openSettingsTarget
   const checkJiraConnection = appStoreActions.checkJiraConnection
   const refreshPreflightStatus = appStoreActions.refreshPreflightStatus
-  const readinessByProvider = useTaskSourceProviderReadiness(visibleIntegrationProviders)
+  const readinessByProvider = useTaskSourceProviderReadiness(visibleProviders)
   useIntegrationProviderStatusRefresh()
 
   // Warn only about started-then-stalled setup; untouched providers are the default.
-  const stalledVisible = getStalledVisibleTaskProviders(integrationProviders, readinessByProvider)
+  const stalledVisible = getStalledVisibleTaskProviders(TASK_PROVIDERS, readinessByProvider)
   // Claim sticky expansion through render state before passive effects; rechecks must preserve open install terminals without impure ref writes.
   const [previousAutoExpanded, setPreviousAutoExpanded] = useState<TaskProvider | null>(null)
   const autoExpandedProvider = resolveStickyAutoExpandedTaskProvider({
-    providers: integrationProviders,
+    providers: TASK_PROVIDERS,
     readinessByProvider,
     previousAutoExpanded
   })
@@ -129,23 +119,14 @@ export function TasksPane({ settings, updateSettings }: TasksPaneProps): React.J
   }
 
   const toggleProvider = (provider: TaskProvider): void => {
-    const isVisible = visibleIntegrationProviders.includes(provider)
-    if (isVisible && visibleIntegrationProviders.length === 1) {
+    const isVisible = visibleProviders.includes(provider)
+    if (isVisible && visibleProviders.length === 1) {
       return
     }
 
-    if (isVisible) {
-      updateSettings(
-        hideTaskProviderPreference(visibleProviders, settings.defaultTaskSource, provider)
-      )
-      return
-    }
-    const nextProviders = TASK_PROVIDERS.filter(
-      (entry) =>
-        entry === provider ||
-        visibleProviders.includes(entry) ||
-        visibleIntegrationProviders.includes(entry)
-    )
+    const nextProviders = isVisible
+      ? visibleProviders.filter((entry) => entry !== provider)
+      : TASK_PROVIDERS.filter((entry) => entry === provider || visibleProviders.includes(entry))
 
     updateSettings({
       visibleTaskProviders: nextProviders,
@@ -166,8 +147,8 @@ export function TasksPane({ settings, updateSettings }: TasksPaneProps): React.J
     <SettingsGroup
       title={t('auto.components.settings.TasksPane.setupTitle', 'Task management setup')}
       description={t(
-        'settings.tasks.setupDescription',
-        'Set up providers and choose which ones appear in Tasks.'
+        'auto.components.settings.TasksPane.setupDescription',
+        'Connect providers and keep at least one visible in Tasks. Install the Linear skill for agents to read and update tickets.'
       )}
     >
       {stalledVisible.length > 0 ? (
@@ -195,18 +176,18 @@ export function TasksPane({ settings, updateSettings }: TasksPaneProps): React.J
       <SearchableSetting
         title={t('auto.components.settings.TasksPane.30255b39dc', 'Task providers')}
         description={t(
-          'settings.tasks.providerCardsDescription',
-          'Each card shows its setup steps and whether the provider appears in Tasks.'
+          'auto.components.settings.TasksPane.providersDescription',
+          'Connect providers, install the Linear skill and choose which sources appear in Tasks.'
         )}
-        keywords={getTasksPaneSearchKeywords(settings)}
+        keywords={getTasksPaneSearchKeywords()}
         className="divide-y divide-border"
       >
-        {integrationProviders.map((provider) => {
+        {TASK_PROVIDERS.map((provider) => {
           const meta = PROVIDER_META[provider]
           const readiness = readinessByProvider[provider]
           const Icon = meta.Icon
           const visible = readiness.visible
-          const canHide = visibleIntegrationProviders.length > 1
+          const canHide = visibleProviders.length > 1
 
           return (
             <TaskSourceProviderCard
@@ -273,12 +254,10 @@ export function TasksPane({ settings, updateSettings }: TasksPaneProps): React.J
         >
           {t('auto.components.settings.TasksPane.integrationsLink', 'Integrations')}
         </Button>
-        {isTaskIntegrationVisible(settings, 'linear')
-          ? t(
-              'auto.components.settings.TasksPane.skillHint',
-              '. After Linear is connected, usage examples stay under Settings → Linear.'
-            )
-          : '.'}
+        {t(
+          'auto.components.settings.TasksPane.skillHint',
+          '. After Linear is connected, usage examples stay under Settings → Linear.'
+        )}
       </p>
     </SettingsGroup>
   )

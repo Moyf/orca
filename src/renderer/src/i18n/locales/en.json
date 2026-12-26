@@ -3181,13 +3181,7 @@
       },
       "azureDevOps": {
         "selfHostedBaseUrlHint": "For self-hosted Azure DevOps Server, also set ORCA_AZURE_DEVOPS_API_BASE_URL."
-      },
-      "description": "Connect code hosts and choose which task integrations appear in Orca.",
-      "showJira": "Show Jira in Orca",
-      "showLinear": "Show Linear in Orca",
-      "taskProviderVisibility": "Show this integration in Orca. Turning it off keeps your connection and settings.",
-      "taskProviderVisibilityDisabled": "Show this integration again.",
-      "taskProviderVisibilityFailed": "Could not save integration visibility."
+      }
     },
     "deleteAccount": {
       "groupTitle": "Orca account",
@@ -3590,11 +3584,6 @@
     "openIn": {
       "labelRequired": "Enter a menu label to save this app.",
       "commandRequired": "Enter a terminal command to save this app."
-    },
-    "tasks": {
-      "providerCardsDescription": "Each card shows its setup steps and whether the provider appears in Tasks.",
-      "providersDescription": "Choose which issue trackers appear in Tasks.",
-      "setupDescription": "Set up providers and choose which ones appear in Tasks."
     }
   },
   "menu": {
@@ -31236,9 +31225,6 @@
       "tile12": {
         "title": "PDFs, images, CSV, Markdown"
       }
-    },
-    "integrations": {
-      "codeHostTasksSummary": "<provider>{{provider}}</provider> issues available as tasks"
     }
   },
   "setupScriptPrompt": {

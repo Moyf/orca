@@ -19,7 +19,6 @@ import {
 } from '../../runtime/client/web-runtime-session'
 import { zcodePlanSiteOwner, settingsForZcodePlanSiteOwner } from './web-zcode-plan-site'
 import * as cardPreferences from '../workspaces/web-worktree-card-style-sync'
-import * as visibility from './web-integration-visibility-sync'
 import { seedBrowserCohortDefaults } from './web-defaults-cohort'
 import { republishWebKeybindingsForSettings } from '../keybindings/web-keybindings-api'
 import { SETTINGS_STORAGE_KEY, UI_STORAGE_KEY, readJson, writeJson } from '../web-storage'
@@ -124,7 +123,6 @@ export async function getRuntimeBackedStoredSettings(): Promise<GlobalSettings> 
   if (!requestedEnvironment) {
     return settingsForActiveVisibilityOwner(local)
   }
-  const reconcileVisibility = visibility.captureRead(requestedEnvironment)
   try {
     // A reply after the host changed still merges; publish keeps consent to the pairing that answered.
     const result = await callRuntimeResult<SettingsResult>('settings.get', undefined, 15_000)
@@ -183,8 +181,7 @@ export async function getRuntimeBackedStoredSettings(): Promise<GlobalSettings> 
     // Read-only host capability; a host without a sharing service omits it, which must not keep a stale local grant.
     runtimeSettings.artifactSharingEnabled = result.settings.artifactSharingEnabled === true
     runtimeSettings.agentSkillSharingEnabled = result.settings.agentSkillSharingEnabled === true
-    const settled = reconcileVisibility(result.settings, runtimeSettings, settleRuntimeSettings)
-    return settingsForActiveVisibilityOwner(settled)
+    return settingsForActiveVisibilityOwner(settleRuntimeSettings(runtimeSettings))
   } catch {
     // Why: unpaired/offline web clients keep a local settings fallback.
     return settingsForActiveVisibilityOwner(getStoredSettings())
@@ -217,7 +214,7 @@ export async function syncRuntimeBackedSettings(
 ): Promise<GlobalSettings> {
   const requestedEnvironment = requireActiveEnvironmentOrNull()
   if (requestedEnvironment) {
-    const { runtimeUpdates, acknowledge } = visibility.captureWrite(requestedEnvironment, updates)
+    const runtimeUpdates: Partial<GlobalSettings> = {}
     const visibilityDefaults = normalizeWorktreeVisibilityDefaults(
       updates.worktreeVisibilityDefaults
     )
@@ -239,23 +236,27 @@ export async function syncRuntimeBackedSettings(
         updates.prBotAuthorOverrides
       )
     }
+    const workspaceDirUpdates = prefNorm.runtimeWorkspaceDirectorySettingUpdates(updates)
+    const hasWorkspaceDirUpdates = Object.keys(workspaceDirUpdates).length > 0
     Object.assign(
       runtimeUpdates,
-      prefNorm.runtimeWorkspaceDirectorySettingUpdates(updates),
+      workspaceDirUpdates,
       await chatSettings.updates(updates, requestedEnvironment)
     )
     if (Object.keys(runtimeUpdates).length > 0) {
       try {
         // Host-gated settings are written only to the host whose support was checked.
         const result =
-          prefNorm.requiresPairedHost(runtimeUpdates)
+          hasWorkspaceDirUpdates ||
+          typeof runtimeUpdates.nativeChatAutoContinueAfterUsageLimit === 'boolean' ||
+          typeof runtimeUpdates.worktreeCardDetailsRow === 'boolean' ||
+          typeof runtimeUpdates.experimentalWorktreeCardV2 === 'boolean'
             ? await chatSettings.call<SettingsResult>(
                 requestedEnvironment,
                 'settings.update',
                 runtimeUpdates
               )
             : await callRuntimeResult<SettingsResult>('settings.update', runtimeUpdates, 15_000)
-        const acceptedVisibility = acknowledge(result.settings)
         chatSettings.publish(requestedEnvironment, result.settings)
         const runtimeSettings = prefNorm.stripBrowserLocalRuntimeSettings(result.settings)
         delete runtimeSettings.activeRuntimeEnvironmentId
@@ -274,12 +275,12 @@ export async function syncRuntimeBackedSettings(
         if (!sameEnvironment) {
           prefNorm.stripStaleEnvironmentRuntimeSettings(runtimeSettings)
         }
-        Object.assign(runtimeSettings, acceptedVisibility)
         return settleRuntimeSettings(runtimeSettings)
       } catch (error) {
         if (
           visibilityDefaults ||
-          prefNorm.requiresWriteAck(updates, runtimeUpdates)
+          hasWorkspaceDirUpdates ||
+          typeof runtimeUpdates.nativeChatAutoContinueAfterUsageLimit === 'boolean'
         ) {
           throw error
         }

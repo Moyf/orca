@@ -415,13 +415,6 @@
           }
         }
       },
-      "feature": {
-        "wall": {
-          "ConnectIntegrationsList": {
-            "codeHostTasksSummary": "<provider>{{provider}}</provider> issues available as tasks · add Linear or Jira if your team plans work there"
-          }
-        }
-      },
       "github": {
         "PRFilterSections": {
           "authorCount_one": "{{count}} author",
@@ -837,10 +830,6 @@
           "terminalWarning_one": "{{count}} open terminal in this project will be closed.",
           "terminalWarning_other": "{{count}} open terminals in this project will be closed."
         },
-        "Settings": {
-          "b07041697f": "Connect GitHub, GitLab, Linear, and source-hosting services.",
-          "tasksDescription": "Connect providers, install the Linear skill, and choose what appears in Tasks."
-        },
         "SshPane": {
           "syncedServerPlural": "Synced {{count}} servers",
           "syncedServerSingular": "Synced {{count}} server"
@@ -852,10 +841,6 @@
         "SshRestoreRemovedHosts": {
           "titleCount_one": "Restore {{count}} removed host?",
           "titleCount_other": "Restore {{count}} removed hosts?"
-        },
-        "TasksPane": {
-          "providersDescription": "Connect providers, install the Linear skill and choose which sources appear in Tasks.",
-          "setupDescription": "Connect providers and keep at least one visible in Tasks. Install the Linear skill for agents to read and update tickets."
         },
         "WarpThemeImportModal": {
           "found_theme": "Found {{value0}} themes",
@@ -913,14 +898,6 @@
                 "connectedWorkspaceSingular": "{{count}} workspace connected"
               }
             }
-          }
-        },
-        "tasks": {
-          "search": {
-            "412ec3c702": "linear",
-            "5430396e11": "jira",
-            "604d8e4089": "atlassian",
-            "providersDescription": "Connect task providers, install the Linear agent skill, and choose what appears in Tasks."
           }
         },
         "token": {
@@ -1366,10 +1343,6 @@
         "nativeDropTempCopyFailed": "Orca couldn't copy {{count}} dropped files.",
         "nativeDropTempCopyFailed_one": "Orca couldn't copy {{count}} dropped file.",
         "nativeDropTempCopyFailed_other": "Orca couldn't copy {{count}} dropped files."
-      },
-      "useSettingsNavigationMetadata": {
-        "33a5e1d597": "Connect GitHub, GitLab, Linear, and source-hosting services.",
-        "tasksDescription": "Connect providers, install the Linear skill, and choose what appears in Tasks."
       }
     },
     "lib": {
