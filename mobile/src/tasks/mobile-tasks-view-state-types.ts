@@ -52,8 +52,6 @@ export type RuntimeTaskSettings = {
   defaultTaskSource?: TaskProvider
   defaultTaskViewPreset?: GitHubPreset | 'all'
   visibleTaskProviders?: TaskProvider[]
-  jiraIntegrationVisible?: boolean
-  linearIntegrationVisible?: boolean
   defaultRepoSelection?: string[] | null
   defaultLinearTeamSelection?: string[] | null
   githubProjects?: GitHubProjectSettings

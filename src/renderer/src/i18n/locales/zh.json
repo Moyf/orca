@@ -2039,13 +2039,7 @@
       },
       "azureDevOps": {
         "selfHostedBaseUrlHint": "如使用自托管的 Azure DevOps Server，还需设置 ORCA_AZURE_DEVOPS_API_BASE_URL"
-      },
-      "description": "连接代码托管服务，并选择要在 Orca 中显示的任务集成。",
-      "showJira": "在 Orca 中显示 Jira",
-      "showLinear": "在 Orca 中显示 Linear",
-      "taskProviderVisibility": "关闭后会隐藏此集成，保留已有连接和设置。",
-      "taskProviderVisibilityDisabled": "重新显示此集成。",
-      "taskProviderVisibilityFailed": "无法保存集成的显示设置。"
+      }
     },
     "keepAwake": {
       "teamDisabled": "你的团队已关闭“保持电脑唤醒”。"
@@ -2445,11 +2439,6 @@
     "openIn": {
       "labelRequired": "请输入菜单标签以保存此应用。",
       "commandRequired": "请输入终端命令以保存此应用。"
-    },
-    "tasks": {
-      "providerCardsDescription": "每张卡片显示配置步骤，以及该来源是否在任务页显示。",
-      "providersDescription": "选择要在任务页显示的任务来源。",
-      "setupDescription": "配置任务来源，并选择要在任务页显示的来源。"
     }
   },
   "menu": {
@@ -31089,9 +31078,6 @@
       "tile12": {
         "title": "PDF、图片、CSV、Markdown"
       }
-    },
-    "integrations": {
-      "codeHostTasksSummary": "可在任务页查看 <provider>{{provider}}</provider> 的议题"
     }
   },
   "setupScriptPrompt": {

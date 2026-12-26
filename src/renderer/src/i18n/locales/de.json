@@ -3168,13 +3168,7 @@
       },
       "azureDevOps": {
         "selfHostedBaseUrlHint": "Für einen selbst gehosteten Azure DevOps Server zusätzlich ORCA_AZURE_DEVOPS_API_BASE_URL setzen."
-      },
-      "description": "Verbinde Code-Hosting-Dienste und wähle, welche Aufgabenintegrationen in Orca angezeigt werden.",
-      "showJira": "Jira in Orca anzeigen",
-      "showLinear": "Linear in Orca anzeigen",
-      "taskProviderVisibility": "Zeige diese Integration in Orca an. Beim Ausblenden bleiben die Verbindung und die Einstellungen erhalten.",
-      "taskProviderVisibilityDisabled": "Zeige diese Integration wieder an.",
-      "taskProviderVisibilityFailed": "Die Sichtbarkeit der Integration konnte nicht gespeichert werden."
+      }
     },
     "shareSkills": {
       "teamDisabled": "Dein Team hat das Teilen von Skills deaktiviert.",
@@ -3562,11 +3556,6 @@
     "openIn": {
       "labelRequired": "Gib eine Menübeschriftung ein, um diese App zu speichern.",
       "commandRequired": "Gib einen Terminalbefehl ein, um diese App zu speichern."
-    },
-    "tasks": {
-      "providerCardsDescription": "Jede Karte zeigt die Einrichtungsschritte und ob der Anbieter im Bereich Aufgaben angezeigt wird.",
-      "providersDescription": "Wähle, welche Issue-Tracker im Bereich Aufgaben angezeigt werden.",
-      "setupDescription": "Richte die Anbieter ein und wähle, welche im Bereich Aufgaben angezeigt werden."
     }
   },
   "menu": {
@@ -31109,9 +31098,6 @@
       "tile12": {
         "title": "PDFs, Bilder, CSV, Markdown"
       }
-    },
-    "integrations": {
-      "codeHostTasksSummary": "Issues von <provider>{{provider}}</provider> als Aufgaben verfügbar"
     }
   },
   "setupScriptPrompt": {

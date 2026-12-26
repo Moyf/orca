@@ -7,7 +7,6 @@ import { getWslHostsSearchEntries } from '@/components/settings/wsl/hosts/wsl-ho
 import { getPluginsPaneSearchEntries } from '@/components/settings/plugins/plugins-search'
 import { getPrivacyPaneSearchEntries } from '@/components/settings/privacy/privacy-search'
 import { getRepositoryPaneSearchEntries } from '@/components/settings/repository/repository-search'
-import { isTaskIntegrationVisible } from '../../../../../shared/work-items/task-providers'
 import { buildSettingsProjectList } from '@/components/settings/navigation/settings-project-list'
 import { getSettingsGroupSectionId } from '@/components/settings/navigation/settings-project-tree'
 import { groupSettingsCheckoutsByHost } from './settings-checkout-list'
@@ -171,8 +170,7 @@ export function buildProjectSettingsSections(
     isLocalWindowsHost,
     repos,
     projectGroups = [],
-    projectGrouping,
-    taskIntegrationVisibility
+    projectGrouping
   }: SettingsNavigationBuildOptions,
   reposById: ReadonlyMap<string, Repo>,
   t: Translate = translate
@@ -227,10 +225,7 @@ export function buildProjectSettingsSections(
       const searchEntries = getRepositoryPaneSearchEntries(
         representativeRepo,
         // Local projects live on this desktop, whichever host the Settings scope shows.
-        {
-          windowsRuntimeSupported: isLocalWindowsHost,
-          jiraVisible: isTaskIntegrationVisible(taskIntegrationVisibility, 'jira')
-        },
+        { windowsRuntimeSupported: isLocalWindowsHost },
         t
       )
       return {

@@ -2097,13 +2097,7 @@
       },
       "azureDevOps": {
         "selfHostedBaseUrlHint": "Si usas un Azure DevOps Server autohospedado, define también ORCA_AZURE_DEVOPS_API_BASE_URL."
-      },
-      "description": "Conecta servicios de alojamiento de código y elige qué integraciones de tareas aparecen en Orca.",
-      "showJira": "Mostrar Jira en Orca",
-      "showLinear": "Mostrar Linear en Orca",
-      "taskProviderVisibility": "Muestra esta integración en Orca. Si la ocultas, se conservan la conexión y la configuración.",
-      "taskProviderVisibilityDisabled": "Vuelve a mostrar esta integración.",
-      "taskProviderVisibilityFailed": "No se pudo guardar la visibilidad de la integración."
+      }
     },
     "shareSkills": {
       "teamDisabled": "Tu equipo desactivó la opción de compartir skills.",
@@ -2496,11 +2490,6 @@
     "openIn": {
       "labelRequired": "Introduce una etiqueta de menú para guardar esta aplicación.",
       "commandRequired": "Introduce un comando de terminal para guardar esta aplicación."
-    },
-    "tasks": {
-      "providerCardsDescription": "Cada tarjeta indica los pasos de configuración y si el proveedor aparece en Tareas.",
-      "providersDescription": "Elige qué sistemas de seguimiento aparecen en Tareas.",
-      "setupDescription": "Configura los proveedores y elige cuáles aparecen en Tareas."
     }
   },
   "menu": {
@@ -31743,9 +31732,6 @@
       "tile12": {
         "title": "PDF, imágenes, CSV, Markdown"
       }
-    },
-    "integrations": {
-      "codeHostTasksSummary": "Issues de <provider>{{provider}}</provider> disponibles como tareas"
     }
   },
   "setupScriptPrompt": {

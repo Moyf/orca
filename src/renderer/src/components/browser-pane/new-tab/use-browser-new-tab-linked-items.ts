@@ -1,5 +1,3 @@
-import { isTaskIntegrationVisible } from '../../../../../shared/work-items/task-providers'
-import { getWorkspaceAttachments } from '../../../../../shared/workspace-attachments/workspace-attachments'
 import type { Repo } from '../../../../../shared/repository/repo-types'
 import type { Worktree } from '../../../../../shared/worktree/types'
 import { useWorktreeCardFoundation } from '../../sidebar/workspace-card/controller/use-worktree-card-foundation'
@@ -52,7 +50,7 @@ export function useBrowserNewTabLinkedItems(
     showIssue: true,
     issueCacheKey: review.issueCacheKey,
     fetchIssue: foundation.fetchIssue,
-    showLinearIssue: isTaskIntegrationVisible(foundation.settings, 'linear'),
+    showLinearIssue: true,
     fetchLinearIssue: foundation.fetchLinearIssue,
     linearSourceContext: review.linearSourceContext,
     linearWorkspaceId: review.linearWorkspaceId
@@ -66,10 +64,7 @@ export function useBrowserNewTabLinkedItems(
       jiraIssue: linked.jiraIssueDisplay
     },
     // Why no per-item details: their lookup routes by the focused server, which this page must not.
-    undefined,
-    getWorkspaceAttachments(worktree).filter((item) =>
-      isTaskIntegrationVisible(foundation.settings, item.provider)
-    )
+    undefined
   )
   // Why: the card also shows the review found from the branch, which no saved link may name.
   const branchReview = review.prDisplay

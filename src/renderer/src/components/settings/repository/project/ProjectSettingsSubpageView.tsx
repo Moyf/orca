@@ -5,7 +5,6 @@ import type { Project, ProjectUpdateArgs } from '../../../../../../shared/projec
 import type { Repo } from '../../../../../../shared/repository/repo-types'
 import type { ExecutionHostId } from '../../../../../../shared/execution-host/execution-host'
 import type { GlobalSettings } from '../../../../../../shared/settings/global-settings-types'
-import { isTaskIntegrationVisible } from '../../../../../../shared/work-items/task-providers'
 import type { SourceControlAiSettingsPatch } from '../../../../../../shared/source-control/ai/settings/source-control-ai-settings-types'
 import { isFolderRepo } from '../../../../../../shared/repository/repo-kind'
 import { useTranslate } from '@/i18n/use-translate'
@@ -108,14 +107,12 @@ export function ProjectSettingsSubpageView(
             >
               <RepositoryIconPicker repo={repo} updateRepo={updateSelectedRepo} />
             </div>
-            {isTaskIntegrationVisible(props.settings, 'jira') ? (
-              <RepositoryJiraProjectSection
-                key={`${selectedHostId}:${repo.id}`}
-                repo={repo}
-                updateRepo={updateSelectedRepo}
-                forceVisible
-              />
-            ) : null}
+            <RepositoryJiraProjectSection
+              key={`${selectedHostId}:${repo.id}`}
+              repo={repo}
+              updateRepo={updateSelectedRepo}
+              forceVisible
+            />
           </SettingsGroup>
           <RepositorySidebarVisibilitySection
             repo={repo}

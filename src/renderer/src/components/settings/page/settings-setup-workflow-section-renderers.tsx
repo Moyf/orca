@@ -159,8 +159,8 @@ export function renderIntegrationsSettingsSection(
       title={t('auto.components.settings.Settings.c9ca101a3b', 'Integrations')}
       badgeAccessory={<IntegrationsHostBadge hostScope={model.settingsHostScope} />}
       description={t(
-        'settings.integrations.description',
-        'Connect code hosts and choose which task integrations appear in Orca.'
+        'auto.components.settings.Settings.b07041697f',
+        'Connect GitHub, GitLab, Linear, and source-hosting services.'
       )}
       searchEntries={navigation.getSectionSearchEntries('integrations')}
     >

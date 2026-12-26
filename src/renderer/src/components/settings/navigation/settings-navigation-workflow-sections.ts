@@ -30,12 +30,10 @@ import {
   TabletSmartphone
 } from 'lucide-react'
 import type { SettingsNavigationBuildOptions } from './settings-navigation-build-options'
-import { isTaskIntegrationVisible } from '../../../../../shared/work-items/task-providers'
 
 export function buildWorkflowSettingsSections(
   {
     isWebClient,
-    taskIntegrationVisibility,
     floatingWorkspaceInSettings,
     skillsPageAvailable,
     showLocalBrowserSettings
@@ -139,7 +137,7 @@ export function buildWorkflowSettingsSections(
       icon: GitBranch,
       // Git AI Author lives inside Git, so search metadata covers both surfaces.
       searchEntries: [
-        ...getGitPaneSearchEntries(isTaskIntegrationVisible(taskIntegrationVisibility, 'jira')),
+        ...getGitPaneSearchEntries(),
         ...getCommitMessageAiPaneSearchEntries(),
         ...getGitProviderApiBudgetSearchEntries()
       ],
@@ -149,11 +147,11 @@ export function buildWorkflowSettingsSections(
       id: 'tasks',
       title: t('auto.hooks.useSettingsNavigationMetadata.85f4fd7710', 'Task Sources'),
       description: t(
-        'settings.tasks.providersDescription',
-        'Choose which issue trackers appear in Tasks.'
+        'auto.hooks.useSettingsNavigationMetadata.tasksDescription',
+        'Connect providers, install the Linear skill, and choose what appears in Tasks.'
       ),
       icon: ListChecks,
-      searchEntries: getTasksPaneSearchEntries(taskIntegrationVisibility),
+      searchEntries: getTasksPaneSearchEntries(),
       group: 'workflows'
     },
     {

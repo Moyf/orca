@@ -10,8 +10,6 @@ import {
   DropdownMenuTrigger
 } from '@/components/ui/dropdown-menu'
 import { useTranslate } from '@/i18n/use-translate'
-import { useAppStoreKey } from '@/store/use-app-store-keys'
-import { isTaskIntegrationVisible } from '../../../../../../shared/work-items/task-providers'
 import { isScreenSubmitShortcut } from '@/lib/keyboard/screen-submit-shortcut'
 import type { WorkspaceAttachment } from '../../../../../../shared/worktree/types'
 import type { RowEntry } from '@/lib/workspace/creation/smart-workspace-name-field-model'
@@ -51,17 +49,6 @@ export function WorkspaceAttachmentSearch({
   onRetry: () => void
 }): React.JSX.Element {
   const t = useTranslate()
-  const jiraVisible = useAppStoreKey('settings', (settings) =>
-    isTaskIntegrationVisible(settings, 'jira')
-  )
-  const linearVisible = useAppStoreKey('settings', (settings) =>
-    isTaskIntegrationVisible(settings, 'linear')
-  )
-  const visibleKinds = ATTACHMENT_INPUT_KINDS.filter(
-    (option) =>
-      (option.value !== 'jira-issue' || jiraVisible) &&
-      (option.value !== 'linear-issue' || linearVisible)
-  )
   const [selection, setSelection] = useState('')
   const inputId = useId()
   const contexts = useMemo(
@@ -128,13 +115,7 @@ export function WorkspaceAttachmentSearch({
     }
   }
   const rows = controller.rows
-  const parsedInput = parseWorkspaceAttachmentInput(query, kind)
-  const parsedDirect =
-    parsedInput &&
-    (parsedInput.provider !== 'jira' || jiraVisible) &&
-    (parsedInput.provider !== 'linear' || linearVisible)
-      ? parsedInput
-      : null
+  const parsedDirect = parseWorkspaceAttachmentInput(query, kind)
   const resolvedDirectRow =
     !controller.isQueryStale && parsedDirect
       ? rows.find((row) => {
@@ -345,7 +326,7 @@ export function WorkspaceAttachmentSearch({
                     }
                   }}
                 >
-                  {visibleKinds.map((option) => (
+                  {ATTACHMENT_INPUT_KINDS.map((option) => (
                     <DropdownMenuRadioItem key={option.value} value={option.value}>
                       {option.label()}
                     </DropdownMenuRadioItem>

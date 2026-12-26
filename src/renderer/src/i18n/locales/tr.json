@@ -3126,13 +3126,7 @@
       },
       "azureDevOps": {
         "selfHostedBaseUrlHint": "Azure DevOps Server'ı kendiniz barındırıyorsanız ORCA_AZURE_DEVOPS_API_BASE_URL değişkenini de ayarlayın."
-      },
-      "description": "Kod barındırma hizmetlerine bağlanın ve Orca’da hangi görev entegrasyonlarının görüneceğini seçin.",
-      "showJira": "Jira’yı Orca’da göster",
-      "showLinear": "Linear’ı Orca’da göster",
-      "taskProviderVisibility": "Bu entegrasyonu Orca’da gösterin. Gizlediğinizde bağlantınız ve ayarlarınız korunur.",
-      "taskProviderVisibilityDisabled": "Bu entegrasyonu yeniden gösterin.",
-      "taskProviderVisibilityFailed": "Entegrasyonun görünürlük ayarı kaydedilemedi."
+      }
     },
     "shareSkills": {
       "teamDisabled": "Ekibiniz beceri paylaşımını kapattı.",
@@ -3520,11 +3514,6 @@
     "openIn": {
       "labelRequired": "Bu uygulamayı kaydetmek için bir menü etiketi girin.",
       "commandRequired": "Bu uygulamayı kaydetmek için bir terminal komutu girin."
-    },
-    "tasks": {
-      "providerCardsDescription": "Her kart, kurulum adımlarını ve sağlayıcının Görevler bölümünde görünüp görünmediğini gösterir.",
-      "providersDescription": "Görevler bölümünde hangi sorun takip araçlarının görüneceğini seçin.",
-      "setupDescription": "Sağlayıcıları kurun ve hangilerinin Görevler bölümünde görüneceğini seçin."
     }
   },
   "menu": {
@@ -30768,9 +30757,6 @@
       "tile12": {
         "title": "PDF'ler, görseller, CSV, Markdown"
       }
-    },
-    "integrations": {
-      "codeHostTasksSummary": "<provider>{{provider}}</provider> sorunları görev olarak kullanılabilir"
     }
   },
   "setupScriptPrompt": {

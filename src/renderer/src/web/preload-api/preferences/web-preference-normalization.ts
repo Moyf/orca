@@ -77,10 +77,6 @@ export function stripBrowserLocalRuntimeSettings(
     'nativeChatProviders',
     'voice',
     'hostNotifications',
-    'jiraIntegrationVisible',
-    'linearIntegrationVisible',
-    'defaultTaskSource',
-    'visibleTaskProviders',
     'newTabMenuLayout',
     'floatingTerminalNewTabMenuLayout',
     'terminalThemeDark',
@@ -286,50 +282,4 @@ export function stripStaleEnvironmentRuntimeSettings(settings: Partial<GlobalSet
   delete settings.experimentalNewWorktreeCardStyle
   delete settings.workspaceDir
   delete settings.nestWorkspaces
-}
-
-export function integrationVisibilityUpdates(
-  updates: Partial<GlobalSettings>
-): Partial<GlobalSettings> {
-  const patch: Partial<GlobalSettings> = {}
-  for (const key of ['jiraIntegrationVisible', 'linearIntegrationVisible'] as const) {
-    if (typeof updates[key] === 'boolean') {
-      patch[key] = updates[key]
-    }
-  }
-  return patch
-}
-
-// Only explicitly requested visibility changes may update browser-local preferences.
-export function acknowledgedIntegrationVisibility(
-  updates: Partial<GlobalSettings>,
-  reply: Partial<GlobalSettings>
-): Partial<GlobalSettings> {
-  const accepted = integrationVisibilityUpdates(updates)
-  for (const key of ['jiraIntegrationVisible', 'linearIntegrationVisible'] as const) {
-    if (typeof accepted[key] === 'boolean' && reply[key] !== accepted[key]) {
-      throw new Error(`Host did not acknowledge ${key}`)
-    }
-  }
-  return accepted
-}
-
-export function requiresWriteAck(
-  updates: Partial<GlobalSettings>,
-  runtimeUpdates: Partial<GlobalSettings>
-): boolean {
-  return (
-    Object.keys(integrationVisibilityUpdates(updates)).length > 0 ||
-    typeof runtimeUpdates.nativeChatAutoContinueAfterUsageLimit === 'boolean'
-  )
-}
-
-export function requiresPairedHost(updates: Partial<GlobalSettings>): boolean {
-  return (
-    typeof updates.nativeChatAutoContinueAfterUsageLimit === 'boolean' ||
-    typeof updates.jiraIntegrationVisible === 'boolean' ||
-    typeof updates.linearIntegrationVisible === 'boolean' ||
-    typeof updates.worktreeCardDetailsRow === 'boolean' ||
-    typeof updates.experimentalWorktreeCardV2 === 'boolean'
-  )
 }

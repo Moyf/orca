@@ -2,7 +2,6 @@ import type { Project, ProjectUpdateArgs } from '../../../../../shared/project/p
 import type { Repo } from '../../../../../shared/repository/repo-types'
 import type { ExecutionHostId } from '../../../../../shared/execution-host/execution-host'
 import type { GlobalSettings } from '../../../../../shared/settings/global-settings-types'
-import { isTaskIntegrationVisible } from '../../../../../shared/work-items/task-providers'
 import { isFolderRepo } from '../../../../../shared/repository/repo-kind'
 import { useTranslate } from '@/i18n/use-translate'
 import { Label } from '../../ui/label'
@@ -108,14 +107,12 @@ export function RepositoryIdentitySearchRows(
         <RepositoryIconPicker repo={repo} updateRepo={updateSelectedRepo} />
       </SearchableSetting>
 
-      {isTaskIntegrationVisible(props.settings, 'jira') ? (
-        <RepositoryJiraProjectSection
-          key={`${selectedHostId}:${repo.id}`}
-          repo={repo}
-          updateRepo={updateSelectedRepo}
-          forceVisible={forceVisible}
-        />
-      ) : null}
+      <RepositoryJiraProjectSection
+        key={`${selectedHostId}:${repo.id}`}
+        repo={repo}
+        updateRepo={updateSelectedRepo}
+        forceVisible={forceVisible}
+      />
       <RepositoryAgentTrustSection
         repo={repo}
         updateRepo={updateSelectedRepo}
