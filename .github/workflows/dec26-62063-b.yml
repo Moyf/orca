@@ -1,0 +1,115 @@
+name: Check Orca 62063 b
+on:
+  push:
+    branches: ['verify/dec26-62063-b']
+
+permissions:
+  contents: read
+
+jobs:
+  full:
+    if: github.repository == 'Moyf/orca' && github.ref == 'refs/heads/verify/dec26-62063-b'
+    runs-on: windows-2022
+    timeout-minutes: 240
+    env:
+      ORCA_BACKGROUND_LAUNCH: '1'
+      BASE: ceb0e114526aa4fb0ef44004cb4eb016a37c132d
+      CANDIDATE: fd12d1f322879947270d7905b72efedb2ef425db
+      EXPECTED_TREE: 6f90e63e788dd3ad0f125e9b64438c9c8eb22085
+    steps:
+      - name: Configure checkout on Windows
+        run: |
+          git config --global core.longpaths true
+          git config --global core.autocrlf false
+      - uses: actions/checkout@v6
+        with:
+          ref: fd12d1f322879947270d7905b72efedb2ef425db
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Verify candidate identity and parents
+        shell: bash
+        run: |
+          set -euo pipefail
+          git show -s --format='%H %T %P %s' HEAD
+          test "$(git rev-parse HEAD)" = "$CANDIDATE"
+          test "$(git rev-parse HEAD^{tree})" = "$EXPECTED_TREE"
+          git merge-base --is-ancestor "$BASE" HEAD
+      - uses: ./.github/actions/setup-pnpm
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '24'
+          package-manager-cache: false
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6
+        with:
+          bun-version-file: config/.bun-version
+      - name: Install pinned root dependencies
+        shell: bash
+        run: |
+          set -euo pipefail
+          node --version
+          pnpm --version
+          bun --version
+          test "$(node -p 'process.versions.node.split(".")[0]')" = 24
+          test "$(pnpm --version)" = 12.18.0
+          test "$(bun --version)" = 1.5.0
+          pnpm install --frozen-lockfile
+      - uses: ./.github/actions/install-mobile-dependencies
+      - name: Run full changed checks
+        shell: bash
+        run: |
+          set -euo pipefail
+          canonical="$(node -e 'const fs=require("node:fs"),p=require("node:path");const dir=fs.mkdtempSync(p.join(process.env.RUNNER_TEMP,"af314-"));process.stdout.write(fs.realpathSync.native(dir))')"
+          export TEMP="$canonical" TMP="$canonical" TMPDIR="$canonical" AF_TEMP_ROOT="$canonical"
+          rc=0
+          pnpm check:changed --base=ceb0e114526aa4fb0ef44004cb4eb016a37c132d --maxWorkers=1 > "$RUNNER_TEMP/gate.log" 2>&1 || rc=$?
+          echo "check:changed exit $rc"
+          echo "candidate=$(git rev-parse HEAD) tree=$(git rev-parse HEAD^{tree}) base=$BASE worker-cap=1" >> "$GITHUB_STEP_SUMMARY"
+          summary_rc=0
+          GATE_RC="$rc" node --input-type=commonjs <<'JS' || summary_rc=$?
+          const log=require('node:fs').readFileSync(require('node:path').join(process.env.RUNNER_TEMP,'gate.log'),'utf8').replace(/\x1b\[[0-9;]*m/g,'')
+          const codes=['Timed out waiting for Git to close before fixture cleanup.','agent_launch_surface_unavailable','chat_runtime_not_installed','worker_agent_unavailable','not_installed','chat-program','bot-work-active','bot-storage-unverified','bot-workspace','no-rule-matched','git-status-error','SQLITE_CORRUPT','AssertionError','TypeError','TestTimeoutError','TimeoutError','EBUSY','EPERM','ENOENT','EACCES','ENOTEMPTY','ECONNRESET','ERR_MODULE_NOT_FOUND','ERR_DLOPEN_FAILED','SQLITE_BUSY','unverified','waiting','cancelled','merged']
+          const fs=require('node:fs')
+          const emit=line=>{console.log(line);fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY,'- '+line+'\n')}
+          const tracked=new Set(require('node:child_process').execFileSync('git',['ls-files','-z'],{encoding:'utf8',maxBuffer:64*1024*1024}).split('\0').filter(f=>/^(?:src|tests|config|mobile|packages|scripts)\/[a-zA-Z0-9_.\/-]+\.(?:[cm]?[jt]sx?|json|css|yml|yaml)$/.test(f)))
+          emit('gate exit='+Number(process.env.GATE_RC)+' clipped='+/earlier lines omitted|lines truncated/.test(log))
+          const lines=log.replaceAll('\\','/').split(/\r?\n/)
+          const records=new Set()
+          const start=log.match(/check:changed: (\d+) changed file\(s\).*running (\d+) check\(s\)/)
+          if(start)emit('changed='+start[1]+' planned='+start[2])
+          const failed=log.match(/✗ (\d+) of (\d+) check\(s\) failed/)
+          const passed=log.match(/✓ (\d+) check\(s\) passed/)
+          if(failed)emit('failed='+failed[1]+' total='+failed[2])
+          if(passed)emit('passed='+passed[1])
+          emit('native pass markers='+lines.filter(s=>s.startsWith('✓ ')&&!s.includes('check(s) passed')).length+' failure markers='+lines.filter(s=>s.startsWith('✗ ')&&!s.includes('check(s) failed')).length)
+          const totals=log.matchAll(/\b(\d{1,5})\s*\/\s*(\d{1,5})\s+(?:checks|tasks)\b/gi)
+          for(const match of totals)emit('reported checks='+match[1]+'/'+match[2])
+          let active='none'
+          for(const line of lines){
+            if(/^\s*(?:FAIL|❯|Test Files|Tests\s|RUN\s)/.test(line))active='none'
+            const found=[...line.matchAll(/\b((?:src|tests|config|mobile|packages|scripts)\/[a-zA-Z0-9_.\/-]+\.(?:[cm]?[jt]sx?|json|css|yml|yaml))(?::(\d{1,6})(?::(\d{1,5}))?|\((\d{1,6}),(\d{1,5})\))?/g)]
+            for(const m of found){
+              if(!tracked.has(m[1]))continue
+              active=m[1]
+              if(m[2]||m[4]||/\bFAIL\b|❯|failed/i.test(line))records.add('file='+active+' line='+(m[2]||m[4]||'unknown')+' col='+(m[3]||m[5]||'unknown'))
+            }
+            const enums=codes.filter(c=>line.includes(c))
+            for(const m of line.matchAll(/\b(?:TS\d{4,5}|ERR_PNPM_RECURSIVE_RUN_FIRST_FAIL|ELIFECYCLE)\b/g))enums.push(m[0])
+            if(enums.length)records.add('context='+active+' codes='+enums.join(','))
+            if(/^\s*(Test Files|Tests|Errors|Suites)\s+/.test(line)){
+              const counts=[...line.matchAll(/\b(\d{1,7})\s+(failed|passed|skipped|todo|errors?)\b/g)].map(m=>m[2]+'='+m[1])
+              if(counts.length)emit('reported '+line.trim().match(/^(Test Files|Tests|Errors|Suites)/)[1]+' '+counts.join(' '))
+            }
+          }
+          emit('unique diagnostic records='+records.size)
+          for(const record of records)emit(record)
+          if(!passed)process.exitCode=1
+          JS
+          if [ "$rc" -ne 0 ]; then
+            grep -E '(^[a-zA-Z0-9_./-]+:[0-9]+ |^✗|error TS[0-9]|^ *FAIL |^ *[×✖]|^ *Error: |^ *[·x] )' "$RUNNER_TEMP/gate.log" | cut -c1-240 | tail -100 || true
+          fi
+          if [ "$rc" -ne 0 ]; then exit "$rc"; fi
+          test "$summary_rc" = 0
+          git diff --quiet HEAD --
+          test -z "$(git ls-files --others --exclude-standard)"
+          test "$(git rev-parse HEAD)" = "$CANDIDATE"
+          test "$(git rev-parse HEAD^{tree})" = "$EXPECTED_TREE"
