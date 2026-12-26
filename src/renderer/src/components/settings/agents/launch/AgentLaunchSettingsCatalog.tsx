@@ -1,4 +1,5 @@
 import { useAppStateValue } from '@/store/retained-views/app-state-view'
+import { useAppStateValueWithHostStatuses } from '@/store/slices/runtime-status/views/use-runtime-status-view'
 import { AgentCliUpdateButton } from '@/components/agent-cli-update/AgentCliUpdateButton'
 
 import { AgentLaunchChoiceEditor } from '@/components/agent/launch-settings/AgentLaunchChoiceEditor'
@@ -7,7 +8,7 @@ import {
   savedChatPermissionMode
 } from '../../../../../../shared/agent-launch/permissions/agent-chat-permission-support'
 import { useChatProgramFacts } from '@/lib/agent-session/launch/inventory/host-chat-program-acquisition'
-import { useEffect, useMemo, useReducer } from 'react'
+import { useEffect, useMemo } from 'react'
 import { useAppStore } from '@/store/index'
 import { recomputeOn } from '@/lib/recompute-on'
 import type {
@@ -43,6 +44,11 @@ import {
 } from '../../../../../../shared/agent-launch/choices/tui-agent-launch-defaults'
 import { isTuiAgentEnabled } from '../../../../../../shared/agent-launch/catalog/tui-agent-selection'
 import { getAgentCatalog } from '@/lib/agent-catalog/agent-catalog'
+import {
+  readChatProgram,
+  resolveChatProgramContext
+} from '@/lib/agent-session/launch/inventory/host-chat-program'
+import { agentLaunchRouteStoreFor } from '@/lib/agent-session/launch/routing/agent-launch-route-input'
 import { readNativeDetectedAgents } from '@/store/slices/agent-inventory/local-detected-agent-store-state'
 import {
   useDetectedAgents,
@@ -67,8 +73,7 @@ import {
 import { LOCAL_EXECUTION_HOST_ID } from '../../../../../../shared/execution-host/execution-host'
 import { useTranslate } from '@/i18n/use-translate'
 import { ResetUndoSessionContext, useResetUndoSession } from '@/lib/notifications/reset-undo'
-import { useSettingsChatInventory } from './use-settings-chat-inventory'
-import { readAgentInventoryForTarget } from '@/lib/agent-session/launch/inventory/agent-detection-target-inventory'
+import { chatProgramInstalled } from '../../../../../../shared/agent-launch/picker/agent-launch-picker-rows'
 
 export type AgentPermissionsRenderer = (props: AgentPermissionsSettingProps) => React.ReactNode
 
@@ -104,10 +109,12 @@ export function AgentLaunchSettingsCatalog({
   const t = useTranslate()
   // Changing a command can move its row between the installed and undetected lists.
   const resetUndoSession = useResetUndoSession()
-  const { detectedIds: detected, isRefreshing, refresh } = useDetectedAgents(detectionTarget, 'all')
-  const inventoryOutcome = useAppStateValue(
-    (s) => readAgentInventoryForTarget(s, detectionTarget, true).state
-  )
+  const {
+    detectedIds: detected,
+    detectionFailed,
+    isRefreshing,
+    refresh
+  } = useDetectedAgents(detectionTarget, 'all')
   const localWorktreeId = detectionTarget.kind === 'local' ? detectionTarget.worktreeId : undefined
   const isLocalTarget = detectionTarget.kind === 'local'
   useEffect(() => {
@@ -122,8 +129,7 @@ export function AgentLaunchSettingsCatalog({
     detectionTarget.kind === 'runtime'
       ? { kind: 'git-worktree' as const, runtimeEnvironmentId: detectionTarget.environmentId }
       : { kind: 'floating' as const }
-  const [chatRefreshVersion, retryChatInventory] = useReducer((version) => version + 1, 0)
-  useChatProgramFacts(workspace, detectionTarget.kind !== 'ssh', chatRefreshVersion)
+  useChatProgramFacts(workspace, detectionTarget.kind !== 'ssh')
   const chosen = settings.defaultTuiAgent
   // The chat-or-CLI choice is this computer's, so a paired host's page doesn't offer it.
   const chatAgents = local
@@ -133,11 +139,21 @@ export function AgentLaunchSettingsCatalog({
     managedRuntimeChatAgents(LOCAL_EXECUTION_HOST_ID, undefined)
   )
   // Agents whose chat program is here without their CLI, like a downloaded chat runtime, are installed for chat.
-  const { chatOnlyKey, chatInventoryReady } = useSettingsChatInventory(
-    workspace,
-    detectionTarget.kind === 'runtime' ? detected : installedHere,
-    detectionTarget.kind !== 'ssh'
-  )
+  const chatOnlyKey = useAppStateValueWithHostStatuses((appState, statuses) => {
+    if (detectionTarget.kind === 'ssh') {
+      return ''
+    }
+    const state = agentLaunchRouteStoreFor(appState, statuses)
+    const context = resolveChatProgramContext(state, workspace)
+    const selectedDetected = detectionTarget.kind === 'runtime' ? detected : installedHere
+    return chatProviderAgents(context.executionHostId, statuses)
+      .filter(
+        (agent) =>
+          !selectedDetected?.includes(agent) &&
+          chatProgramInstalled(readChatProgram(statuses, agent, context, selectedDetected))
+      )
+      .join(' ')
+  })
   const chatOnly = new Set(chatOnlyKey.split(' '))
   const catalog = getAgentCatalog()
   const installedAgents = catalog.filter(
@@ -361,8 +377,8 @@ export function AgentLaunchSettingsCatalog({
       <AgentDetectionCatalog
         detectedAgents={installedAgents}
         undetectedAgents={undetectedAgents}
-        detectionPending={detectedIds === null || inventoryOutcome === 'pending'}
-        detectionFailed={inventoryOutcome === 'failed' || inventoryOutcome === 'unsupported'}
+        detectionPending={detectedIds === null}
+        detectionFailed={detectionFailed}
         isRefreshing={isRefreshing}
         activeServerEnvironmentId={
           detectionTarget.kind === 'runtime' ? detectionTarget.environmentId : null
@@ -370,31 +386,9 @@ export function AgentLaunchSettingsCatalog({
         activeServerName={hostName}
         onRefresh={() => {
           void refresh()
-          retryChatInventory()
           refreshSettings?.()
         }}
         getRowProps={rowProps}
-        chatInventoryReady={chatInventoryReady}
-        onSetAvailableEnabled={
-          settings.bulkAvailability
-            ? (agents, enabled) => {
-                const inventory = readAgentInventoryForTarget(
-                  useAppStore.getState(),
-                  detectionTarget,
-                  true
-                )
-                // A probe may settle between rendering the controls and a bulk click.
-                if (
-                  inventory.state !== 'successful' ||
-                  inventory.ids === null ||
-                  agents.some((agent) => inventory.ids?.includes(agent))
-                ) {
-                  return Promise.resolve()
-                }
-                return mutate({ type: 'bulk-availability', agents, enabled })
-              }
-            : undefined
-        }
       />
     </ResetUndoSessionContext>
   )

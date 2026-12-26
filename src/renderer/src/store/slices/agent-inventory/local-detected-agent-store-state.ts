@@ -6,11 +6,7 @@ import type {
 import type { TuiAgent } from '../../../../../shared/agent-launch/catalog/tui-agent'
 
 /** `wakeWslDistro`: a user act (a click, a runtime choice) that may start a stopped WSL distro. */
-export type LocalAgentRefreshOptions = {
-  wakeWslDistro?: boolean
-  userInitiated?: boolean
-  backgroundPreviousAgents?: readonly TuiAgent[]
-}
+export type LocalAgentRefreshOptions = { wakeWslDistro?: boolean; userInitiated?: boolean }
 
 export type LocalAgentInventoryLifecycle = {
   detectPromises: Map<string, Promise<TuiAgent[]>>
@@ -40,10 +36,7 @@ export type LocalAgentInventoryLifecycle = {
 }
 
 export type LocalDetectedAgentState = {
-  readLocalAgentInventory: (
-    worktreeId?: string | null,
-    includeDisabled?: boolean
-  ) => {
+  readLocalAgentInventory: (worktreeId?: string | null) => {
     ids: TuiAgent[] | null
     state: 'pending' | 'successful' | 'failed'
   }

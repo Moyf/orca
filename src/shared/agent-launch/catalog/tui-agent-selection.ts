@@ -134,26 +134,16 @@ export function buildAgentAvailabilitySettingsUpdate(
   id: TuiAgent,
   enabled: boolean
 ): Pick<GlobalSettings, 'disabledTuiAgents'> & Partial<Pick<GlobalSettings, 'defaultTuiAgent'>> {
-  return buildBulkAgentAvailabilitySettingsUpdate(settings, [id], enabled)
-}
-
-export function buildBulkAgentAvailabilitySettingsUpdate(
-  settings: Pick<GlobalSettings, 'defaultTuiAgent' | 'disabledTuiAgents'>,
-  agents: readonly TuiAgent[],
-  enabled: boolean
-): Pick<GlobalSettings, 'disabledTuiAgents'> & Partial<Pick<GlobalSettings, 'defaultTuiAgent'>> {
-  const latestDisabled = new Set(normalizeDisabledTuiAgents(settings.disabledTuiAgents))
-  const targets = new Set(agents)
+  const latestDisabled = normalizeDisabledTuiAgents(settings.disabledTuiAgents)
   const nextDisabled = enabled
-    ? [...latestDisabled].filter((agent) => !targets.has(agent))
-    : [...new Set([...latestDisabled, ...targets])]
-  const defaultAgent = settings.defaultTuiAgent
+    ? latestDisabled.filter((agent) => agent !== id)
+    : latestDisabled.includes(id)
+      ? latestDisabled
+      : [...latestDisabled, id]
 
   return {
     disabledTuiAgents: nextDisabled,
-    ...(!enabled && defaultAgent && defaultAgent !== 'blank' && targets.has(defaultAgent)
-      ? { defaultTuiAgent: null }
-      : {})
+    ...(settings.defaultTuiAgent === id && !enabled ? { defaultTuiAgent: null } : {})
   }
 }
 

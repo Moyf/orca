@@ -1,0 +1,76 @@
+name: Orca scoped checks a
+on:
+  push:
+    branches: ['verify/dec26-scope-a']
+
+permissions:
+  contents: read
+
+jobs:
+  full:
+    if: github.repository == 'Moyf/orca' && github.ref == 'refs/heads/verify/dec26-scope-a'
+    runs-on: windows-2022
+    timeout-minutes: 240
+    env:
+      ORCA_BACKGROUND_LAUNCH: '1'
+      BASE: ceb0e114526aa4fb0ef44004cb4eb016a37c132d
+    steps:
+      - name: Configure checkout on Windows
+        run: |
+          git config --global core.longpaths true
+          git config --global core.autocrlf false
+      - uses: actions/checkout@v6
+        with:
+          ref: ceb0e114526aa4fb0ef44004cb4eb016a37c132d
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: ./.github/actions/setup-pnpm
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '24'
+          package-manager-cache: false
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6
+        with:
+          bun-version-file: config/.bun-version
+      - name: Install pinned root dependencies
+        shell: bash
+        run: |
+          set -euo pipefail
+          node --version
+          pnpm --version
+          bun --version
+          test "$(node -p 'process.versions.node.split(".")[0]')" = 24
+          test "$(pnpm --version)" = 12.18.0
+          test "$(bun --version)" = 1.5.0
+          pnpm install --frozen-lockfile > "$RUNNER_TEMP/root-install.log" 2>&1
+      - uses: ./.github/actions/install-mobile-dependencies
+
+      - name: Inspect changed file quality and formatting
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/results"
+          for row in 51474:6fa2f48226ce99b2a811eb35c504fb359be4f3e7 57075:629f9f0ce33e5ec219c2f8e53aaf8ecc0128528d 55099:d62e428fa39891e9d714926310a8f1d742cf9031 57080:de7e33653c481db6f305fe3ae0ba73cad700e361 54062:283a990091a64d9ceb92801e36d3a688ee6e71c9 62063:b30a60f9fbe5ed3302f301ef0237497b897170d5 51475:02d7a429c8493216958a1601bb68da852ea0d3a6; do
+            n="${row%:*}"
+            sha="${row#*:}"
+            git checkout -q --detach "$sha"
+            git merge-base --is-ancestor "$BASE" HEAD
+            git diff --quiet "$BASE" HEAD -- pnpm-lock.yaml package.json
+            echo "PR $n $sha"
+            mapfile -t names < <(git diff --name-only --diff-filter=AM "$BASE" HEAD | grep -E '\.(ts|tsx|json|mdx|md)$')
+            pnpm exec oxfmt --write --no-error-on-unmatched-pattern "${names[@]}" >/dev/null
+            if [[ "$n" == 54062 || "$n" == 62063 ]]; then
+              pnpm sync:localization-catalog > "$RUNNER_TEMP/results/$n-cat.txt" 2>&1 || true
+              pnpm sync:localization-runtime-catalog >> "$RUNNER_TEMP/results/$n-cat.txt" 2>&1 || true
+            fi
+            git diff --binary > "$RUNNER_TEMP/results/$n.patch"
+            node config/scripts/preflight/changed-checks/check-changed-code-quality.mjs "$BASE" > "$RUNNER_TEMP/results/$n.txt" 2>&1 || echo "quality findings $n"
+            grep -v '^::' "$RUNNER_TEMP/results/$n.txt" | tail -25 || true
+            git restore --worktree -- .
+          done
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: scoped-checks
+          path: ${{ runner.temp }}/results/
+          retention-days: 3

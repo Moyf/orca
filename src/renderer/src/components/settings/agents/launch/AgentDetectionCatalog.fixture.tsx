@@ -8,7 +8,6 @@ import { SettingsSwitchRow } from '../../form-controls/SettingsFormControls'
 import { scrollSubsectionIntoView } from '../../navigation/settings-navigation-foundations'
 import { getSettingsTitleTargetId } from '../../section-layout/settings-target-highlight'
 import { revealInstalledAgentChoice } from '../surfaces/installed-agent-choice-reveal'
-import type { TuiAgent } from '../../../../../../shared/agent-launch/catalog/tui-agent'
 
 function AgentLists({ short = false }: { short?: boolean }): React.JSX.Element {
   const catalog = getAgentCatalog()
@@ -18,24 +17,10 @@ function AgentLists({ short = false }: { short?: boolean }): React.JSX.Element {
   const [command, setCommand] = useState<string>()
   const [deferSave, setDeferSave] = useState(false)
   const [cliMissing, setCliMissing] = useState(false)
-  const [chatInventoryReady, setChatInventoryReady] = useState(true)
-  const [disabledAgents, setDisabledAgents] = useState(() => new Set<TuiAgent>())
-  const setEnabled = (agents: TuiAgent[], enabled: boolean): void =>
-    setDisabledAgents((previous) => {
-      const next = new Set(previous)
-      for (const agent of agents) {
-        if (enabled) {
-          next.delete(agent)
-        } else {
-          next.add(agent)
-        }
-      }
-      return next
-    })
+  const [firstEnabled, setFirstEnabled] = useState(true)
   const complete = useRef<(() => void) | null>(null)
   const shown = short ? catalog.slice(0, 2) : catalog
   const moving = shown[0]
-  const firstEnabled = !disabledAgents.has(moving.id)
   const rowProps = (agent: AgentCatalogEntry, detected: boolean) => ({
     agentId: agent.id,
     label: agent.label,
@@ -44,7 +29,7 @@ function AgentLists({ short = false }: { short?: boolean }): React.JSX.Element {
     defaultArgs: '',
     defaultEnv: {},
     isDetected: agent === moving ? false : detected,
-    isEnabled: !disabledAgents.has(agent.id),
+    isEnabled: agent === moving ? firstEnabled : true,
     cmdOverride: agent === moving ? command : undefined,
     argsOverride: '',
     envOverride: {},
@@ -66,7 +51,7 @@ function AgentLists({ short = false }: { short?: boolean }): React.JSX.Element {
             onSelect: () => {}
           }
         : undefined,
-    onSetEnabled: (enabled: boolean) => setEnabled([agent.id], enabled),
+    onSetEnabled: () => {},
     onSaveOverride: async (value: string) => {
       if (deferSave) {
         await new Promise<void>((resolve) => {
@@ -106,18 +91,7 @@ function AgentLists({ short = false }: { short?: boolean }): React.JSX.Element {
           <Button variant="outline" size="xs" onClick={() => setCliMissing(!cliMissing)}>
             CLI missing: {String(cliMissing)}
           </Button>
-          <Button
-            variant="outline"
-            size="xs"
-            onClick={() => setChatInventoryReady(!chatInventoryReady)}
-          >
-            Chat inventory ready: {String(chatInventoryReady)}
-          </Button>
-          <Button
-            variant="outline"
-            size="xs"
-            onClick={() => setEnabled([moving.id], !firstEnabled)}
-          >
+          <Button variant="outline" size="xs" onClick={() => setFirstEnabled(!firstEnabled)}>
             First agent enabled: {String(firstEnabled)}
           </Button>
           <Button variant="outline" size="xs" onClick={() => setDeferSave(!deferSave)}>
@@ -162,8 +136,6 @@ function AgentLists({ short = false }: { short?: boolean }): React.JSX.Element {
               activeServerName={null}
               onRefresh={() => {}}
               getRowProps={rowProps}
-              chatInventoryReady={chatInventoryReady}
-              onSetAvailableEnabled={async (agents, enabled) => setEnabled(agents, enabled)}
             />
             <SettingsGroup title="Codex history">
               <SettingsSwitchRow

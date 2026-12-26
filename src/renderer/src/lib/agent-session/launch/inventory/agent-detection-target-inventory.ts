@@ -173,13 +173,9 @@ export async function loadProjectLaunchContext(
 }
 
 /** IDs and the latest attempt outcome always describe the same target. */
-export function readAgentInventoryForTarget(
-  state: AppState,
-  target: AgentDetectionTarget,
-  includeDisabled = false
-) {
+export function readAgentInventoryForTarget(state: AppState, target: AgentDetectionTarget) {
   if (target.kind === 'local') {
-    return state.readLocalAgentInventory(target.worktreeId, includeDisabled)
+    return state.readLocalAgentInventory(target.worktreeId)
   }
   const ids = readDetectedAgentsForTarget(state, target)
   if (target.kind !== 'runtime') {
