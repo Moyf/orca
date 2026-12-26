@@ -66,6 +66,7 @@ import {
 } from '@/runtime/native-chat/agent-catalogs/chat-provider-agents'
 import { LOCAL_EXECUTION_HOST_ID } from '../../../../../../shared/execution-host/execution-host'
 import { useTranslate } from '@/i18n/use-translate'
+import { ResetUndoSessionContext, useResetUndoSession } from '@/lib/notifications/reset-undo'
 import { useSettingsChatInventory } from './use-settings-chat-inventory'
 import { readAgentInventoryForTarget } from '@/lib/agent-session/launch/inventory/agent-detection-target-inventory'
 
@@ -101,6 +102,8 @@ export function AgentLaunchSettingsCatalog({
   }
 }): React.JSX.Element {
   const t = useTranslate()
+  // Changing a command can move its row between the installed and undetected lists.
+  const resetUndoSession = useResetUndoSession()
   const { detectedIds: detected, isRefreshing, refresh } = useDetectedAgents(detectionTarget, 'all')
   const inventoryOutcome = useAppStateValue(
     (s) => readAgentInventoryForTarget(s, detectionTarget, true).state
@@ -259,10 +262,9 @@ export function AgentLaunchSettingsCatalog({
         : undefined,
     onSetEnabled: (enabled) => save({ type: 'availability', agent: agent.id, enabled }),
     onSaveOverride: async (value) => {
-      const changed = value !== (settings.agentCmdOverrides[agent.id] ?? '')
       await mutate({ type: 'command', agent: agent.id, value })
       // Detection probes the override; local inventories reset on the settings change, a host's need a refresh.
-      if (changed && !local) {
+      if (!local) {
         void refresh()
       }
     },
@@ -315,7 +317,7 @@ export function AgentLaunchSettingsCatalog({
     }
   }
   return (
-    <>
+    <ResetUndoSessionContext value={resetUndoSession}>
       <AgentLaunchDefaultsGroup
         defaultAgent={
           <DefaultAgentSetting
@@ -394,6 +396,6 @@ export function AgentLaunchSettingsCatalog({
             : undefined
         }
       />
-    </>
+    </ResetUndoSessionContext>
   )
 }
