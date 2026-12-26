@@ -1,0 +1,138 @@
+name: AllFeats 323 diagnostics batch7
+on:
+  push:
+    branches: ['verify/dec26-af-batch7']
+
+permissions:
+  contents: read
+
+jobs:
+  full:
+    if: github.repository == 'Moyf/orca' && github.ref == 'refs/heads/verify/dec26-af-batch7'
+    runs-on: windows-2022
+    timeout-minutes: 240
+    env:
+      ORCA_BACKGROUND_LAUNCH: '1'
+      BASE: d0ea8932dcc60124d16507afa9c7b3b31a541d27
+      CANDIDATE: 1be4ef2e588ad90335a72b0f4b593dee6c51bce0
+      EXPECTED_TREE: 0c1737f325dee7031b9a9d93fa8c54161fac4570
+    steps:
+      - name: Configure checkout on Windows
+        run: |
+          git config --global core.longpaths true
+          git config --global core.autocrlf false
+      - uses: actions/checkout@v6
+        with:
+          ref: 1be4ef2e588ad90335a72b0f4b593dee6c51bce0
+          fetch-depth: 2
+          persist-credentials: false
+      - name: Verify candidate identity and parents
+        shell: bash
+        run: |
+          set -euo pipefail
+          git show -s --format='%H %T %P %s' HEAD
+          test "$(git rev-parse HEAD)" = "$CANDIDATE"
+          test "$(git rev-parse HEAD^{tree})" = "$EXPECTED_TREE"
+          git merge-base --is-ancestor "$BASE" HEAD
+      - uses: ./.github/actions/setup-pnpm
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '24'
+          package-manager-cache: false
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6
+        with:
+          bun-version-file: config/.bun-version
+      - name: Install pinned root dependencies
+        shell: bash
+        run: |
+          set -euo pipefail
+          node --version
+          pnpm --version
+          bun --version
+          test "$(node -p 'process.versions.node.split(".")[0]')" = 24
+          test "$(pnpm --version)" = 12.18.0
+          test "$(bun --version)" = 1.5.0
+          pnpm install --frozen-lockfile
+      - uses: ./.github/actions/install-mobile-dependencies
+
+      - name: Check integration on Windows
+        shell: bash
+        run: |
+          set -euo pipefail
+          dest="$RUNNER_TEMP/reports"
+          mkdir -p "$dest"
+          git diff --quiet HEAD --
+          node config/scripts/workspace-package-build/build-workspace-packages.mjs
+          node config/scripts/native-build/node-addons/ensure-native-runtime.mjs --runtime=node
+          node --input-type=module <<'JS'
+          import { readdirSync,writeFileSync } from 'node:fs'
+          import { collectChangedFiles } from './config/scripts/preflight/changed-checks/check-changed-pass-cache.mjs'
+          import { splitUnitTestInputs } from './config/scripts/preflight/changed-checks/check-changed-selection.mjs'
+          import { buildTasks } from './config/scripts/preflight/changed-checks/check-changed.mjs'
+          const root=process.cwd(),mergeBase=process.env.BASE
+          const files=collectChangedFiles(root,mergeBase)
+          const unitTests=splitUnitTestInputs(files,dir=>readdirSync(dir||'.'))
+          const jobs=buildTasks(root,{typecheckProjects:[],unitTests,checks:[]},{files,mergeBase,maxWorkers:'1',bun:()=>'bun',transitive:false})
+          const file='src/main/bots/team-share/teammate-own-workspace-writes.test.ts'
+          const groups=jobs.find(j=>j.name==='unit tests').groups.flat().filter(x=>x.args?.includes('--maxWorkers=1'))
+          const batch=groups.findIndex(s=>s.args.includes(file))
+          if(batch<0)throw Error('target not selected')
+          const args=groups[batch].args
+          if(!args[0].endsWith('/run-vitest.mjs')||args[1]!=='run')throw Error('unexpected command')
+          const plan={changed:files.length,batch,counts:groups.map(s=>s.args.filter(x=>/\.test\./.test(x)).length),position:args.indexOf(file)-2}
+          console.info(plan)
+          writeFileSync(process.env.RUNNER_TEMP+'/reports/plan.json',JSON.stringify(plan))
+          writeFileSync(process.env.RUNNER_TEMP+'/args.json',JSON.stringify(args))
+          JS
+          node --input-type=module <<'JS'
+          import fs from 'node:fs'
+          const team='src/main/bots/team-share/'
+          const marks=(file,items)=>{
+            let s=fs.readFileSync(file,'utf8')
+            for(const [id,part] of Object.entries(items)){
+              const i=s.indexOf('\n  '+part)
+              if(i<0){console.info('missing marker',id); continue}
+              s=s.slice(0,i)+'\n  process.getBuiltinModule("node:fs").appendFileSync(process.env.RUNNER_TEMP+"/reports/stages.txt","'+id+' "+Date.now()+"\\n")'+s.slice(i)
+            }
+            fs.writeFileSync(file,s)
+          }
+          marks(team+'teammate-own-workspace-writes.test.ts',{start:'const r = await rig()',owner:"const ownersTerminal = await openTerminal(",ownerReady:'const opened = await before',mate:"const terminal = await openTerminal(",save:'const saved = r.profile',reload:'const fresh = await rig(',reloaded:'startTerminalsOnTheHost(fresh)',refresh:"await fresh.runtime['refreshPtyWorktreeRecordsWithControllerInventory']",assertions:"expect(fresh.runtime['ptysById']",list:'const listed = Listed.parse(',split:"await fresh.call('mate-desk', 'terminal.split'",end:'const split = ['})
+          marks(team+'teammate-tabs.test-support.ts',{modules:'await loadTeammateRigModules()',configured:'const opened =',settle:'await teammateHomeFirstSettled()'})
+          marks('src/main/runtime/agent-session/lifecycle/structured-agent-session-tab-authority.test-support.ts',{seed:'await seedTestAgentSessionRecordStore',flush:'await profile.flushPendingOrThrowAsync',slot:'await openTestAgentSessionRecordStoreSlot',store:'const store = await runtime.openAgentSessionRecordStore()',assembly:'await runtime.ensureStructuredAgentSessionHost()',reopen:'const fresh = await openAuthorityRuntime(',remove:'await removeTree(root)'})
+          marks(team+'teammate-rig-modules.test-support.ts',{rigImports:'await Promise.all(['})
+          JS
+          canonical="$(node -e 'const fs=require("node:fs"),p=require("node:path");const dir=fs.mkdtempSync(p.join(process.env.RUNNER_TEMP,"af323-"));process.stdout.write(fs.realpathSync.native(dir))')"
+          export TEMP="$canonical" TMP="$canonical" TMPDIR="$canonical" AF_TEMP_ROOT="$canonical"
+          export ORCA_UNIT_MODULE_CACHE_PATH="$RUNNER_TEMP/orca-vitest-251" NODE_COMPILE_CACHE="$RUNNER_TEMP/orca-node-251" ORCA_CODE_QUALITY_BASE="$BASE"
+          mkdir -p "$ORCA_UNIT_MODULE_CACHE_PATH" "$NODE_COMPILE_CACHE"
+          node --input-type=module <<'JS'
+          import {spawnSync} from 'node:child_process'
+          import fs from 'node:fs'
+          import {stripVTControlCharacters} from 'node:util'
+          const dir=process.env.RUNNER_TEMP+'/', args=JSON.parse(fs.readFileSync(dir+'args.json','utf8'))
+          const fd=fs.openSync(dir+'raw.log','w')
+          const r=spawnSync(process.execPath,[...args,'--reporter=default','--reporter=json','--outputFile.json='+dir+'results.json'],{stdio:['ignore',fd,fd],timeout:1800000})
+          fs.closeSync(fd)
+          const data={status:r.status,signal:r.signal,error:r.error?.code}
+          if(fs.existsSync(dir+'results.json')){
+            const res=JSON.parse(fs.readFileSync(dir+'results.json','utf8'))
+            const file=res.testResults.find(x=>x.name.endsWith('teammate-own-workspace-writes.test.ts'))
+            data.counts=[res.numTotalTests,res.numPassedTests,res.numFailedTests,res.numPendingTests]
+            data.failures=res.testResults.filter(x=>x.status==='failed').map(x=>x.name.split(/[\\/]/).pop())
+            if(file){
+              data.timing=[file.startTime,file.endTime]
+              data.target=file.assertionResults.map(t=>[t.status,t.duration,t.location?.line,t.failureMessages?.map(s=>s.match(/TestTimeoutError|Test timed out|AssertionError|Error: [A-Z_]+/)?.[0])])
+              data.overlap=res.testResults.filter(x=>x.startTime<file.endTime&&x.endTime>file.startTime).map(x=>[x.name.split(/[\\/]/).pop(),x.startTime,x.endTime]).slice(0,40)
+            }
+          }
+          data.lines=stripVTControlCharacters(fs.readFileSync(dir+'raw.log','utf8')).split(/\r?\n/).filter(l=>/^\s*(Test Files|Tests +[0-9]|Duration |FAIL |TestTimeoutError|Error: Test timed out|Error: Unknown option)|teammate-own-workspace-writes.test.ts[: ]/.test(l)).slice(-14).map(l=>l.slice(0,150))
+          console.info(data)
+          fs.writeFileSync(dir+'reports/summary.json',JSON.stringify(data,null,2))
+          process.exitCode=r.status??1
+          JS
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: integration-checks
+          path: ${{ runner.temp }}/reports/
+          retention-days: 3
