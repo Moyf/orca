@@ -1,4 +1,3 @@
-import type { PluginHostResult } from '../../../../shared/plugins/workers/plugin-host-api'
 import { PLUGIN_WORKSPACE_TERMINAL_LIMIT } from '../../../../shared/plugins/workers/plugin-host-api'
 import type { PluginHostServices, PluginDesktopFrameServices } from './plugin-host-method-bindings'
 import type { PluginPanelBridgeServices } from './plugin-host-panel-method-bindings'
@@ -47,7 +46,6 @@ export type PluginRuntimeDelegate = {
   /** The hook server's agent rows; absent where no hook server runs. */
   listAgentStatuses?(): readonly PluginAgentStatusRow[]
   /** Dispatched orchestration task titles by pane key; absent where no runtime dispatches tasks. */
-  listSessionWorkers?(sessionId: string): PluginHostResult<'agent.listSessionWorkers'>
   listAgentTaskTitles?(): ReadonlyMap<string, string>
   /** The runtime RPC the `orca` CLI calls, in process; absent where none is bound. */
   callRuntime?: PluginRuntimeRpc
@@ -103,7 +101,6 @@ export function bindPluginHostServices(input: {
       )
       return result.terminals.slice(0, PLUGIN_WORKSPACE_TERMINAL_LIMIT).map(pluginWorkspaceTerminal)
     },
-    listSessionWorkers: delegate.listSessionWorkers,
     listAgentStatuses: () => delegate.listAgentStatuses?.() ?? [],
     listAgentTaskTitles: () => {
       try {

@@ -185,33 +185,6 @@ export class DispatchStore extends OrchestrationStore {
   }
 
   /** The newest Dispatches a chat created, by the Orca session id it is addressed by. */
-  // Retain assignments without a launch row: the window counts dispatches, not verified workers.
-  listSessionWorkerCandidates(session: string, limit: number) {
-    return this.db
-      .prepare(`
-      SELECT d.assignee_orca_session_id AS child, w.effects AS effects
-      FROM dispatch_contexts d
-      LEFT JOIN worker_dispatches w ON w.dispatch_id = d.id
-      WHERE d.creator_orca_session_id = ?
-      ORDER BY d.rowid DESC LIMIT ?
-    `)
-      .all(session, limit)
-      .map((row) => ({
-        child:
-          typeof row === 'object' && row !== null && 'child' in row && typeof row.child === 'string'
-            ? row.child
-            : null,
-        effects:
-          typeof row === 'object' &&
-          row !== null &&
-          'effects' in row &&
-          typeof row.effects === 'string'
-            ? row.effects
-            : null
-      }))
-  }
-
-
   listDispatchIdsCreatedBySession(orcaSessionId: string, limit: number): string[] {
     const rows = this.db
       .prepare(

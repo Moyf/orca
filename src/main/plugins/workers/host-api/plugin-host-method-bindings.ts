@@ -1,4 +1,3 @@
-import type { PluginHostResult } from '../../../../shared/plugins/workers/plugin-host-api'
 import { z } from 'zod'
 import {
   isPluginHostMethodName,
@@ -83,7 +82,6 @@ export type PluginHostServices = {
   listAgentStatuses(): readonly PluginAgentStatusRow[]
   /** The title of the orchestration task each pane runs, by pane key (`tabId:leafId`); absent
    *  where no runtime dispatches tasks. */
-  listSessionWorkers?(sessionId: string): PluginHostResult<'agent.listSessionWorkers'>
   listAgentTaskTitles?(): ReadonlyMap<string, string>
   sendTerminalText(
     terminalId: string,
