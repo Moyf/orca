@@ -46,10 +46,10 @@ it('never discloses a teammate chat id; revocation before delivery and a remote 
   }
   installPluginConversationActivityEvents(events, {
     chatTabPersonOf: (id) => (owners.has(id) ? 'owner' : 'no-one'),
-    onAgentListChanged: (f) => {
+    agentList: { subscribe: (f) => {
       unread = f
       return () => {}
-    }
+    }}
   })
   vi.runOnlyPendingTimers()
   delivered.length = 0
