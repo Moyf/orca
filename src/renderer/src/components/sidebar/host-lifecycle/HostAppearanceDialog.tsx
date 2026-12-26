@@ -21,7 +21,8 @@ import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { useTranslate } from '@/i18n/use-translate'
 import { cn } from '@/lib/class-names'
-import { useAppStore } from '@/store'
+import { useAppStoreKey } from '@/store/use-app-store-keys'
+import { appStoreActions } from '@/store/actions'
 import {
   applyHostAppearance,
   clearHostAppearance,
@@ -55,8 +56,8 @@ export function HostAppearanceDialog({
   derivedLabel: string
 }): React.JSX.Element {
   const t = useTranslate()
-  const settings = useAppStore((s) => s.settings)
-  const updateSettings = useAppStore((s) => s.updateSettings)
+  const settings = useAppStoreKey('settings')
+  const updateSettings = appStoreActions.updateSettings
   const savedLabel = getHostDisplayLabelOverride(settings, hostId) ?? ''
   const savedAppearance = getHostSidebarAppearance(settings, hostId)
   const [draft, setDraft] = useState({ label: savedLabel, ...savedAppearance })
