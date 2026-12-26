@@ -33,6 +33,7 @@ export const BOTS_REVEAL_MAX_WAIT_MS = 10_000
 
 type LiveRequest = {
   request: BotsRevealRequest
+  sourceKey: string
   /** Deepest depth revealed so far, 0 for none. */
   revealedDepth: 0 | 1 | 2 | 3
   revealedElement: HTMLElement | null
@@ -199,6 +200,7 @@ export function useBotsSidebarReveal(
     [attempt, finish]
   )
 
+  // oxlint-disable-next-line react-doctor/effect-needs-cleanup -- stop(live.current) clears entry.timers on unmount and before each new request.
   useEffect(() => {
     const onRequest = (event: Event): void => {
       const detail =
@@ -209,17 +211,21 @@ export function useBotsSidebarReveal(
         return
       }
       const target = readSidebarRevealTarget()
-      if (target.section !== 'bots') {
+      const keyboardBot = detail?.target?.keyboardBotEntryKey
+      if (target.section !== 'bots' || (keyboardBot && keyboardBot !== target.entryKey)) {
         return
       }
       beforeRevealRef.current()
-      const plan = planBotsRevealTarget(target, entriesRef.current)
+      const store = useAppStore.getState()
+      const folds = keyboardBot ? store.collapsedGroups : undefined
+      const plan = planBotsRevealTarget(target, entriesRef.current, folds, detail?.keepFolds)
       unfoldBotSidebarEntry(target.entryKey, new Set(plan.toUnfold))
       stop(live.current)
       nonceRef.current += 1
       const next: BotsRevealRequest = {
         target: plan.target,
         nonce: nonceRef.current,
+        keepFolds: detail?.keepFolds,
         beginRename:
           plan.homeOwned &&
           (detail as { beginRename?: boolean } | undefined)?.beginRename === true &&
@@ -227,6 +233,8 @@ export function useBotsSidebarReveal(
       }
       const entry: LiveRequest = {
         request: next,
+        // A keyboard reveal that kept the bot folded still tracks the chat or line in front.
+        sourceKey: sidebarRevealTargetKey(keyboardBot ? target : plan.target),
         revealedDepth: 0,
         revealedElement: null,
         glow: detail?.highlight !== false,
@@ -301,12 +309,11 @@ export function useBotsSidebarReveal(
     if (!request) {
       return
     }
-    const key = sidebarRevealTargetKey(request.target)
     return useAppStore.subscribe(() => {
       const entry = live.current
       if (
         entry?.request.nonce === request.nonce &&
-        sidebarRevealTargetKey(readSidebarRevealTarget()) !== key
+        sidebarRevealTargetKey(readSidebarRevealTarget()) !== entry.sourceKey
       ) {
         stop(entry)
         setRequest((current) => (current?.nonce === request.nonce ? null : current))

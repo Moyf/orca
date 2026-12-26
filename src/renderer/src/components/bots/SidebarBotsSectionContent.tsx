@@ -29,7 +29,7 @@ import { useBotGroupDelete } from './use-bot-group-delete'
 import { findBotGroupRoom } from '../../../../shared/bots/bot-group'
 import { BotSidebarSectionHeader } from './BotSidebarSectionHeader'
 
-import { LazyBotGroupMembersDialog, LazyBotCreationDialog } from './lazy-bot-dialogs'
+import { LazyBotGroupMembersDialog, LazyBotCreationDialog } from './create/lazy-bot-dialogs'
 import { summarizeBotPreview } from '../../../../shared/bots/bot-collapsed-preview'
 import { BotSidebarSearchHost } from './BotSidebarSearch'
 import { observeBotActiveLine } from './bot-auto-unfold-memory'

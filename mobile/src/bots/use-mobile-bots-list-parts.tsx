@@ -17,10 +17,10 @@ import {
   MobileBotsShowMore
 } from './MobileBotsSectionHeader'
 import { HOST_BOTS_PAUSED_OPEN_KEY, toggleHostBotListOpen } from './host-bot-list-opens-store'
-import { ensureBotHomeChat } from './host-bots-read'
+import { ensureBotHomeChat } from './core/host-bots-read'
 import { setHostBotsShownAll } from './host-bots-shown-all-store'
 import { MobileBotGroupRow } from './MobileBotHomeRow'
-import { MobileBotChatPaging, MobileBotChatRow } from './MobileBotChatRows'
+import { MobileBotChatPaging, MobileBotChatRow } from './chat-tree/MobileBotChatRows'
 import type { MobileBotGroupEditor } from './use-mobile-bot-group-editor'
 import { MobileBotFolderRow } from './MobileBotFolderRow'
 import { MobileBotMemberRow } from './MobileBotMemberRow'

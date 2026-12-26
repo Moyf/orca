@@ -98,7 +98,7 @@ export function nativeChatPermissionModeDescription(
       }
       return t(
         'components.native-chat.composer.permissionFullAccessDescription',
-        'Never asks before edits or commands'
+        'Never asks; in chats, not even for your ask rules and hooks'
       )
   }
 }
