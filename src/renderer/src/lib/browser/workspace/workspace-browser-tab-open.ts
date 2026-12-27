@@ -122,6 +122,11 @@ export async function openWorkspaceBrowserTab(
     request.onLinkOutcome?.({ status: 'superseded' })
     return null
   }
+  // Link routing can reuse or reveal a tab before a new layout can be acknowledged.
+  if (request.linkContext && request.waitForLayout) {
+    request.onLinkOutcome?.({ status: 'refused' })
+    return null
+  }
   const presentation = intentPresentation(request.intent, request.url)
   if (!validateTarget(request.url)) {
     throw openFailure(presentation.error, 'target is not an http(s) URL', undefined, NOT_WEB_LINK)
