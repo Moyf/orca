@@ -17,6 +17,7 @@ type OpenWatch = {
   users: number
   navigating: boolean
   observers?: Set<(state: AppState) => void>
+  onRetired?: () => void
   unsubscribe?: () => void
 }
 
@@ -36,6 +37,7 @@ function retire(watch: OpenWatch): void {
     active = undefined
     watch.observers?.clear()
     watch.unsubscribe?.()
+    watch.onRetired?.()
   }
 }
 
@@ -57,13 +59,27 @@ export function cancelPendingChatOpen(): void {
   }
 }
 
+function navigateWithin<T>(watch: OpenWatch, action: () => T): T {
+  watch.navigating = true
+  try {
+    return action()
+  } finally {
+    watch.navigating = false
+  }
+}
+
+/** Runs a pending open's own navigation, for a step of it that holds no intent. */
+export function navigateInActiveChatOpen<T>(action: () => T): T {
+  return active ? navigateWithin(active, action) : action()
+}
+
 /** A newer open or workspace navigation replaces the current intent. Duplicate opens share it. */
-export function watchChatOpenIntent(key?: string): ChatOpenIntent {
+export function watchChatOpenIntent(key?: string, onRetired?: () => void): ChatOpenIntent {
   const links = botThreadOpenRevision()
   if (active && (key === undefined || active.key !== key || active.links !== links)) {
     cancelPendingChatOpen()
   }
-  const watch = (active ??= { key, links, users: 0, navigating: false })
+  const watch = (active ??= { key, links, users: 0, navigating: false, onRetired })
   if (!watch.unsubscribe) {
     watch.unsubscribe = useAppStore.subscribe((state, previous) => {
       const workspace = state.activeWorktreeId
@@ -101,14 +117,7 @@ export function watchChatOpenIntent(key?: string): ChatOpenIntent {
   return {
     moved: () => active !== watch || linkOpened(),
     linkOpened,
-    navigate: (action) => {
-      watch.navigating = true
-      try {
-        return action()
-      } finally {
-        watch.navigating = false
-      }
-    },
+    navigate: (action) => navigateWithin(watch, action),
     stop: () => {
       if (!stopped) {
         stopped = true

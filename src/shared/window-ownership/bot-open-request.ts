@@ -2,6 +2,7 @@ import type { ExecutionHostId } from '../execution-host/execution-host'
 import { parseWorkspaceKey } from '../workspace/identity/workspace-scope'
 import { isPlainRecord } from '../validation/plain-record'
 import { isNonEmptyString, parseExactHostId } from './window-claim-codec'
+import { isPositiveSafeInteger } from '../validation/positive-safe-integer'
 
 export const BOT_OPEN_SETTINGS_PLACES = [
   'agent',
@@ -34,8 +35,10 @@ export type BotOpenTarget =
       readonly sessionId: string
       readonly draft?: string
       readonly itemId?: string
+      readonly confirmActivation?: true
     }
-  | { readonly kind: 'groupRoom'; readonly roomId: string }
+  /** No room: the one the owning window last showed. */
+  | { readonly kind: 'groupRoom'; readonly roomId?: string }
   | { readonly kind: 'needsYou' }
   | { readonly kind: 'newChat' }
   | { readonly kind: 'home' }
@@ -78,10 +81,6 @@ function isOpenableAbsolutePath(value: unknown): value is string {
   )
 }
 
-function isPositiveSafeInteger(value: unknown): value is number {
-  return typeof value === 'number' && Number.isSafeInteger(value) && value > 0
-}
-
 function parseBotOpenFileTarget(raw: Record<string, unknown>): BotOpenFileTarget | null {
   const { path, line, column, confined, destination } = raw
   if (
@@ -118,14 +117,21 @@ export function parseBotOpenTarget(raw: unknown): BotOpenTarget | null {
       if (raw.itemId !== undefined && !isNonEmptyString(raw.itemId)) {
         return null
       }
+      if (raw.confirmActivation !== undefined && raw.confirmActivation !== true) {
+        return null
+      }
       return {
         kind: 'chat',
         sessionId: raw.sessionId,
         ...(raw.draft !== undefined ? { draft: raw.draft } : {}),
-        ...(raw.itemId !== undefined ? { itemId: raw.itemId } : {})
+        ...(raw.itemId !== undefined ? { itemId: raw.itemId } : {}),
+        ...(raw.confirmActivation === true ? { confirmActivation: true } : {})
       }
     }
     case 'groupRoom':
+      if (raw.roomId === undefined) {
+        return { kind: 'groupRoom' }
+      }
       return isNonEmptyString(raw.roomId) ? { kind: 'groupRoom', roomId: raw.roomId } : null
     case 'needsYou':
       return { kind: 'needsYou' }
@@ -196,6 +202,9 @@ export function parseBotOpenRequest(raw: unknown): BotOpenRequest | null {
   const target = parseBotOpenTarget(raw.target)
   const reviewId = raw.reviewId
   if (reviewId !== undefined && (!isNonEmptyString(reviewId) || reviewId.length > 64)) {
+    return null
+  }
+  if (target?.kind === 'chat' && target.confirmActivation && !reviewId) {
     return null
   }
   return target
