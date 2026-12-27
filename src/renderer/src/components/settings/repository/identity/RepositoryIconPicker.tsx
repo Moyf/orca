@@ -3,8 +3,8 @@ import type { Repo } from '../../../../../../shared/repository/repo-types'
 import {
   repoIconChoiceKey,
   type RepoIcon
-} from '../../../../../../shared/repository/appearance/repo-icon'
-import { repoMarkKey } from '../../../../../../shared/repository/appearance/repo-mark-appearance'
+} from '#shared/repository/appearance/repo-icon'
+import { repoMarkKey } from '#shared/repository/appearance/repo-mark-appearance'
 import { RotateCcw } from 'lucide-react'
 import { Button } from '../../../ui/button'
 import { Label } from '../../../ui/label'

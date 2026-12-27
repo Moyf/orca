@@ -4,7 +4,7 @@ import { afterEach, expect, it, vi } from 'vitest'
 import {
   repoIconChoiceKey,
   type RepoIcon
-} from '../../../../../../shared/repository/appearance/repo-icon'
+} from '#shared/repository/appearance/repo-icon'
 import type * as RepositoryIconImageModule from './repository-icon-image'
 import { makeRepo } from '../../../worktree-jump/worktree-jump-palette-test-fixtures'
 import { TooltipProvider } from '../../../ui/tooltip'
