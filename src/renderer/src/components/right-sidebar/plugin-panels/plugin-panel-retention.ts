@@ -26,26 +26,13 @@ export type RetainedPluginPanelInSlot = RetainedPluginPanel & {
  * Mount order, never recency order: React moves a keyed node to reorder it, and Electron destroys
  * a `<webview>` guest whose element leaves the document, so entries only append or drop out.
  */
-export type PluginPanelRetention = readonly RetainedPluginPanel[]
 export type SplitPluginPanelRetention = readonly RetainedPluginPanelInSlot[]
 
-export const NO_RETAINED_PLUGIN_PANELS: PluginPanelRetention = []
 export const NO_SPLIT_RETAINED_PLUGIN_PANELS: SplitPluginPanelRetention = []
 
 /** The plugin panel tab to show, or null when the sidebar shows no panel or another tab. */
 export function shownPluginPanelTab(sidebarShowsPanels: boolean, tab: string): string | null {
   return sidebarShowsPanels && isPluginPanelTabKey(tab) ? tab : null
-}
-
-export type PluginPanelRetentionInput = {
-  /** The panel to show, or null when none is (sidebar closed, another tab, workspace creating). */
-  shown: string | null
-  /** True for a panel that may stay mounted while hidden: opted in, and its plugin is live. */
-  retainable: (tabKey: string) => boolean
-  /** Monotonic milliseconds (not wall-clock time, which can step back). */
-  now: number
-  limit?: number
-  ttlMs?: number
 }
 
 export type SplitPluginPanelRetentionInput = {
@@ -55,16 +42,6 @@ export type SplitPluginPanelRetentionInput = {
   now: number
   limit?: number
   ttlMs?: number
-}
-
-function sameRetention(a: PluginPanelRetention, b: PluginPanelRetention): boolean {
-  return (
-    a.length === b.length &&
-    a.every((entry, index) => {
-      const other = b[index]
-      return other?.tabKey === entry.tabKey && other.hiddenAt === entry.hiddenAt
-    })
-  )
 }
 
 function sameSplitRetention(a: SplitPluginPanelRetention, b: SplitPluginPanelRetention): boolean {
@@ -79,36 +56,6 @@ function sameSplitRetention(a: SplitPluginPanelRetention, b: SplitPluginPanelRet
       )
     })
   )
-}
-
-/** The next retention for what is shown now; returns `state` itself when nothing changed. */
-export function reconcilePluginPanelRetention(
-  state: PluginPanelRetention,
-  input: PluginPanelRetentionInput
-): PluginPanelRetention {
-  const limit = input.limit ?? PLUGIN_PANEL_RETAIN_LIMIT
-  const ttlMs = input.ttlMs ?? PLUGIN_PANEL_RETAIN_HIDDEN_TTL_MS
-  const next: RetainedPluginPanel[] = []
-  for (const entry of state) {
-    if (entry.tabKey === input.shown) {
-      next.push(entry.hiddenAt === null ? entry : { tabKey: entry.tabKey, hiddenAt: null })
-      continue
-    }
-    const hiddenAt = entry.hiddenAt ?? input.now
-    if (limit > 0 && input.retainable(entry.tabKey) && input.now - hiddenAt < ttlMs) {
-      next.push(entry.hiddenAt === hiddenAt ? entry : { tabKey: entry.tabKey, hiddenAt })
-    }
-  }
-  if (input.shown !== null && !next.some((entry) => entry.tabKey === input.shown)) {
-    next.push({ tabKey: input.shown, hiddenAt: null })
-  }
-  // Over the cap: drop the panels hidden longest ago until it fits.
-  const hidden = next
-    .filter((entry) => entry.hiddenAt !== null)
-    .sort((a, b) => (a.hiddenAt ?? 0) - (b.hiddenAt ?? 0))
-  const evicted = new Set(hidden.slice(0, Math.max(0, hidden.length - limit)))
-  const kept = evicted.size > 0 ? next.filter((entry) => !evicted.has(entry)) : next
-  return sameRetention(kept, state) ? state : kept
 }
 
 /**

@@ -8,7 +8,7 @@ import {
   clampRightSidebarSplitRatio,
   DEFAULT_RIGHT_SIDEBAR_SPLIT_RATIO,
   parseRightSidebarSecondaryTab
-} from '../../../shared/ui-chrome/right-sidebar-split'
+} from '#shared/ui-chrome/right-sidebar-split'
 
 export function normalizeGroupBy(groupBy: unknown): PersistedState['ui']['groupBy'] {
   if (

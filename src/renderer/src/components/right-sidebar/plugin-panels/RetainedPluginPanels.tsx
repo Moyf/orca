@@ -46,7 +46,12 @@ type PluginPanelSlotProps = {
   onEvict: (tabKey: string) => void
 }
 
-function PluginPanelSlot({ tabKey, visible, lower, onEvict }: PluginPanelSlotProps): React.JSX.Element {
+function PluginPanelSlot({
+  tabKey,
+  visible,
+  lower,
+  onEvict
+}: PluginPanelSlotProps): React.JSX.Element {
   const slotRef = useRef<HTMLDivElement | null>(null)
   const visibleRef = useRef(visible)
   // Why layout and imperative: focus must leave the frame before it hides, all before paint.
@@ -217,10 +222,10 @@ export function RetainedPluginPanelHost({
   secondary
 }: {
   host: RetainedPluginPanelHostState
-  secondary?: RetainedPluginPanelHostState
+  secondary: RetainedPluginPanelHostState
 }): React.JSX.Element | null {
   // Move guests between grid rows without reordering or detaching their webviews.
-  const slots = secondary ? [...host.slots, ...secondary.slots].sort() : host.slots
+  const slots = [...host.slots, ...secondary.slots].sort()
   if (slots.length === 0) {
     return null
   }
@@ -230,33 +235,11 @@ export function RetainedPluginPanelHost({
         <PluginPanelSlot
           key={tabKey}
           tabKey={tabKey}
-          visible={tabKey === host.shownTabKey || tabKey === secondary?.shownTabKey}
-          lower={tabKey === secondary?.shownTabKey}
+          visible={tabKey === host.shownTabKey || tabKey === secondary.shownTabKey}
+          lower={tabKey === secondary.shownTabKey}
           onEvict={host.onEvict}
         />
       ))}
     </>
   )
-}
-
-/**
- * The shown plugin panel, plus hidden ones whose manifest set `whenHidden: "keep"`, each in its own
- * slot keyed by tab so one plugin's frame never serves another. Mounted outside the sidebar's
- * open/closed switch so closing the sidebar hides a kept panel instead of unmounting it.
- */
-export function RetainedPluginPanels({
-  shownTabKey,
-  now = monotonicNow
-}: {
-  /** The plugin panel tab to show, or null while none is shown. */
-  shownTabKey: string | null
-  /** Monotonic milliseconds; injectable for tests. */
-  now?: () => number
-}): React.JSX.Element | null {
-  const { primary } = useRetainedPluginPanelHosts({
-    primaryShownTabKey: shownTabKey,
-    secondaryShownTabKey: null,
-    now
-  })
-  return <RetainedPluginPanelHost host={primary} />
 }

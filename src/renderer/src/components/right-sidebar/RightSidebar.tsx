@@ -1,4 +1,4 @@
-import React, { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { LazyBotNowProbe } from '../bots/needs-you/LazyBotNowProbe'
 import { botRefKey } from '@/lib/bot-hosts'
 import { useSharedBotPendingBot } from '@/lib/shared-bot-pending-open'
@@ -63,7 +63,7 @@ import { appStoreActions } from '@/store/actions'
 
 const RIGHT_SIDEBAR_POINTER_SENSOR_OPTIONS = { activationConstraint: { distance: 5 } }
 // Stable props keep one member's catalog update from re-rendering every probe.
-const MemberProbe = memo(LazyBotNowProbe)
+const MemberProbe = React.memo(LazyBotNowProbe)
 
 function RightSidebarInner(): React.JSX.Element {
   const t = useTranslate()

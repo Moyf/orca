@@ -6,7 +6,7 @@ import {
   type CollisionDetection,
   type DragEndEvent
 } from '@dnd-kit/core'
-import type { ActiveRightSidebarTab } from '../../../../../shared/ui-chrome/ui-chrome-types'
+import type { ActiveRightSidebarTab } from '#shared/ui-chrome/ui-chrome-types'
 import { cn } from '@/lib/class-names'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { useTranslate } from '@/i18n/use-translate'

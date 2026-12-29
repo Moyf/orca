@@ -5,7 +5,7 @@ import { normalizeRightSidebarRoute } from '../right-sidebar/right-sidebar-route
 import {
   hydrateRightSidebarSplitState,
   preserveBotRightSidebarOnHydration
-} from '../../../../../shared/ui-chrome/right-sidebar-split'
+} from '#shared/ui-chrome/right-sidebar-split'
 import {
   applyManualRepoOrder,
   normalizeManualRepoOrder

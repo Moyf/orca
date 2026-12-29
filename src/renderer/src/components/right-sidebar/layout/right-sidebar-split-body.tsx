@@ -1,6 +1,6 @@
 import React, { useRef } from 'react'
-import type { ActiveRightSidebarTab } from '../../../../../shared/ui-chrome/ui-chrome-types'
-import type { CheckStatus as CoarseCheckStatus } from '../../../../../shared/github/pull-requests/pull-request-types'
+import type { ActiveRightSidebarTab } from '#shared/ui-chrome/ui-chrome-types'
+import type { CheckStatus as CoarseCheckStatus } from '#shared/github/pull-requests/pull-request-types'
 import { useTranslate } from '@/i18n/use-translate'
 import type { useSharedBotPendingBot } from '@/lib/shared-bot-pending-open'
 import { RightSidebarPendingBotChats } from '../RightSidebarPendingBotChats'

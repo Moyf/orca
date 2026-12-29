@@ -3,7 +3,7 @@ import { Bot, Files, GitBranch, ListChecks, Plug, SplitSquareVertical } from 'lu
 import { DndContext } from '@dnd-kit/core'
 import { SidebarToggleIcon } from '@/components/icons/SidebarToggleIcon'
 import { defineFixture } from '../../../component-fixtures/component-fixture'
-import type { ActiveRightSidebarTab } from '../../../../../shared/ui-chrome/ui-chrome-types'
+import type { ActiveRightSidebarTab } from '#shared/ui-chrome/ui-chrome-types'
 import type { ActivityBarItem } from '../activity-bar/activity-bar-buttons'
 import { getTopActivityBarLayout } from '../activity-bar/activity-bar-overflow'
 import { RightSidebarTopActivityBar } from '../activity-bar/right-sidebar-top-activity-bar'

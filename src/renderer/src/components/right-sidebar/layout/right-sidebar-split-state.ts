@@ -1,4 +1,4 @@
-import type { ActiveRightSidebarTab } from '../../../../../shared/ui-chrome/ui-chrome-types'
+import type { ActiveRightSidebarTab } from '#shared/ui-chrome/ui-chrome-types'
 
 export type RightSidebarSplitSlot = 'top' | 'bottom'
 
@@ -47,32 +47,6 @@ export function pickDefaultSecondaryTab(
   }
   const fallback = visibleItems.find((item) => item.id !== primaryTab)
   return fallback ? fallback.id : null
-}
-
-/** Selecting a tab in the top bar swaps slots if that tab is already open in the lower split. */
-export function resolvePrimaryTabSelection(
-  primaryTab: ActiveRightSidebarTab,
-  secondaryTab: ActiveRightSidebarTab | null,
-  targetTab: ActiveRightSidebarTab
-): RightSidebarSplitTabs {
-  if (secondaryTab !== null && targetTab === secondaryTab) {
-    return { primaryTab: targetTab, secondaryTab: primaryTab }
-  }
-  return { primaryTab: targetTab, secondaryTab }
-}
-
-/** Selecting a tab in the lower strip swaps slots if that tab is currently in the upper split. */
-export function resolveSecondaryTabSelection(
-  primaryTab: ActiveRightSidebarTab,
-  secondaryTab: ActiveRightSidebarTab | null,
-  targetTab: ActiveRightSidebarTab
-): RightSidebarSplitTabs {
-  if (targetTab === primaryTab) {
-    return secondaryTab !== null
-      ? { primaryTab: secondaryTab, secondaryTab: targetTab }
-      : { primaryTab, secondaryTab: null }
-  }
-  return { primaryTab, secondaryTab: targetTab }
 }
 
 /** Resolves dropping an activity-bar tab onto the upper or lower split drop zone; null means no-op. */
