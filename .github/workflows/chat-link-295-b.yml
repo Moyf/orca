@@ -1,0 +1,103 @@
+name: Check chat link 295
+on:
+  push:
+    branches: ['verify/chat-link-295-b']
+permissions:
+  contents: read
+jobs:
+  verify:
+    if: github.repository == 'Moyf/orca' && github.ref == 'refs/heads/verify/chat-link-295-b'
+    runs-on: windows-2022
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: chat
+            sha: fd25d39b5be6c568b1726220ad74970b417740be
+            tree: 2be571a0e40f98ad939258e080504d3eb6ccdd19
+            base: 11a7c77bb55b2061e11f737a59fc76e8b79861f3
+          - name: af
+            sha: b23bfc24f927f656aee9755139a854b8aa2a37e6
+            tree: ce70e06097bc88e70e4ea4569a6c96cfebdce539
+            base: 1151b7af792814cc18a6f543058eddbb28764bfb
+    name: ${{ matrix.name }}
+    env:
+      ORCA_BACKGROUND_LAUNCH: '1'
+      BASE: ${{ matrix.base }}
+      CANDIDATE: ${{ matrix.sha }}
+      EXPECTED_TREE: ${{ matrix.tree }}
+    steps:
+      - name: Configure checkout on Windows
+        run: |
+          git config --global core.longpaths true
+          git config --global core.autocrlf false
+      - uses: actions/checkout@v6
+        with:
+          ref: ${{ matrix.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Verify candidate identity and parents
+        shell: bash
+        run: |
+          set -euo pipefail
+          git show -s --format='%H %T %P %s' HEAD
+          test "$(git rev-parse HEAD)" = "$CANDIDATE"
+          test "$(git rev-parse HEAD^{tree})" = "$EXPECTED_TREE"
+          git merge-base --is-ancestor "$BASE" HEAD
+      - uses: ./.github/actions/setup-pnpm
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '24'
+          package-manager-cache: false
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6
+        with:
+          bun-version-file: config/.bun-version
+      - name: Install pinned root dependencies
+        shell: bash
+        run: |
+          set -euo pipefail
+          node --version
+          pnpm --version
+          bun --version
+          test "$(node -p 'process.versions.node.split(".")[0]')" = 24
+          test "$(pnpm --version)" = 12.18.0
+          test "$(bun --version)" = 1.5.0
+          pnpm install --frozen-lockfile
+      - uses: ./.github/actions/install-mobile-dependencies
+      - name: Focused checks
+        shell: bash
+        run: |
+          set -euo pipefail
+          git diff --check "$BASE" HEAD
+          tests=(src/shared/browser/navigation/browser-url-internal-hosts.test.ts)
+          if [[ "${{ matrix.name }}" == af ]]; then
+            tests+=(src/renderer/src/components/native-chat/links/actions/native-chat-file-link.test.ts src/renderer/src/runtime/workspace-layout/intents/layout-owner-pending-tabs.test.ts)
+          else
+            tests+=(src/shared/native-chat/file-access/native-chat-href-routing.test.ts src/renderer/src/components/native-chat/links/actions/wsl-moved-chat-file-link.test.ts)
+          fi
+          for file in "${tests[@]}"; do test -f "$file"; done
+          timeout 900 pnpm test "${tests[@]}" --maxWorkers=2
+      - name: Gate
+        if: always() && !cancelled()
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$CANDIDATE"
+          test "$(git rev-parse HEAD^{tree})" = "$EXPECTED_TREE"
+          canonical="$(node -e 'const fs=require("node:fs"),p=require("node:path");const dir=fs.mkdtempSync(p.join(process.env.RUNNER_TEMP,"chat295-"));process.stdout.write(fs.realpathSync.native(dir))')"
+          export TEMP="$canonical" TMP="$canonical" TMPDIR="$canonical"
+          export RAYON_NUM_THREADS=2 GOMAXPROCS=2 ROLLDOWN_WORKER_THREADS=2
+          rc=0
+          timeout 900 pnpm check:changed --base="$BASE" --maxWorkers=2 > "$RUNNER_TEMP/gate.log" 2>&1 || rc=$?
+          head -180 "$RUNNER_TEMP/gate.log"
+          if [[ $rc -ne 0 ]]; then
+            git diff --name-only "$BASE" HEAD -- '*.ts' '*.tsx' | xargs pnpm exec oxfmt --threads=2 --write
+            git diff --stat
+            git diff -- src/renderer/src | head -140 || true
+            exit "$rc"
+          fi
+          git diff --quiet HEAD --
+          test -z "$(git ls-files --others --exclude-standard)"
+          test "$(git rev-parse HEAD)" = "$CANDIDATE"
+          test "$(git rev-parse HEAD^{tree})" = "$EXPECTED_TREE"
