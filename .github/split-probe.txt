@@ -44,20 +44,42 @@ test('split and restore a retained local plugin', async ({}, info) => {
   })
   const surface = () => page.locator('[data-plugin-panel-surface]')
   const handle = () => page.locator('[data-right-sidebar-split-handle]')
+  let guestId
   async function marker(write=false) {
-    if (await surface().locator('iframe').count()) {
-      const field=surface().frameLocator('iframe').locator('#probe-marker')
-      if(write) await field.fill('kept',{timeout:3000})
+    const host = await surface().evaluate(el => {
+      const guest=el.querySelector('webview')
+      if (guest) {
+        try { return {kind:'webview',id:guest.getWebContentsId()} }
+        catch { return {kind:'loading'} }
+      }
+      return {kind:el.querySelector('iframe[sandbox][srcdoc]') ? 'srcdoc' : 'loading'}
+    })
+    if (host.kind==='loading') return null
+    if (host.kind==='srcdoc') {
+      const field=surface().frameLocator('iframe[sandbox][srcdoc]').locator('input#probe-marker')
+      if(write) {
+        console.log('Probe host: sandboxed srcdoc')
+        expect(await field.inputValue({timeout:3000})).toBe('fresh')
+        await field.fill('kept',{timeout:3000})
+      }
       return field.inputValue({timeout:3000})
     }
-    return app.evaluate(async ({webContents},write) => {
-      for (const w of webContents.getAllWebContents().filter(w => w.getType()==='webview')) {
-        const value=await w.executeJavaScript(write
-          ? '(()=>{const e=document.querySelector("#probe-marker"); if(e) return e.value="kept"})()'
-          : 'document.querySelector("#probe-marker")?.value')
-        if(value) return value
-      }
-    },write)
+    const value=await app.evaluate(async ({webContents},id)=>{
+      const guest=webContents.fromId(id)
+      if(!guest || guest.getType()!=='webview') throw Error('Probe guest not found')
+      return guest.executeJavaScript('document.querySelector("input#probe-marker")?.value')
+    },host.id)
+    if(!write) {
+      expect(host.id).toBe(guestId)
+      return value
+    }
+    if(value===undefined) return null
+    expect(value).toBe('fresh')
+    guestId=host.id
+    console.log('Probe host: webview',guestId)
+    return app.evaluate(async ({webContents},id)=>webContents.fromId(id).executeJavaScript(
+      '(()=>{const e=document.querySelector("input#probe-marker");e.value="kept";e.dispatchEvent(new Event("input",{bubbles:true}));return e.value})()'
+    ),host.id)
   }
   async function drag(icon,side,name) {
     await expect(icon).toBeVisible({timeout:15000})
@@ -71,6 +93,7 @@ test('split and restore a retained local plugin', async ({}, info) => {
       const box=await zone.boundingBox()
       await page.mouse.move(box.x+box.width/2,box.y+box.height/2,{steps:22})
       await expect(zone).toHaveAttribute('data-drop-over','')
+      await expect(zone.locator('span')).toBeVisible()
       await shot(name)
     } finally { await page.mouse.up() }
   }
