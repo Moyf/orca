@@ -1,9 +1,9 @@
-import { webBrowserShortcuts } from './web-browser-shortcuts'
 import { webClipboardWriteRevision } from '@/lib/clipboard/clipboard-copy-order'
 import { subscribeWebWorkspaceSleep } from '../workspaces/web-workspace-sleep-notices'
 import { savePastedTextAsWebAgentSessionAttachment } from '../agents/web-pasted-text-upload'
 import { createWebExplorerRootSync } from '../workspaces/web-explorer-root-sync'
 import { createWebStatusBarCompat, webStatusBarHostKey } from './web-status-bar-compat'
+import { sendNewHostUiKeysApart, type UIUpdates } from './web-new-host-ui-keys'
 import { createWebJiraFilterStateApi } from '../jira/web-jira-filter-state-api'
 import { WEB_PENDING_LINK_API } from './web-pending-link-api'
 import { createWebUiNativeWindowApi } from './web-ui-native-window'
@@ -14,11 +14,8 @@ import {
 } from '../clipboard/web-clipboard-paste-content'
 import { normalizeFeatureInteractions } from '../../../../../shared/feature-education/interactions/feature-interactions'
 import type { FeatureInteractionId } from '../../../../../shared/feature-education/interactions/feature-interaction-catalog'
-import {
-  omitPairingLocalUiFields,
-  type PairedUiState
-} from '../../../../../shared/remote-runtime/pairing/pairing-local-ui-fields'
-import { preparePairedBotSidebarFolds } from './paired-bot-ui-state'
+import { omitPairingLocalUiFields } from '../../../../../shared/remote-runtime/pairing/pairing-local-ui-fields'
+import type { PairedUiState } from '../../../../../shared/remote-runtime/pairing/pairing-local-ui-fields'
 import {
   clipboardHasImage,
   performWebSelectionAction,
@@ -42,7 +39,6 @@ import { UI_STORAGE_KEY, noopUnsubscribe, writeJson } from '../web-storage'
 import { writeWebChatReadMarkEdits, type WebChatReadMarks } from './web-chat-read-mark-storage'
 import { withClientReadMarkKeys } from '@/runtime/activity-marks/activity-mark-client-pane-key'
 
-type UIUpdates = Parameters<PreloadApi['ui']['set']>[0]
 export type WebUiApi = NonNullable<PreloadApi['ui']> & {
   setPersistedUIWithAck: (
     updates: UIUpdates,
@@ -56,23 +52,21 @@ export function createWebUiApi(): WebUiApi {
   const explorerRoots = createWebExplorerRootSync()
   const statusBarCompat = createWebStatusBarCompat()
   const activeHostKey = () => webStatusBarHostKey(requireActiveEnvironmentOrNull())
-  const prepareHostUpdates = (updates: UIUpdates, previousFolds?: readonly string[]) => {
+  const prepareHostUpdates = (updates: UIUpdates) => {
     const environmentId = requireActiveEnvironmentOrNull()?.id
     const hostUpdates = omitPairingLocalUiFields(updates)
-    preparePairedBotSidebarFolds(updates, hostUpdates, previousFolds)
     explorerRoots.prepare(environmentId, hostUpdates)
     return { environmentId, hostKey: activeHostKey(), hostUpdates }
   }
   const sendHostUiSet = (hostKey: string | undefined, hostUpdates: UIUpdates) =>
-    statusBarCompat.send(hostKey, hostUpdates, {
-      sendRpc: (payload) => callRuntimeResult<{ ui?: PairedUiState }>('ui.set', payload, 15_000),
-      isStillActive: () => activeHostKey() === hostKey
-    })
-  const sendHostUpdatesWithAck = async (
-    updates: UIUpdates,
-    previousFolds?: readonly string[]
-  ): Promise<void> => {
-    const { environmentId, hostKey, hostUpdates } = prepareHostUpdates(updates, previousFolds)
+    sendNewHostUiKeysApart(hostUpdates, (updates) =>
+      statusBarCompat.send(hostKey, updates, {
+        sendRpc: (payload) => callRuntimeResult<{ ui?: PairedUiState }>('ui.set', payload, 15_000),
+        isStillActive: () => activeHostKey() === hostKey
+      })
+    )
+  const sendHostUpdatesWithAck = async (updates: UIUpdates): Promise<void> => {
+    const { environmentId, hostKey, hostUpdates } = prepareHostUpdates(updates)
     await sendHostUiSet(hostKey, hostUpdates)
     explorerRoots.acknowledge(environmentId, hostUpdates)
     if (
@@ -83,12 +77,10 @@ export function createWebUiApi(): WebUiApi {
     }
   }
   let zoomLevel = readLocalWebUIState().uiZoomLevel
-  const persistLocalUpdates = (updates: UIUpdates): string[] => {
-    const previous = readLocalWebUIState()
-    const next = mergeWebUIState(previous, updates)
+  const persistLocalUpdates = (updates: UIUpdates): void => {
+    const next = mergeWebUIState(readLocalWebUIState(), updates)
     writeJson(UI_STORAGE_KEY, next)
     zoomLevel = next.uiZoomLevel
-    return previous.collapsedGroups
   }
   const persistHostState = (hostUI: PairedUiState) => {
     const incoming = withClientReadMarkKeys(hostUI, requireActiveEnvironmentOrNull()?.id)
@@ -132,17 +124,20 @@ export function createWebUiApi(): WebUiApi {
     },
     /** Persists locally first and attempts the host write without propagating offline failures to fire-and-forget callers. */
     set: async (updates) => {
-      const previousFolds = persistLocalUpdates(updates)
+      persistLocalUpdates(updates)
+      // Older hosts lack stripping; sending browser runtime:web-* keys would overwrite desktop order.
+      const { environmentId, hostKey, hostUpdates } = prepareHostUpdates(updates)
       try {
-        await sendHostUpdatesWithAck(updates, previousFolds)
+        await sendHostUiSet(hostKey, hostUpdates)
+        explorerRoots.acknowledge(environmentId, hostUpdates)
       } catch {
         // Why: unpaired/offline web clients still need local UI persistence.
       }
     },
     /** Rejects failed or stripped host updates so the diff writer cannot acknowledge preferences the host never received. */
     setWithAck: async (updates) => {
-      const previousFolds = persistLocalUpdates(updates)
-      await sendHostUpdatesWithAck(updates, previousFolds)
+      persistLocalUpdates(updates)
+      await sendHostUpdatesWithAck(updates)
     },
     setPersistedUIWithAck: (updates, marks, baseline) => {
       let nextZoomLevel = zoomLevel
@@ -235,6 +230,7 @@ export function createWebUiApi(): WebUiApi {
     onToggleRightSidebar: () => noopUnsubscribe,
     onToggleWorktreePalette: () => noopUnsubscribe,
     onToggleFloatingTerminal: () => noopUnsubscribe,
+    onWindowShortcutConsumed: () => noopUnsubscribe,
     onTerminalShortcutCaptured: () => noopUnsubscribe,
     onToggleQuickOpen: () => noopUnsubscribe,
     onToggleQuickCommandsMenu: () => noopUnsubscribe,
@@ -243,8 +239,8 @@ export function createWebUiApi(): WebUiApi {
     onOpenWorkspaceBoard: () => noopUnsubscribe,
     onToggleAgentDashboard: () => noopUnsubscribe,
     onJumpToWorktreeIndex: () => noopUnsubscribe,
-    onJumpToBotIndex: () => noopUnsubscribe,
     onJumpToTabIndex: () => noopUnsubscribe,
+    onJumpToBotIndex: () => noopUnsubscribe,
     onWorktreeHistoryNavigate: () => noopUnsubscribe,
     onHistorySwipe: () => noopUnsubscribe,
     setHistorySwipeAvailability: () => {},
@@ -257,7 +253,16 @@ export function createWebUiApi(): WebUiApi {
     replyTabSetProfile: () => {},
     onRequestTabClose: () => noopUnsubscribe,
     replyTabClose: () => {},
-    ...webBrowserShortcuts,
+    onBrowserPageTabShortcut: () => noopUnsubscribe,
+    onToggleProjectsCollapse: () => noopUnsubscribe,
+    onFocusBrowserAddressBar: () => noopUnsubscribe,
+    onShowBrowserHistory: () => noopUnsubscribe,
+    onFindInBrowserPage: () => noopUnsubscribe,
+    onReloadBrowserPage: () => noopUnsubscribe,
+    onBrowserHistoryNavigate: () => noopUnsubscribe,
+    onBrowserPagePointerDown: () => noopUnsubscribe,
+    onZoomBrowserPage: () => noopUnsubscribe,
+    onHardReloadBrowserPage: () => noopUnsubscribe,
     onCloseActiveTab: () => noopUnsubscribe,
     onSelectFloatingIndex: () => noopUnsubscribe,
     onSwitchRecentTab: () => noopUnsubscribe,

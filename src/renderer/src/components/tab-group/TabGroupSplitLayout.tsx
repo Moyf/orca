@@ -2,7 +2,7 @@ import { CurrentSideChatPanePlacement } from './CurrentSideChatPanePlacement'
 import type { TabGroupLayoutNode } from '../../../../shared/workspace-layout/tab-groups/tab-types'
 import { TabGroupSplitNodeTree } from './TabGroupSplitNodeTree'
 import { WorkspaceTabDragLayer } from './WorkspaceTabDragLayer'
-import { BotHomeChat } from '../bots/BotHomeChat'
+import { BotHomeChat } from '../bots/home-chat/BotHomeChat'
 import { TeammateViewingRow } from '../bots/people/TeammateViewingRow'
 import { isPersonWorkspaceKey } from '../../../../shared/workspace/identity/person-workspace-key'
 

@@ -1,4 +1,3 @@
-import type { BotFolderRequest, BotFolderReply } from '../../../shared/bots/bot-folder-request'
 import type { MarkdownDocument } from '../../../shared/file-listing/file-document'
 import type { BotDeepLinkOutcome } from '../../../shared/bot-deep-link'
 import type { BrowserTabCreateRequest } from '../../../shared/browser/workspaces/browser-tab-create-request'
@@ -116,6 +115,10 @@ export const uiStateAndMenuCommandsApi = {
     const listener = (_event: Electron.IpcRendererEvent) => callback()
     return subscribeToIpc('ui:toggleFloatingTerminal', listener)
   },
+  onWindowShortcutConsumed: (callback: () => void): (() => void) => {
+    const listener = (_event: Electron.IpcRendererEvent) => callback()
+    return subscribeToIpc('ui:windowShortcutConsumed', listener)
+  },
   onTerminalShortcutCaptured: (
     callback: (data: { actionId: KeybindingActionId }) => void
   ): (() => void) => {
@@ -151,27 +154,20 @@ export const uiStateAndMenuCommandsApi = {
     const listener = (_event: Electron.IpcRendererEvent, index: number) => callback(index)
     return subscribeToIpc('ui:jumpToWorktreeIndex', listener)
   },
-  onJumpToTabIndex: (callback: (index: number) => void): (() => void) => {
-    const listener = (_event: Electron.IpcRendererEvent, index: number) => callback(index)
-    return subscribeToIpc('ui:jumpToTabIndex', listener)
-  },
   onJumpToBotIndex: (callback: (index: number) => void): (() => void) => {
     const listener = (_event: Electron.IpcRendererEvent, index: number) => callback(index)
     ipcRenderer.on('ui:jumpToBotIndex', listener)
     return () => ipcRenderer.removeListener('ui:jumpToBotIndex', listener)
+  },
+  onJumpToTabIndex: (callback: (index: number) => void): (() => void) => {
+    const listener = (_event: Electron.IpcRendererEvent, index: number) => callback(index)
+    return subscribeToIpc('ui:jumpToTabIndex', listener)
   },
   onWorktreeHistoryNavigate: (callback: (direction: 'back' | 'forward') => void): (() => void) => {
     const listener = (_event: Electron.IpcRendererEvent, direction: 'back' | 'forward') =>
       callback(direction)
     return subscribeToIpc('ui:worktreeHistoryNavigate', listener)
   },
-  onBotFolderRequest: (callback: (data: BotFolderRequest) => void) =>
-    subscribeToIpc(
-      'bots:folderRequest',
-      (_event: Electron.IpcRendererEvent, data: BotFolderRequest) => callback(data)
-    ),
-  notifyBotFoldersChanged: () => ipcRenderer.send('bots:foldersChanged'),
-  replyBotFolder: (reply: BotFolderReply) => ipcRenderer.send('bots:folderReply', reply),
   onRequestTabCreate: (callback: (data: BrowserTabCreateRequest) => void): (() => void) => {
     const listener = (_event: Electron.IpcRendererEvent, data: BrowserTabCreateRequest) =>
       callback(data)

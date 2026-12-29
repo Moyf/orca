@@ -6,7 +6,7 @@ import type { AssertNoMissingKeys, AssertNoMissingValues } from './ui-state-sche
 
 // Main-only UI fields never arrive from clients; parity checks enforce their deliberate omission from the strict schema.
 type MainOwnedUIState =
-  | 'botSidebarFolderMirror'
+  | 'botSidebarFolders'
   | 'jiraSavedFilterState'
   | 'jiraQuickFilterState'
   | '_explorerDisplayRootMigrated'
@@ -30,8 +30,6 @@ type MainOwnedUIState =
   | 'onboardingLastLaunchId'
   // Desktop-local replay queue: a paired client must not overwrite it.
   | 'pendingRuntimeRepoRemovals'
-  // Folder organization belongs to the desktop profile.
-  | 'botSidebarFolders'
   // The moved-to-WSL list exists only on the desktop that moved the projects.
   | 'wslMovedSectionCollapsed'
   | 'hiddenWslMovedProjectKeys'

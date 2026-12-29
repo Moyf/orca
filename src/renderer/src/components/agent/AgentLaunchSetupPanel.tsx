@@ -1,8 +1,7 @@
-import type { HarnessPickerFavorites } from '../native-chat/session/options/controls/use-harness-picker-favorites'
-import { AgentLaunchSetupModelRow } from './agent-launch-setup-model-row'
 import { useRef, useState, type ReactNode, type Ref } from 'react'
 import { createPortal } from 'react-dom'
 import { AgentLaunchTextModelDefault } from './AgentLaunchTextModelDefault'
+import { piModelProviderDetail } from './agent-launch-model-label'
 import { AgentPickerModelRow } from './AgentPickerModelRow'
 import {
   agentLaunchSetupModelFilter,
@@ -64,7 +63,7 @@ export type AgentLaunchSetupPanelProps = {
   suppressEmptySearch?: boolean
   modelListHeader?: ReactNode
   favorites?: HarnessPickerFavorites
-  /** Select mode's bottom section, under the effort row. */
+  /** The bottom section, under the effort row. */
   children?: ReactNode
   /** Frames search and models, e.g. beside the agent rail; the rows under them stay full width. */
   frame?: (pane: ReactNode) => ReactNode
@@ -79,6 +78,8 @@ export type AgentLaunchSetupPanelProps = {
   browsing?: boolean
   /** Rail tabs and search agent rows only browse; empty settled catalogs offer a default row. */
   browseOnTab?: boolean
+  /** Lists older models with the rest instead of folding them. */
+  flatModelList?: boolean
 }
 
 const unframed = (pane: ReactNode) => pane
@@ -136,7 +137,7 @@ export function AgentLaunchSetupPanel(props: AgentLaunchSetupPanelProps) {
           ? 'command'
           : 'none'
   const choiceList = useRef<HTMLDivElement>(null)
-  const flatModelList = isSwitcher && Boolean(props.browseOnTab)
+  const flatModelList = Boolean(props.flatModelList)
   const [legacyExpanded, toggleLegacy] = useLegacyModelsExpanded(
     !flatModelList && models.some((model) => model.id === currentModel && model.isLegacy)
   )
@@ -163,14 +164,24 @@ export function AgentLaunchSetupPanel(props: AgentLaunchSetupPanelProps) {
   }
   // Enter opens the surface switched on under Open in.
   const enterSurface = offeredSurface(entry, draft.surface)
-  const renderModelRow = (model: (typeof modelRows.rows)[number]) => (
-    <AgentLaunchSetupModelRow
-      key={model.id}
-      {...{ model, currentModel, modelQuery, modelInArguments, modelRows, browsing, pickModel }}
-      disabled={modelPicksDisabled}
-      create={props.favorites?.create}
-    />
-  )
+  const renderModelRow = (model: (typeof modelRows.rows)[number]) => {
+    const current =
+      !browsing && (model.unlisted || (currentModel === model.id && !modelInArguments))
+    return (
+      <AgentPickerFavoriteModelRow
+        key={model.id}
+        model={model}
+        create={props.favorites?.create}
+        detail={piModelProviderDetail(entry, model) ?? modelRows.details.get(model.id)}
+        legacy={Boolean(modelQuery.trim() && model.legacy)}
+        current={current}
+        disabled={modelPicksDisabled}
+        onSelect={() =>
+          (!browsing && model.unlisted) || pickModel({ kind: 'choice', patch: { model: model.id } })
+        }
+      />
+    )
+  }
   // Hidden while searching in the launch picker; the switcher keeps its effort footer fixed.
   const optionRows = installed && (isSwitcher || !searching) ? state.optionRows : []
   const searchInput = (
@@ -283,8 +294,8 @@ export function AgentLaunchSetupPanel(props: AgentLaunchSetupPanelProps) {
                 label={t('agentPicker.noModels', 'No models match your search.')}
               />
               {props.modelListHeader}
+              {favoriteRows}
               <NativeChatSessionOptionWriteGroup busy={Boolean(props.optionWriteInFlight)}>
-                {favoriteRows}
                 <CommandGroup>
                   {searching ? (
                     <AgentPickerSearchResults
@@ -375,3 +386,5 @@ export function AgentLaunchSetupPanel(props: AgentLaunchSetupPanelProps) {
     </div>
   )
 }
+import type { HarnessPickerFavorites } from '../native-chat/session/options/controls/use-harness-picker-favorites'
+import { AgentPickerFavoriteModelRow } from './AgentPickerFavoriteModelRow'

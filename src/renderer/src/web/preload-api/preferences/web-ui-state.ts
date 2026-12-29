@@ -1,3 +1,7 @@
+import {
+  DEFAULT_AGENTS_READ_FILTER,
+  normalizeThreadReadFilter
+} from '../../../../../shared/agent-status/presentation/agents-view-thread-filters'
 import { normalizeAgentActivityDisplayMode } from '../../../../../shared/agent-status/presentation/agent-activity-display-mode'
 import {
   normalizeWorktreeCardProperties,
@@ -13,10 +17,9 @@ import {
   type FeatureInteractionState
 } from '../../../../../shared/feature-education/interactions/feature-interactions'
 import type { FeatureInteractionId } from '../../../../../shared/feature-education/interactions/feature-interaction-catalog'
-import {
-  mergePairedCollapsedGroups,
-  type PairedUiState,
-  type PairingLocalUiField
+import type {
+  PairedUiState,
+  PairingLocalUiField
 } from '../../../../../shared/remote-runtime/pairing/pairing-local-ui-fields'
 import type { PersistedUIState } from '../../../../../shared/orca-profiles/persisted-ui-state-types'
 import { normalizeStatusBarUsageMode } from '../../../../../shared/status-bar/status-bar-usage-mode'
@@ -93,7 +96,9 @@ export function mergeHostWebUIState(
     agentsCompactMode: local.agentsCompactMode,
     agentsShowSearch: local.agentsShowSearch,
     agentsReadFilter: local.agentsReadFilter,
+    _agentsReadFilterDefaultedToUnread: local._agentsReadFilterDefaultedToUnread,
     agentsGroupBy: local.agentsGroupBy,
+    agentsCollapsedGroups: local.agentsCollapsedGroups,
     activityInboxStatusFilter: local.activityInboxStatusFilter,
     activityClearedAtByPaneKey: local.activityClearedAtByPaneKey,
     manuallyUnreadTurnsByPaneKey: local.manuallyUnreadTurnsByPaneKey,
@@ -105,10 +110,6 @@ export function mergeHostWebUIState(
   return {
     ...mergeWebUIState(local, incoming),
     ...pinned,
-    collapsedGroups: mergePairedCollapsedGroups(
-      local.collapsedGroups,
-      incoming.collapsedGroups ?? local.collapsedGroups
-    ),
     // Old hosts omit these fields; cached false values must not misclassify them or make strict ui.set reject writes.
     statusBarCompactChangeNoticeDismissed: incoming.statusBarCompactChangeNoticeDismissed !== false,
     onboardingSettled: incoming.onboardingSettled !== false,
@@ -179,13 +180,19 @@ export function readLocalWebUIState<T>(
       storedSettings.compactWorktreeCards ? 'Compact' : 'Default'
     )
   }
-  const project: ProjectLocalWebUIState = (stored) =>
-    mergeWebUIState(base, {
+  const project: ProjectLocalWebUIState = (stored) => {
+    const migrated = stored._agentsReadFilterDefaultedToUnread === true
+    return mergeWebUIState(base, {
       ...stored,
+      agentsReadFilter: migrated
+        ? normalizeThreadReadFilter(stored.agentsReadFilter)
+        : DEFAULT_AGENTS_READ_FILTER,
+      _agentsReadFilterDefaultedToUnread: true,
       rightSidebarOpen:
         typeof stored.rightSidebarOpen === 'boolean'
           ? stored.rightSidebarOpen
           : storedSettings.rightSidebarOpenByDefault
     })
+  }
   return read ? read(project) : project(readJson<Partial<PersistedUIState>>(UI_STORAGE_KEY, {}))
 }

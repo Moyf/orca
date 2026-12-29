@@ -1,10 +1,9 @@
-import type { BotGroup } from '../../../src/shared/bots/bot-group'
+import type { BotGroup } from '../../../src/shared/bots/groups/bot-group'
 import type { ConnectorAccessRequest } from '../../../src/shared/connector-bot-access-contract'
-import type { BotSidebarView } from '../../../src/shared/bots/bot-sidebar-view'
-import type { BotSidebarFolderState } from '../../../src/shared/bots/bot-sidebar-folders'
-import type { BotListWaits } from '../../../src/shared/bots/bot-list-waits'
-import type { BotOthersWork } from '../../../src/shared/bots/bot-others-work'
-import type { BotRowLineChat, BotRowLineLink } from '../../../src/shared/bots/bot-row-line'
+import type { BotSidebarView } from '../../../src/shared/bots/sidebar/bot-sidebar-view'
+import type { BotListWaits } from '../../../src/shared/bots/automations/bot-list-waits'
+import type { BotOthersWork } from '../../../src/shared/bots/sharing/bot-others-work'
+import type { BotRowLineChat, BotRowLineLink } from '../../../src/shared/bots/sidebar/bot-row-line'
 import {
   LOCAL_EXECUTION_HOST_ID,
   type ExecutionHostId
@@ -49,8 +48,6 @@ export type ListedHostBots = {
   hideBotCreated: boolean
   /** The host's Bot options, so the phone lists its bots as its sidebar does. */
   view: BotSidebarView
-  /** The paired computer's own Bot folders; relayed servers stay flat. */
-  botSidebarFolders?: BotSidebarFolderState
   workspaceLineage: Readonly<Record<string, WorkspaceLineage>>
   worktreeLineage: Readonly<Record<string, WorktreeLineage>>
   unseen?: Readonly<Record<string, number>>
@@ -97,14 +94,6 @@ export type HostBotListing =
   | (NamedHost & { kind: 'update-needed'; installationId?: string })
   | (NamedHost & { kind: 'unreachable'; reason: HostBotUnreachableReason })
   | (NamedHost & { kind: 'read-failed'; keepFoldersInProjects?: true })
-
-/** Only the paired computer's own folders organize its phone tree; a relayed server stays flat. */
-export function hostBotSidebarFolderFacts(
-  hostId: ExecutionHostId,
-  botSidebarFolders: BotSidebarFolderState
-): { botSidebarFolders?: BotSidebarFolderState } {
-  return hostId === LOCAL_EXECUTION_HOST_ID ? { botSidebarFolders } : {}
-}
 
 /** Merges a fresh listing into the previous list, retaining groups/thread facts only for the same installation. */
 export function mergeHostBotListing(

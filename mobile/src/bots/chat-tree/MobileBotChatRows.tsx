@@ -3,13 +3,13 @@
 import { memo } from 'react'
 import { Pressable, Text, View } from 'react-native'
 import { ChevronDown, ChevronRight } from 'lucide-react-native'
-import { pressFoldableRow } from '../../../../src/shared/bots/bot-row-press'
+import { pressFoldableRow } from '../../../../src/shared/bots/sidebar/bot-row-press'
 import {
   BOT_WORKSPACE_LINE_LOGO,
   groupBotLineAgents
-} from '../../../../src/shared/bots/bot-sidebar-workspaces'
-import { chatFoldSummary } from '../../../../src/shared/bots/bot-chat-tree'
-import { botSidebarWorkerPagingLabel } from '../../../../src/shared/bots/bot-sidebar-tree'
+} from '../../../../src/shared/bots/sidebar/bot-sidebar-workspaces'
+import { chatFoldSummary } from '../../../../src/shared/bots/chat-tree/bot-chat-tree'
+import { botSidebarWorkerPagingLabel } from '../../../../src/shared/bots/sidebar/bot-sidebar-tree'
 import type { WorktreeStatus } from '../../../../src/shared/worktree/row-display/worktree-status-rollup'
 import { AgentSpinner } from '../../agents/presentation/AgentSpinner'
 import { BotLineAgentLogos } from '../../worktree/row-presentation/BotLineAgentLogos'
@@ -37,7 +37,6 @@ import { ChatBadgedIcon, useMobileBotChatLabel } from './MobileBotChatLeading'
 import { BOT_LANE } from '../avatars/BotFace'
 import { MobileBotTextButton } from '../core/MobileBotTextButton'
 import { chatPaneKey } from '../../../../src/shared/agent-session/view/chat-pane-address'
-import { BOT_TREE_DEPTH_STEP, mobileBotTreeInset } from '../mobile-bot-tree-depth'
 
 // The chat's icon sits centred under the bot's face and its title starts where the bot's
 // does; a worker's status under the chat's title, each child one step further in.
@@ -49,14 +48,12 @@ function ChatRowComponent({
   facts,
   dimmed,
   isReadOnly,
-  treeDepth = 0,
   onOpen
 }: {
   home: Worktree
   facts: MobileBotChatRowFacts
   dimmed: boolean
   isReadOnly: boolean
-  treeDepth?: number
   /** Opens the bot's home with this chat's tab in front (or starts Home Chat when unmade). */
   onOpen: (home: Worktree, paneKey?: string, botId?: string) => void
 }) {
@@ -118,7 +115,6 @@ function ChatRowComponent({
           <MotionView
             style={[
               styles.chatMain,
-              { paddingLeft: mobileBotTreeInset(treeDepth) },
               !toggle && styles.chatMainFull,
               pressFeedbackStyle('row', pressed, { fill: colors.translucentFill, reduceMotion })
             ]}
@@ -170,24 +166,17 @@ function ChatRowComponent({
 export const MobileBotChatRow = memo(ChatRowComponent, areStructurallyEqual)
 
 function PagingRowComponent({
-  facts,
-  treeDepth = 0
+  facts
 }: {
   facts: MobileBotChatPagingFacts
   /** Under a paused bot; its text buttons look the same either way. */
   dimmed: boolean
-  treeDepth?: number
 }) {
   const styles = useThemedStyles(stylesSheet)
   const t = useMobileTranslation()
   const { paging, steps, stepsKey } = facts
   return (
-    <View
-      style={[
-        styles.paging,
-        { paddingLeft: LINE_INDENT + treeDepth * BOT_TREE_DEPTH_STEP + DEPTH_STEP }
-      ]}
-    >
+    <View style={styles.paging}>
       {paging ? (
         <MobileBotTextButton
           label={botSidebarWorkerPagingLabel(t, paging)}
@@ -227,7 +216,6 @@ function WorkerLineComponent({
   status,
   sleeping,
   isReadOnly,
-  treeDepth = 0,
   onPress,
   onLongPress
 }: {
@@ -237,7 +225,6 @@ function WorkerLineComponent({
   status: WorktreeStatus | null
   sleeping: boolean
   isReadOnly: boolean
-  treeDepth?: number
   onPress: (item: Worktree) => void
   onLongPress?: (item: Worktree) => void
 }) {
@@ -264,10 +251,7 @@ function WorkerLineComponent({
         <MotionView
           style={[
             styles.line,
-            {
-              paddingLeft:
-                LINE_INDENT + treeDepth * BOT_TREE_DEPTH_STEP + (facts.depth - 1) * DEPTH_STEP
-            },
+            { paddingLeft: LINE_INDENT + (facts.depth - 1) * DEPTH_STEP },
             pressFeedbackStyle('row', pressed, { fill: colors.translucentFill, reduceMotion })
           ]}
         >

@@ -1,7 +1,10 @@
-import type { BotGroup } from '../../../src/shared/bots/bot-group'
-import { botPreviewFacts, botPreviewSignal } from '../../../src/shared/bots/bot-collapsed-preview'
-import { botGroupStatusOf } from '../../../src/shared/bots/bot-group-status'
-import type { BotSidebarEntryActivity } from '../../../src/shared/bots/bot-sidebar-view'
+import type { BotGroup } from '../../../src/shared/bots/groups/bot-group'
+import {
+  botPreviewFacts,
+  botPreviewSignal
+} from '../../../src/shared/bots/sidebar/bot-collapsed-preview'
+import { botGroupStatusOf } from '../../../src/shared/bots/groups/bot-group-status'
+import type { BotSidebarEntryActivity } from '../../../src/shared/bots/sidebar/bot-sidebar-view'
 import {
   LOCAL_EXECUTION_HOST_ID,
   type ExecutionHostId
@@ -42,8 +45,7 @@ export function drawHostBotGroupEntry(
     homeActivityAt: number
   }
 ): {
-  hostKey: string
-  entry: { kind: 'group'; id: string; group: BotGroup }
+  entry: { kind: 'group'; group: BotGroup }
   items: WorkspaceListItem[]
   live: boolean
   activity: BotSidebarEntryActivity
@@ -51,8 +53,7 @@ export function drawHostBotGroupEntry(
   const groupRow = hostBotGroupRow(input)
   const dot = groupRow.view.botGroupFacts?.dot
   return {
-    hostKey: `${input.hostId}/${input.group.id}`,
-    entry: { kind: 'group', id: input.group.id, group: input.group },
+    entry: { kind: 'group', group: input.group },
     items: [groupRow],
     live: !input.offline && (dot === 'working' || dot === 'permission'),
     activity: {

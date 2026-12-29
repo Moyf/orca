@@ -2,53 +2,13 @@ import { ChevronDown, SlidersHorizontal } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { PopoverTrigger } from '@/components/ui/popover'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
-import { translate } from '@/i18n/i18n'
-import { useTranslate, type Translate } from '@/i18n/use-translate'
+import { useTranslate } from '@/i18n/use-translate'
 import { AgentVariantIcon } from '@/components/agent/icons/AgentVariantIcon'
 import { AgentTypeIcon } from '@/components/agent/icons/agent-type-icon'
 import { isTuiAgent } from '../../../../../../../shared/agent-launch/catalog/tui-agent-config'
-import type {
-  SessionOptionDescriptor,
-  SessionOptionValue
-} from '../../../../../../../shared/native-chat/input/native-chat-session-options'
+import { NativeChatEffortLabel } from './NativeChatEffortLabel'
 
-export type PendingPick = { id: string; value?: SessionOptionValue }
-
-export function withPendingValue(
-  descriptor: SessionOptionDescriptor,
-  pending: PendingPick | null
-): SessionOptionDescriptor {
-  if (pending?.id !== descriptor.id) {
-    return descriptor
-  }
-  const { kind } = descriptor
-  if (kind.type === 'select' && typeof pending.value === 'string') {
-    return {
-      ...descriptor,
-      valueSource: 'dispatched',
-      kind: { ...kind, currentValue: pending.value }
-    }
-  }
-  if (kind.type === 'boolean' && typeof pending.value === 'boolean') {
-    return {
-      ...descriptor,
-      valueSource: 'dispatched',
-      kind: { ...kind, currentValue: pending.value }
-    }
-  }
-  return descriptor
-}
-
-export function pillAccessibleName(title: string, value: string, t: Translate = translate): string {
-  return value === title
-    ? title
-    : t('components.native-chat.composer.pillAccessibleName', '{{value0}} {{value1}}', {
-        value0: title,
-        value1: value
-      })
-}
-
-export function PickerTrigger({
+export function NativeChatSessionOptionPickerTrigger({
   triggerRef,
   ...props
 }: {
@@ -56,7 +16,9 @@ export function PickerTrigger({
   /** The logo that stands in for the whole label in a compact toolbar. */
   compactAgentIcon?: string | null
   modelLabel: string
+  /** The options' values, shown after the model; empty when there are none to show. */
   optionsLabel: string
+  effort?: React.ComponentProps<typeof NativeChatEffortLabel>
   accessibleName: string
   ariaDescription?: string | null
   tooltipLabel: string
@@ -68,6 +30,7 @@ export function PickerTrigger({
   onKeyDown: React.KeyboardEventHandler<HTMLButtonElement>
 }): React.JSX.Element {
   const t = useTranslate()
+  const { optionsLabel, effort } = props
   return (
     <Tooltip>
       <TooltipTrigger asChild>
@@ -108,7 +71,18 @@ export function PickerTrigger({
                 </span>
               ) : null}
               <span className="truncate text-chat-foreground">{props.modelLabel}</span>
-              {props.optionsLabel ? <span className="shrink-0">{props.optionsLabel}</span> : null}
+              {optionsLabel ? (
+                <span className="shrink-0">
+                  {effort ? (
+                    <>
+                      <NativeChatEffortLabel {...effort} />
+                      {optionsLabel.slice(effort.label.length)}
+                    </>
+                  ) : (
+                    optionsLabel
+                  )}
+                </span>
+              ) : null}
               <ChevronDown className="size-3 shrink-0" />
             </span>
             <span
@@ -116,7 +90,11 @@ export function PickerTrigger({
               aria-hidden
               className="-mx-0.5 hidden size-3.5 shrink-0"
             >
-              <span className="grid size-full place-items-center">
+              <span
+                key={effort?.step?.value}
+                data-effort-nudge={effort?.step?.direction}
+                className="grid size-full place-items-center"
+              >
                 {!props.compactAgentIcon ? (
                   <SlidersHorizontal className="size-3.5" />
                 ) : isTuiAgent(props.compactAgentIcon) ? (
@@ -151,5 +129,3 @@ export function PickerTrigger({
     </Tooltip>
   )
 }
-
-export { PickerTrigger as NativeChatSessionOptionPickerTrigger }

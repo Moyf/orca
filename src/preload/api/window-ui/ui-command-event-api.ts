@@ -1,7 +1,5 @@
-import type { UiBotFolderApi } from './ui-bot-folder-api'
 import type { ActivityMarkPatch } from '../../../shared/agent-status/activity-marks/activity-mark-patch'
 import type { SleepingMailUiApi } from './ui-sleeping-mail-api'
-import type { UiIndexShortcutEventApi } from './ui-index-shortcut-event-api'
 import type { WslMoveTypingLockUiApi } from './ui-wsl-move-typing-lock-api'
 import type {
   RuntimeEditorTabReveal,
@@ -38,10 +36,10 @@ import type {
 } from '../../../shared/agent-status/presentation/agent-list-status'
 import type { RuntimeNavigationTarget } from '../../../shared/remote-runtime/session-graph/runtime-navigation'
 import type {
-  ProjectMovePauseRequest,
+  ProjectMovePauseMessage,
   ProjectMovePauseResponse
 } from '../../../shared/project/move/project-move-pause'
-import type { TerminalSurfaceCloseTarget } from '../../../shared/workspace-layout/terminal-surfaces/terminal-surface-close-target'
+import type { TerminalSurfaceCloseNotice } from '#shared/workspace-layout/terminal-surfaces/terminal-surface-close-target'
 import type { FeatureInteractionId } from '../../../shared/feature-education/interactions/feature-interaction-catalog'
 import type { KeybindingActionId } from '../../../shared/keybindings/types'
 import type { AppMenuSelectionAction } from '../../../shared/ui-chrome/app-menu-selection-action'
@@ -128,6 +126,8 @@ export type UiCommandEventApi = {
   /** `openOnly` comes from the View menu item, which opens but never closes the palette. */
   onToggleWorktreePalette: (callback: (options?: { openOnly?: boolean }) => void) => () => void
   onToggleFloatingTerminal: (callback: () => void) => () => void
+  /** A shortcut press main handled, so the page got no keydown for it. */
+  onWindowShortcutConsumed: (callback: () => void) => () => void
   onTerminalShortcutCaptured: (
     callback: (data: { actionId: KeybindingActionId }) => void
   ) => () => void
@@ -137,6 +137,9 @@ export type UiCommandEventApi = {
   onOpenWorkspaceBoard: (callback: () => void) => () => void
   onOpenTasks: (callback: () => void) => () => void
   onToggleAgentDashboard: (callback: () => void) => () => void
+  onJumpToWorktreeIndex: (callback: (index: number) => void) => () => void
+  onJumpToTabIndex: (callback: (index: number) => void) => () => void
+  onJumpToBotIndex: (callback: (index: number) => void) => () => void
   onWorktreeHistoryNavigate: (callback: (direction: 'back' | 'forward') => void) => () => void
   onRequestTabCreate: (callback: (data: BrowserTabCreateRequest) => void) => () => void
   replyTabCreate: (reply: { requestId: string; browserPageId?: string; error?: string }) => void
@@ -223,6 +226,7 @@ export type UiCommandEventApi = {
       leafId?: string
       splitFromLeafId?: string
       splitDirection?: 'horizontal' | 'vertical'
+      equalizeSplit?: boolean
       splitTelemetrySource?: TerminalPaneSplitSource
     }) => void
   ) => () => void
@@ -242,6 +246,7 @@ export type UiCommandEventApi = {
   onApplyAgentPaneActivity: (callback: (data: AgentPaneActivityRequest) => void) => () => void
   replyAgentPaneActivity: (reply: AgentPaneActivityReply) => void
   onSplitTerminal: (callback: (data: RendererTerminalSplitRequest) => void) => () => void
+  onTerminalSplitEqualized?: (callback: () => void) => () => void
   onRenameTerminal: (
     callback: (data: { tabId: string; title: string | null; recordInteraction?: false }) => void
   ) => () => void
@@ -268,6 +273,8 @@ export type UiCommandEventApi = {
       userInitiated?: boolean
       /** The host selects a chat in its own worktree without showing that worktree. */
       inPlace?: boolean
+      /** This group member's chat opens as its room, even when it has a tab. */
+      roomMemberSessionId?: string
     }) => void
   ) => () => void
   onCloseSessionTab: (callback: (data: { tabId: string; worktreeId: string }) => void) => () => void
@@ -302,16 +309,14 @@ export type UiCommandEventApi = {
       navigation?: RuntimeNavigationTarget
     }) => void
   ) => () => void
-  onCloseTerminal: (callback: (target: TerminalSurfaceCloseTarget) => void) => () => void
+  onCloseTerminal: (callback: (target: TerminalSurfaceCloseNotice) => void) => () => void
   onTerminalTabCloseRequest: (callback: (request: TerminalTabCloseRequest) => void) => () => void
   respondTerminalTabClose: (response: TerminalTabCloseResponse) => void
   /** Follow main's workspace sleep even when another client requested it. */
   onWorkspaceSleep: (callback: (notice: WorkspaceSleepNotice) => void) => () => void
-  onProjectMovePause?: (callback: (request: ProjectMovePauseRequest) => void) => () => void
+  onProjectMovePause?: (callback: (request: ProjectMovePauseMessage) => void) => () => void
   respondProjectMovePause?: (response: ProjectMovePauseResponse) => void
   onTerminalZoom: (callback: (direction: 'in' | 'out' | 'reset') => void) => () => void
   onSystemResumed: (callback: () => void) => () => void
-} & UiBotFolderApi &
-  SleepingMailUiApi &
-  UiIndexShortcutEventApi &
+} & SleepingMailUiApi &
   WslMoveTypingLockUiApi

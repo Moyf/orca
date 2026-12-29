@@ -4,19 +4,17 @@ import { loadOrchestrationDbClass } from '../../orchestration/db/orchestration-d
 
 // The sidebar reads these inventories before any bot, connector or webhook is used.
 const inventory = prefixRpcMethodGroup(
-  ['bots.groups.', 'bots.access.', 'bots.folders.'],
+  ['bots.groups.', 'bots.access.'],
   async () => {
-    const [bots, groups, access, sessions, folders] = await Promise.all([
-      import('./bots-list'),
-      import('./bot-groups'),
-      import('./bots-access'),
-      import('./mcp-stale-sessions'),
-      import('./bots-sidebar-folders')
+    const [bots, groups, access, sessions] = await Promise.all([
+      import('./bots/roster/bots-list'),
+      import('./bots/groups/bot-groups'),
+      import('./bots/access/bots-access'),
+      import('./mcp-servers/mcp-stale-sessions')
     ])
     return [
       bots.BOT_LIST_METHOD,
       ...groups.BOT_GROUP_METHODS,
-      ...folders.BOT_SIDEBAR_FOLDER_METHODS,
       ...access.BOT_ACCESS_METHODS,
       sessions.MCP_STALE_SESSIONS_METHOD
     ]
@@ -58,10 +56,10 @@ export const LAZY_INTEGRATION_RPC_METHOD_GROUPS = [
       { GOOGLE_FILES_METHODS },
       { GOOGLE_WRITE_METHODS }
     ] = await Promise.all([
-      import('./google'),
-      import('./google-read'),
-      import('./google-files'),
-      import('./google-write')
+      import('./google/google'),
+      import('./google/google-read'),
+      import('./google/google-files'),
+      import('./google/google-write')
     ])
     return [
       ...GOOGLE_METHODS,

@@ -8,6 +8,7 @@ import type { GlobalSettings } from '../../../../../../shared/settings/global-se
 import type { SourceControlAiSettingsPatch } from '../../../../../../shared/source-control/ai/settings/source-control-ai-settings-types'
 import { isFolderRepo } from '../../../../../../shared/repository/repo-kind'
 import { isTaskIntegrationVisible } from '../../../../../../shared/work-items/task-providers'
+import { getRepoHostIdentity } from '#shared/repository/repo-host-identity'
 import { useTranslate } from '@/i18n/use-translate'
 import { Button } from '../../../ui/button'
 import { Label } from '../../../ui/label'
@@ -198,7 +199,9 @@ export function ProjectSettingsSubpageView(
           {!isFolder && !repo.connectionId ? (
             <WorktreeSymlinksSection repo={repo} updateRepo={updateSelectedRepo} />
           ) : null}
-          {!isFolder ? <SparsePresetSettingsSection repoId={repo.id} /> : null}
+          {!isFolder ? (
+            <SparsePresetSettingsSection key={getRepoHostIdentity(repo)} repo={repo} />
+          ) : null}
           <RepositoryFormatterSection repo={repo} updateRepo={updateSelectedRepo} forceVisible />
         </>
       )

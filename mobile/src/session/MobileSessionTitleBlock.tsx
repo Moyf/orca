@@ -54,7 +54,12 @@ export function MobileSessionTitleBlock({
   const subtitleRow = (
     <>
       {status ? <StatusDot state={status.state} verdict={status.verdict} /> : null}
-      <Text style={styles.subtitle} numberOfLines={1}>
+      {/* An outage is said here only, so here it is read out. */}
+      <Text
+        style={styles.subtitle}
+        numberOfLines={1}
+        accessibilityLiveRegion={status ? 'polite' : 'none'}
+      >
         {subtitle}
       </Text>
     </>
@@ -79,7 +84,9 @@ export function MobileSessionTitleBlock({
         onPress={onPress}
         disabled={!onPress}
         accessibilityRole={onPress ? 'button' : 'header'}
-        accessibilityLabel={accessibilityLabel}
+        accessibilityLabel={
+          status && !showConnectionRetry ? `${accessibilityLabel}, ${subtitle}` : accessibilityLabel
+        }
         accessibilityHint={
           onPress ? t('session.tabBar.actionsHint', 'Shows actions for this tab') : undefined
         }
@@ -118,7 +125,7 @@ export function MobileSessionTitleBlock({
           style={({ pressed }) => [styles.subtitleRow, pressed && pressedStyle]}
           onPress={onRetry}
           accessibilityRole="button"
-          accessibilityLabel={t('session.header.reconnectToDesktop', 'Reconnect to desktop')}
+          accessibilityLabel={`${t('session.header.reconnectToDesktop', 'Reconnect to desktop')}, ${subtitle}`}
         >
           {subtitleRow}
         </Pressable>

@@ -1,29 +1,32 @@
 import { parseBotAvatar, type BotMascotId } from '../../../src/shared/bot-avatar'
 import type { Bot } from '../../../src/shared/bot-types'
-import { wornBotOutfit, type BotAvatarOutfit } from '../../../src/shared/bots/bot-avatar-outfit'
-import { botFallback } from '../../../src/shared/bots/bot-avatar-fallback'
-import type { BotRowStatus } from '../../../src/shared/bots/bot-row-status'
-import { botGroupMemberBots } from '../../../src/shared/bots/bot-group-roster'
-import { botHostKey } from '../../../src/shared/bots/bot-host-key'
+import {
+  wornBotOutfit,
+  type BotAvatarOutfit
+} from '../../../src/shared/bots/avatars/bot-avatar-outfit'
+import { botFallback } from '../../../src/shared/bots/avatars/bot-avatar-fallback'
+import type { BotRowStatus } from '../../../src/shared/bots/sidebar/bot-row-status'
+import { botGroupMemberBots } from '../../../src/shared/bots/groups/bot-group-roster'
+import { botHostKey } from '../../../src/shared/bots/hosts/bot-host-key'
 import {
   LOCAL_EXECUTION_HOST_ID,
   type ExecutionHostId
 } from '../../../src/shared/execution-host/execution-host'
-import type { BotGroup } from '../../../src/shared/bots/bot-group'
+import type { BotGroup } from '../../../src/shared/bots/groups/bot-group'
 import type {
   BotChatTranslate as Translate,
   BotChatTreeChat
-} from '../../../src/shared/bots/bot-chat-tree'
-import type { BotRowLineInput } from '../../../src/shared/bots/bot-row-line'
-import type { BotOthersWork } from '../../../src/shared/bots/bot-others-work'
-import type { BotSearchRange } from '../../../src/shared/bots/bot-sidebar-search'
-import type { BotSidebarLineNote } from '../../../src/shared/bots/bot-sidebar-chat-groups'
+} from '../../../src/shared/bots/chat-tree/bot-chat-tree'
+import type { BotRowLineInput } from '../../../src/shared/bots/sidebar/bot-row-line'
+import type { BotOthersWork } from '../../../src/shared/bots/sharing/bot-others-work'
+import type { BotSearchRange } from '../../../src/shared/bots/sidebar/bot-sidebar-search'
+import type { BotSidebarLineNote } from '../../../src/shared/bots/sidebar/bot-sidebar-chat-groups'
 import type {
   BotSidebarChatTrailing,
   BotSidebarWorkerPaging
-} from '../../../src/shared/bots/bot-sidebar-tree'
-import type { botGroupStatusOf } from '../../../src/shared/bots/bot-group-status'
-import type { botFoldLiveStatus } from '../../../src/shared/bots/bot-sidebar-workspaces'
+} from '../../../src/shared/bots/sidebar/bot-sidebar-tree'
+import type { botGroupStatusOf } from '../../../src/shared/bots/groups/bot-group-status'
+import type { botFoldLiveStatus } from '../../../src/shared/bots/sidebar/bot-sidebar-workspaces'
 import { hostKeyOfBot } from './core/host-bot-store'
 
 export type MobileBotAvatarSource =
@@ -38,10 +41,6 @@ export type MobileBotAvatarSource =
 /** What a bot's row draws over its home folder's row. */
 export type MobileBotRowFacts = {
   botId: string
-  /** Its folder path in a flat search list, e.g. "Work / Mobile". */
-  folderPath?: string
-  /** Its chats were read: only its live and unread ones list under it, so it has no fold of its own. */
-  listsChats?: true
   avatar: MobileBotAvatarSource
   /** Rolled up with its workspaces, for the bot's own screen. */
   status: BotRowStatus
@@ -73,42 +72,8 @@ export type MobileBotGroupRowFacts = {
   group: BotGroup
   members: readonly { id: string; name: string; avatar: MobileBotAvatarSource }[]
   dot: ReturnType<typeof botGroupStatusOf>
-  /** The paired host whose device-local room fold this row toggles. */
-  hostKey?: string
-  /** The host-qualified room key, prefixed for its fold store. */
-  foldKey?: string
-  /** Present when the room has nested rooms or bots; undefined leaves no chevron. */
-  expanded?: boolean
   /** A server's room: the computer it runs on, and that computer's word while it is down. */
   host?: { id: ExecutionHostId; label: string; word?: string }
-}
-
-/** A named Bot folder's row, drawn over its first visible descendant's row. */
-export type MobileBotFolderRowFacts = {
-  folderId: string
-  name: string
-  /** The paired host whose device-local folder fold this row toggles. */
-  hostKey: string
-  /** The folder key, prefixed for its fold store. */
-  foldKey: string
-  expanded: boolean
-  hasChildren: boolean
-  /** Bots anywhere below this folder, counted once each. */
-  memberCount: number
-  /** What waits on the owner below this folder: items, asks and permission workers. */
-  attentionCount: number
-  /** Bots below this folder that are working or monitoring now. */
-  workingCount: number
-  /** Bots below this folder with unread messages. */
-  unreadCount: number
-}
-
-/** A second room membership for a bot whose full row lives elsewhere in the tree. */
-export type MobileBotMemberRowFacts = {
-  botId: string
-  name: string
-  avatar: MobileBotAvatarSource
-  chatSessionId: string | null
 }
 
 /** What a bot's chat row draws: the shared tree's chat, and where its fold is kept. */

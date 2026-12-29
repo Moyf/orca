@@ -1,8 +1,10 @@
+import { watchEmptyChatRows } from './structured-agent-session-empty-chat-rows'
 import { structuredQuestionStatusObserver } from './structured-agent-session-question-status-observer'
 import { pruneSharedCodexProofs } from '../../../codex/app-server/shared-servers/codex-shared-server-pool'
 // Loaded on first host install: the host, router and every provider adapter stay out of startup.
 
-import { subscribeSessionDeliveryFeeds } from './structured-agent-session-delivery-feeds'
+import { writeStructuredAgentSessionOrcaNote } from '../../../native-chat/agent-session-wire/structured-agent-session-orca-note'
+import { subscribeTurnContextFeeds } from './structured-agent-session-turn-context-feeds'
 import { subscribeAccountRecoveryFeed } from './account-recovery-turn-feed'
 import { bindAtRestCommandContexts } from '../../../native-chat/agent-session-wire/options/at-rest-command-context'
 import { StructuredAgentSessionHost } from '../../../native-chat/agent-session-wire/host/structured-agent-session-host'
@@ -13,7 +15,6 @@ import {
   withProviderNaming
 } from '../../../native-chat/agent-session-wire/providers/structured-agent-session-provider-naming'
 import { setStructuredAgentSessionHost } from '../../../native-chat/agent-session-wire/host/structured-agent-session-registry'
-import { scheduleNativeChatVisualsSweep } from '../../../native-chat/conversation-files/native-chat-visuals-sweep'
 import { areKeptSharedToolCallersReady } from './kept-shared-tool-callers-ready'
 import { createAgentHomeSessionFileEntry } from '../../../native-chat/chat-files/agent-home-session-file-cleanup'
 import {
@@ -34,6 +35,7 @@ import {
   createStructuredAgentSessionOwnerProbes
 } from '../ownership/structured-agent-session-owner-probe'
 import { installProviderRelayDurability } from '../../../provider-relay/app-provider-relays'
+import { readProviderDetachedJobs } from '../../../provider-process/provider-detached-jobs'
 import { installProviderRelayRecords } from '../../../provider-relay/provider-relay-placed-records'
 import type { StructuredAgentAdapterContext } from './structured-agent-runtime-registration-types'
 import { STRUCTURED_AGENT_RUNTIME_REGISTRATIONS } from './structured-agent-runtime-registrations'
@@ -126,13 +128,12 @@ export async function installOnJournal(
       : {}),
     logger: deps.logger,
     ...(deps.onRequestFailure ? { onRequestFailure: deps.onRequestFailure } : {}),
+    onKeptAgentGone: deps.onKeptAgentGone,
     ...(deps.onIdleProviderDeath ? { onIdleProviderDeath: deps.onIdleProviderDeath } : {}),
     ...(deps.onUserClosedProvider ? { onUserClosedProvider: deps.onUserClosedProvider } : {}),
     ...(deps.onProviderSwitched ? { onProviderSwitched: deps.onProviderSwitched } : {}),
     ...(deps.onContextCleared ? { onContextCleared: deps.onContextCleared } : {}),
-    ...(deps.resolveDefaultTargetSelection
-      ? { resolveDefaultTargetSelection: deps.resolveDefaultTargetSelection }
-      : {}),
+    resolveDefaultTargetSelection: deps.resolveDefaultTargetSelection,
     ...(deps.configuredPermissionMode
       ? { configuredPermissionMode: deps.configuredPermissionMode }
       : {}),
@@ -143,6 +144,7 @@ export async function installOnJournal(
     observeCommittedRows: observePRWatchCommittedRows,
     onSessionStatusChanged: structuredQuestionStatusObserver(deps, store),
     onSessionAtRest: deps.onSessionAtRest,
+    readDetachedJobs: readProviderDetachedJobs,
     bindWorkerRuntime: deps.bindWorkerRuntime,
     ...(deps.readWorkerDockPresence ? { readWorkerDockPresence: deps.readWorkerDockPresence } : {}),
     sessionMembershipCurrent: deps.sessionMembershipCurrent,
@@ -180,19 +182,47 @@ export async function installOnJournal(
     endPooledRunPart: (sessionId, workload) =>
       store.updateRecord(sessionId, { kind: 'pooled-run-part-ended', workload })
   })
+  const stopTabs = watchEmptyChatRows(host, deps)
   const stopCodexProofPruning = store.onRecordsChanged(pruneSharedCodexProofs)
-  subscribeSessionDeliveryFeeds(host, store, deps)
+  if (deps.attentionDelivery) {
+    const installed = host
+    const delivery = deps.attentionDelivery
+    installed.subscribeTurnCompletions({
+      id: 'host-attention-delivery',
+      userNotifications: true,
+      includePrompts: true,
+      emit: (event) => {
+        if (event.type === 'end') {
+          return
+        }
+        const sessionId =
+          event.type === 'prompt' ? event.prompt.sessionId : event.completion.sessionId
+        delivery.deliver(event, installed.readStatusSummary(sessionId))
+      },
+      onState: delivery.reconcile,
+      onClosed: delivery.forget
+    })
+  }
+  const turnContextHost = host
+  subscribeTurnContextFeeds(
+    turnContextHost,
+    deps.turnContext,
+    (sessionId, clientMessageId, body) =>
+      writeStructuredAgentSessionOrcaNote(turnContextHost, sessionId, clientMessageId, body),
+    (sessionId, keys) =>
+      void store.updateRecord(sessionId, { kind: 'bot-context-keys', keys }).catch(() => {})
+  )
   let turnAttention:
     | ReturnType<NonNullable<StructuredAgentSessionRuntimeDeps['createTurnAttention']>>
     | undefined
   let stopAccountRecovery: (() => void) | undefined
   let stopTurnAttention: (() => void) | undefined
   let stopChatFileSweep: (() => void) | undefined
-  let stopVisualsSweep: (() => void) | undefined
   let stopCommands: (() => void) | undefined
   let detachCatalog: (() => void) | undefined
   const stopOwnedWork = (): Promise<void> => {
     stopAccountRecovery?.()
+    stopTabs?.()
     stopCodexProofPruning()
     turnAttention?.stop()
     stopTurnAttention?.()
@@ -200,7 +230,6 @@ export async function installOnJournal(
     detachCatalog?.()
     stopCommands?.()
     stopChatFileSweep?.()
-    stopVisualsSweep?.()
     deps.turnContext?.dispose?.()
     deps.attentionDelivery?.clear()
     host?.deps.sidecarPromptSuggestions?.dispose()
@@ -219,6 +248,7 @@ export async function installOnJournal(
       const onTurnAttention = turnAttention.onTurnAttention
       stopTurnAttention = installed.subscribeTurnCompletions({
         id: 'host-turn-attention',
+        routeWorkerPrompt: (event) => onTurnAttention(event, installed.readStatusSummary),
         includePrompts: true,
         emit: (event) => onTurnAttention(event, installed.readStatusSummary)
       })
@@ -238,7 +268,7 @@ export async function installOnJournal(
       listHeldSessionIds: () => (store.readOnly ? null : store.listHeldSessionIds()),
       listRecords: () => (store.readOnly ? null : store.listRecords()),
       getRecord: (sessionId) => store.getRecord(sessionId),
-      hasLiveChild: (sessionId) => installedHost.agentRunning(sessionId),
+      hasLiveChild: (sessionId) => installedHost.reads.agentRunning(sessionId),
       serialize: (sessionId, task) => installedHost.serialize(sessionId, task),
       reconcileRestartLeases: () => installedHost.reconcileRestartLeases(),
       deleteSessionCheckpoints: (sessionId) => installedHost.deleteSessionCheckpoints(sessionId),
@@ -254,13 +284,6 @@ export async function installOnJournal(
     })
     bindHostChatFileCleanup(installedHost, chatFileCleanup)
     stopChatFileSweep = chatFileCleanup.start()
-    stopVisualsSweep = deps.nativeChatVisuals
-      ? scheduleNativeChatVisualsSweep({
-          stateDirectory: deps.stateDirectory,
-          listHeldSessionIds: () => (store.readOnly ? null : store.listHeldSessionIds()),
-          logger: deps.logger
-        })
-      : undefined
     stopCommands = bindAtRestCommandContexts(
       registrations.map(({ adapter }) => adapter.atRestCommands)
     )

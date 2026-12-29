@@ -1,9 +1,21 @@
 import { useEffect, useEffectEvent, type RefObject } from 'react'
+import { toast } from 'sonner'
+import { translate } from '@/i18n/i18n'
 import { keybindingMatchesAction } from '../../../../../../../shared/keybindings/matching'
 import { useAppStore } from '@/store/index'
 import { getShortcutPlatform } from '@/lib/keyboard/shortcut-platform'
 import { addAppKeyListener, removeAppKeyListener } from '@/lib/keyboard/app-keyboard-router'
 import { MODEL_PRESET_SLOTS, type ModelPresetSlot } from './native-chat-model-presets'
+
+export function notifyUnconfiguredModelPreset(slot: ModelPresetSlot): void {
+  toast.info(
+    translate(
+      'components.native-chat.modelPresets.unconfiguredSlot',
+      'Preset {{slot}} has no model assigned',
+      { slot }
+    )
+  )
+}
 
 export function useNativeChatModelShortcuts(args: {
   enabled: boolean

@@ -1,4 +1,3 @@
-import { useHarnessPickerFavorites } from '../native-chat/session/options/controls/use-harness-picker-favorites'
 import { useRef, type ReactNode } from 'react'
 import { useTranslate } from '@/i18n/use-translate'
 import { AgentLaunchSetupPanel } from './AgentLaunchSetupPanel'
@@ -89,7 +88,7 @@ export function AgentLaunchPickerPane(
   /** A model pick applies at once; `close` (Enter) also opens it the default way, as the filled button does. */
   const pickModel = (draft: AgentPickerDraft, close: boolean) => {
     setup.change(draft)
-    commit(close, close ? openSurface : undefined, true, draft)
+    commit(close, close ? openSurface : undefined, true)
   }
   const pickSearchResult = (result: AgentPickerSetup, close: boolean) => {
     const edit = { kind: 'choice' as const, patch: result.choices }
@@ -161,6 +160,7 @@ export function AgentLaunchPickerPane(
       <AgentLaunchSetupPanel
         favorites={favorites}
         {...{ entry, browseOnTab: props.browseOnTab, browsing }}
+        flatModelList={props.flatModelList}
         draft={settled ?? setup.draft}
         getDraft={getEditDraft}
         disabled={props.disabled}
@@ -198,8 +198,8 @@ export function AgentLaunchPickerPane(
             permissionPicked.current = true
           }
           setup.change(draft)
-          // Effort, speed and a kept permission apply at once to the agent in use; another agent's wait.
-          if (current && (edit === 'choice' || edit === 'speed' || edit === 'permission')) {
+          // Effort, speed and a kept permission apply at once, except while browsing another agent in a switcher.
+          if (!browsing && (edit === 'choice' || edit === 'speed' || edit === 'permission')) {
             commit(false)
           }
         }}
@@ -219,3 +219,4 @@ export function AgentLaunchPickerPane(
     </>
   )
 }
+import { useHarnessPickerFavorites } from '../native-chat/session/options/controls/use-harness-picker-favorites'

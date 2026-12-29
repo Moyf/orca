@@ -84,11 +84,8 @@ export function registerUIHandlers(
     lastBroadcastUI = ui
     // No window reads the phone's folder copy, and each send makes a window rebuild its repo state.
     if (
-      previousUI.botSidebarFolderMirror !== ui.botSidebarFolderMirror &&
-      persistedUIValuesEqual(
-        { ...previousUI, botSidebarFolderMirror: ui.botSidebarFolderMirror },
-        ui
-      )
+      previousUI.botSidebarFolders !== ui.botSidebarFolders &&
+      persistedUIValuesEqual({ ...previousUI, botSidebarFolders: ui.botSidebarFolders }, ui)
     ) {
       return
     }

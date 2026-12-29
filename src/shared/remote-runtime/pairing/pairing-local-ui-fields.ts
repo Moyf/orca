@@ -1,6 +1,4 @@
 import type { PersistedUIState } from '../../orca-profiles/persisted-ui-state-types'
-import { BOT_SIDEBAR_FOLDER_GROUP_PREFIX } from '../../bots/bot-sidebar-folders'
-import { BOT_SIDEBAR_GROUP_FOLD_PREFIX } from '../../bots/bot-sidebar-group-parents'
 
 // Pairing-local views use each client’s host catalog/viewport; forwarding them would overwrite another client’s choices.
 // Strip on ui.set and pin local values on ui.get.
@@ -36,7 +34,6 @@ export const PAIRING_LOCAL_UI_FIELDS = [
   'hideBotCreatedWorkspaces',
   'botSidebarView',
   'botSidebarFolders',
-  'botSidebarFolderMirror',
   'botsVisibleHostIds',
   'botChatFolds',
   'botGroupItemsEverywhere',
@@ -46,7 +43,9 @@ export const PAIRING_LOCAL_UI_FIELDS = [
   'agentsCompactMode',
   'agentsShowSearch',
   'agentsReadFilter',
+  '_agentsReadFilterDefaultedToUnread',
   'agentsGroupBy',
+  'agentsCollapsedGroups',
   'activityInboxStatusFilter',
   'activityClearedAtByPaneKey',
   'manuallyUnreadTurnsByPaneKey',
@@ -65,23 +64,6 @@ export type PairingLocalUiField = (typeof PAIRING_LOCAL_UI_FIELDS)[number]
 export type PairedUiState = Omit<PersistedUIState, PairingLocalUiField>
 
 const PAIRING_LOCAL_UI_FIELD_SET: ReadonlySet<string> = new Set(PAIRING_LOCAL_UI_FIELDS)
-
-export function isPairingLocalCollapsedGroup(key: string): boolean {
-  return (
-    key.startsWith(BOT_SIDEBAR_FOLDER_GROUP_PREFIX) || key.startsWith(BOT_SIDEBAR_GROUP_FOLD_PREFIX)
-  )
-}
-
-export function mergePairedCollapsedGroups(
-  local: readonly string[],
-  incoming: readonly string[]
-): string[] {
-  return [...sharedCollapsedGroups(incoming), ...local.filter(isPairingLocalCollapsedGroup)]
-}
-
-export function sharedCollapsedGroups(keys: readonly string[]): string[] {
-  return keys.filter((key) => !isPairingLocalCollapsedGroup(key))
-}
 
 // Accept arbitrary objects because ui.set’s Zod-inferred optionality differs from persisted state.
 export function omitPairingLocalUiFields<T extends object>(state: T): Omit<T, PairingLocalUiField> {

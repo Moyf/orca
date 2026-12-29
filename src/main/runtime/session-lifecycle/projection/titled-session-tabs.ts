@@ -5,7 +5,7 @@ import type {
   RuntimeMobileSessionTabsResult,
   RuntimeMobileSessionTabsSnapshot
 } from '#shared/remote-runtime/session-graph/runtime-session-contracts'
-import { BOT_HOME_NAME, ownerHomeName } from '#shared/bots/bot-home-of'
+import { BOT_HOME_NAME, ownerHomeName } from '#shared/bots/chats/bot-home-of'
 import { hostOwnerName } from '../../../bots/team-share/bot-share-scoped-view'
 import { botHomeSessionId } from '../../session-tabs/chat/bot-home-snapshot'
 import { readerOfTabList } from '../../session-tabs/person/person-workspace-target'
@@ -51,6 +51,6 @@ export function titledSessionTabs(
   })
   return withTeammateTabListChangedAt(
     pinned,
-    store?.getWorkspaceSession?.(TEAMMATE_HOMES_SESSION_PARTITION)
+    store?.getWorkspaceSession(TEAMMATE_HOMES_SESSION_PARTITION)
   )
 }

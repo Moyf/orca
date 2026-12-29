@@ -1,11 +1,11 @@
-import { botFolderFoldKey } from '../../../shared/bots/bot-folder-mirror'
-import { isWholeListGroupKey } from '../../../shared/sidebar-list/sections/group-keys'
-import { pickBotChatFoldsForClaims } from '../../../shared/ui-chrome/bot-fold-carryover'
+import { botFolderFoldKey } from '#shared/bots/folders/bot-folder-mirror'
+import { isWholeListGroupKey } from '#shared/sidebar-list/sections/group-keys'
+import { pickBotChatFoldsForClaims } from '#shared/ui-chrome/bot-fold-carryover'
 import {
   MAIN_WINDOW_KEY,
   type WindowClaim,
   type WindowFolds
-} from '../../../shared/window-ownership/window-claims'
+} from '#shared/window-ownership/window-claims'
 import { appWindowList } from '../window-list/app-window-list-coordinator'
 import type { NativeSettingsProjection } from '../../core-desktop/native-settings-projection'
 
@@ -16,7 +16,7 @@ export function readWindowFolds(
 ): WindowFolds {
   const main = windowKey === MAIN_WINDOW_KEY ? nativeSettings?.getUI() : undefined
   const ui = main ?? appWindowList.ui.get(windowKey)
-  const folders = main?.botSidebarFolderMirror?.folders ?? []
+  const folders = main?.botSidebarFolders?.folders ?? []
   return {
     collapsedGroups: [
       ...(ui?.collapsedGroups ?? []),

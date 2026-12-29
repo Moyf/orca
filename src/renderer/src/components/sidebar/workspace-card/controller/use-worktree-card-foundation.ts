@@ -29,6 +29,7 @@ function selectWorktreeCardSettings(settings: GlobalSettings | null) {
   return {
     jiraIntegrationVisible: settings.jiraIntegrationVisible,
     linearIntegrationVisible: settings.linearIntegrationVisible,
+    experimentalUnifiedSidebar: settings.experimentalUnifiedSidebar,
     hostSettingOverrides: settings.hostSettingOverrides,
     compactWorktreeCards: settings.compactWorktreeCards,
     worktreeCardDetailsRow: settings.worktreeCardDetailsRow,

@@ -1,5 +1,3 @@
-import { bindBotFolderRequests } from './bot-folder-requests'
-import { isMainWindow } from '@/lib/workspace/ownership/window-ownership-identity'
 import { preloadWorktreeList } from '@/components/sidebar/worktree-list/listing/worktree-list-chunks'
 import { FileExplorer } from '@/components/right-sidebar/right-sidebar-panel-loaders'
 import { restoreStructuredLaunchSurfaces } from '@/lib/agent-session/launch/structured-agent-session-launch-surface'
@@ -29,7 +27,7 @@ import { collectActiveWorkspaceSshTargetIds } from '../../startup/active-workspa
 import { publishTerminalViewAttributesAtAppStart } from '../../components/terminal-pane/appearance/terminal-view-attributes-startup'
 import { getSystemPrefersDark } from '../../lib/terminal/appearance/terminal-theme'
 import { refreshTerminalProviderSnapshotCapabilities } from '../../components/terminal/provider-snapshots/terminal-provider-snapshot-capability'
-import { collectTerminalProviderSnapshotPtyIds } from '../../components/terminal/provider-snapshots/terminal-provider-snapshot-pty-inventory'
+import { collectTerminalProviderSnapshotPtyIds } from '@/store/terminals/pty/terminal-provider-snapshot-pty-inventory'
 import { probeTerminalProviderGoneSessions } from '../../components/terminal/provider-snapshots/terminal-provider-gone-sessions'
 import {
   getRepoExecutionHostId,
@@ -103,14 +101,6 @@ export function useAppStartupHydration(onOnboardingLoaded: (state: OnboardingSta
         )
         runtimeHostsPromise.catch(() => {})
         const persistedUI = await persistedUIPromise
-        if (!cancelled && isMainWindow()) {
-          bindBotFolderRequests(
-            window.api.ui,
-            persistedUI.botSidebarFolders,
-            persistedUI.collapsedGroups ?? [],
-            abortController.signal
-          )
-        }
         uiHydrated = timeRendererStartupSyncStep('hydrate-persisted-ui', () =>
           hydratePersistedUIAfterStartupRead({
             persistedUI,

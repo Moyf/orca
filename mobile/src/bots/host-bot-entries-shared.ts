@@ -1,7 +1,10 @@
-import type { WorkspaceListItem, Worktree } from '../worktree/workspace-list/workspace-list-types'
+import type {
+  Section,
+  WorkspaceListItem,
+  Worktree
+} from '../worktree/workspace-list/workspace-list-types'
 import type { Translate } from '../i18n/mobile-i18n'
-import type { MobileBotSidebarFold } from './bot-sidebar-fold-store'
-import type { DrawnBotEntry } from './drawn-bot-entry'
+import type { BotSidebarEntryActivity } from '../../../src/shared/bots/sidebar/bot-sidebar-view'
 import type { WorktreeStatus } from '../../../src/shared/worktree/row-display/worktree-status-rollup'
 import {
   LOCAL_EXECUTION_HOST_ID,
@@ -9,10 +12,13 @@ import {
 } from '../../../src/shared/execution-host/execution-host'
 import type { MobileLineageStores } from '../worktree/agent-lineage/mobile-workspace-lineage'
 import type { HostBotListing } from './host-bot-listing'
-import type { BotChatFold } from '../../../src/shared/bots/bot-chat-tree'
+import type { BotChatFold } from '../../../src/shared/bots/chat-tree/bot-chat-tree'
 import type { HostBotChatTrees } from './chat-tree/bot-chat-tree-reads'
-import { botStatusNeedsAttention } from '../../../src/shared/bots/bot-collapsed-preview'
-import { botPurposeSnippet, type BotSearchRange } from '../../../src/shared/bots/bot-sidebar-search'
+import { botStatusNeedsAttention } from '../../../src/shared/bots/sidebar/bot-collapsed-preview'
+import {
+  botPurposeSnippet,
+  type BotSearchRange
+} from '../../../src/shared/bots/sidebar/bot-sidebar-search'
 import {
   type ComposedSearchQuery,
   includesComposedSearchText
@@ -47,11 +53,20 @@ export type HostBotSectionInputs = {
   /** This phone's chat folds and worker paging steps, by \`botChatFoldKey\`. */
   chatFolds: Readonly<Record<string, BotChatFold>>
   chatSteps: Readonly<Record<string, number>>
-  botSidebarFolds?: Readonly<Record<string, MobileBotSidebarFold>>
   t: Translate
 }
 
-export type { DrawnBotEntry }
+/** One bot or group of one host, drawn, before the one list arranges them. */
+export type DrawnBotEntry = {
+  entry:
+    | { kind: 'bot'; bot: { name: string; paused: boolean } }
+    | { kind: 'group'; group: { name: string } }
+  items: WorkspaceListItem[]
+  preview?: NonNullable<Section['botPreview']>[number]
+  activity: BotSidebarEntryActivity
+  /** Its agents or any workspace it lists are working or asking now, so a capped list keeps it. */
+  live: boolean
+}
 
 /** A host's name and down word by id, for worker lines on another computer than their bot's. */
 export type BotHostNames = ReadonlyMap<ExecutionHostId, { label: string; offline?: string }>

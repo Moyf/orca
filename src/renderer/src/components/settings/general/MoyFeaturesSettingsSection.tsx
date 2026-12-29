@@ -86,15 +86,6 @@ function getFeatures(t: Translate): Feature[] {
       ]
     },
     {
-      title: t('settings.moyFeatures.botFolders.title', 'Bot folders'),
-      description: t(
-        'settings.moyFeatures.botFolders.description',
-        'Organize bots and group chats in nested sidebar folders.'
-      ),
-      track: 'pr',
-      prs: [{ repo: 'stablyai/orca', number: 51041, status: 'open' }]
-    },
-    {
       title: t('settings.moyFeatures.chatMarkdown.title', 'Chat Markdown and typography'),
       description: t(
         'settings.moyFeatures.chatMarkdown.description',

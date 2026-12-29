@@ -1,13 +1,13 @@
-import { DEFAULT_BOT_SIDEBAR_VIEW } from '../../../../shared/bots/bot-sidebar-view'
+import { DEFAULT_BOT_SIDEBAR_VIEW } from '../../../../shared/bots/sidebar/bot-sidebar-view'
 import { useAppStoreKey } from '@/store/use-app-store-keys'
 import { useRef } from 'react'
 import { defineFixture } from '../../component-fixtures/component-fixture'
 import { stubBots } from '../../component-fixtures/fixture-bots'
 import { makeFolderWorkspace } from '@/store/folder-workspaces/folder-workspace.test-fixture'
 import type { Bot } from '../../../../shared/bot-types'
-import type { BotChatTreeChat } from '../../../../shared/bots/bot-chat-tree'
-import { botChatFoldKey } from '../../../../shared/bots/bot-chat-tree'
-import type { BotGroup } from '../../../../shared/bots/bot-group'
+import type { BotChatTreeChat } from '../../../../shared/bots/chat-tree/bot-chat-tree'
+import { botChatFoldKey } from '../../../../shared/bots/chat-tree/bot-chat-tree'
+import type { BotGroup } from '../../../../shared/bots/groups/bot-group'
 import { publishBotGroups } from '@/lib/bot-group-catalog-snapshot'
 import { mascotAvatar } from '../../../../shared/bot-avatar'
 import {
@@ -23,7 +23,7 @@ import {
   worktree
 } from '../sidebar/worktree-list/grouping/worktree-list-groups-test-fixtures'
 import type { VirtualizedScrollAnchor } from '@/lib/list-interaction/virtualized-scrolling/useVirtualizedScrollAnchor'
-import { SidebarBotsSection } from './SidebarBotsSection'
+import { SidebarBotsSection } from './sidebar/SidebarBotsSection'
 import { useAppStore } from '@/store'
 import {
   getLineageGroupKey,
