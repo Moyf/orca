@@ -57,11 +57,13 @@ export function selectRightSidebarPanelsShown(
 }
 
 export function rightSidebarShowsWatchedTab(
-  primaryTab: AppState['rightSidebarTab'],
-  secondaryTab: AppState['rightSidebarSecondaryTab'],
+  state: Pick<AppState, 'rightSidebarTab'> &
+    Partial<Pick<AppState, 'rightSidebarEffectiveTab' | 'rightSidebarSecondaryEffectiveTab'>>,
   explorerWatchView: AppState['rightSidebarExplorerView'],
   sourceControlCanConsumeWatch: boolean
 ): boolean {
+  const primaryTab = state.rightSidebarEffectiveTab ?? state.rightSidebarTab
+  const secondaryTab = state.rightSidebarSecondaryEffectiveTab
   return (
     ((primaryTab === 'explorer' || secondaryTab === 'explorer') && explorerWatchView === 'files') ||
     ((primaryTab === 'source-control' || secondaryTab === 'source-control') &&

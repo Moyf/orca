@@ -5,7 +5,7 @@ import {
   DEFAULT_RIGHT_SIDEBAR_SPLIT_RATIO,
   MAX_RIGHT_SIDEBAR_SPLIT_RATIO,
   MIN_RIGHT_SIDEBAR_SPLIT_RATIO
-} from '../../../../../shared/ui-chrome/right-sidebar-split'
+} from '#shared/ui-chrome/right-sidebar-split'
 import { acquireWebviewsDragPassthrough } from '../../browser-pane/host-guest/drag/webview-drag-passthrough'
 import { PanelDragHandleBand } from '../../pane-resize/PaneSplitResizeHandle'
 

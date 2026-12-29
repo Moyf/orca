@@ -4,10 +4,8 @@ import type {
   ActivityBarPosition,
   RightSidebarExplorerView
 } from '../../../../../shared/ui-chrome/ui-chrome-types'
-import {
-  clampRightSidebarSplitRatio,
-  DEFAULT_RIGHT_SIDEBAR_SPLIT_RATIO
-} from '../../../../../shared/ui-chrome/right-sidebar-split'
+import { DEFAULT_RIGHT_SIDEBAR_SPLIT_RATIO } from '#shared/ui-chrome/right-sidebar-split'
+import { createSplitActions } from './right-sidebar-split-actions'
 import { defaultFileSearchState } from '../editor/search/file-search-state'
 import type { AppStoreGet, AppStoreSet } from '../../types'
 
@@ -121,60 +119,7 @@ export function createRightSidebarState(set: AppStoreSet, _get: AppStoreGet): Ri
           ...(tab === 'explorer' ? { rightSidebarExplorerView: 'files' as const } : {})
         }
       }),
-    setRightSidebarSecondaryTab: (tab) =>
-      set((s) => {
-        if (tab === null) {
-          return s.rightSidebarSecondaryTab === null ? {} : { rightSidebarSecondaryTab: null }
-        }
-        const currentPrimary = s.rightSidebarEffectiveTab ?? s.rightSidebarTab
-        if (tab === currentPrimary) {
-          return s.rightSidebarSecondaryTab !== null && s.rightSidebarSecondaryTab !== tab
-            ? {
-                rightSidebarTab: s.rightSidebarSecondaryTab,
-                rightSidebarSecondaryTab: tab,
-                rightSidebarRouteRequestId: s.rightSidebarRouteRequestId + 1,
-                rightSidebarRouteWorktreeId: null,
-                rightSidebarRouteFocusesVaultSearch: false
-              }
-            : {}
-        }
-        return s.rightSidebarSecondaryTab === tab
-          ? {}
-          : {
-              rightSidebarOpen: true,
-              rightSidebarSecondaryTab: tab
-            }
-      }),
-    setRightSidebarSplitTabs: (primaryTab, secondaryTab) =>
-      set((s) => ({
-        rightSidebarOpen: true,
-        rightSidebarTab: primaryTab,
-        rightSidebarSecondaryTab: secondaryTab === primaryTab ? null : secondaryTab,
-        rightSidebarRouteRequestId: s.rightSidebarRouteRequestId + 1,
-        rightSidebarRouteWorktreeId: null,
-        rightSidebarRouteFocusesVaultSearch: false
-      })),
-    setRightSidebarSplitRatio: (ratio) =>
-      set((s) => {
-        const clamped = clampRightSidebarSplitRatio(ratio)
-        return clamped === undefined || clamped === s.rightSidebarSplitRatio
-          ? {}
-          : { rightSidebarSplitRatio: clamped }
-      }),
-    swapRightSidebarSplitTabs: () =>
-      set((s) => {
-        const currentPrimary = s.rightSidebarEffectiveTab ?? s.rightSidebarTab
-        if (s.rightSidebarSecondaryTab === null || s.rightSidebarSecondaryTab === currentPrimary) {
-          return {}
-        }
-        return {
-          rightSidebarTab: s.rightSidebarSecondaryTab,
-          rightSidebarSecondaryTab: currentPrimary,
-          rightSidebarRouteRequestId: s.rightSidebarRouteRequestId + 1,
-          rightSidebarRouteWorktreeId: null,
-          rightSidebarRouteFocusesVaultSearch: false
-        }
-      }),
+    ...createSplitActions(set),
     // Cleaning a stale global route must not issue a request against the currently visible folder.
     reconcileRightSidebarTab: (previous, tab) =>
       set((s) =>
