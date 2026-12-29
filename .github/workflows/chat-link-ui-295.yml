@@ -1,0 +1,164 @@
+name: Hidden chat link 295
+on:
+  push:
+    branches: ['verify/chat-link-295-ui-a']
+permissions:
+  contents: read
+jobs:
+  verify:
+    if: github.repository == 'Moyf/orca' && github.ref == 'refs/heads/verify/chat-link-295-ui-a'
+    runs-on: windows-2022
+    timeout-minutes: 60
+    env:
+      ORCA_BACKGROUND_LAUNCH: '1'
+      BASE: 11a7c77bb55b2061e11f737a59fc76e8b79861f3
+      CANDIDATE: 9029cf39426c33596a92e1cad7f73e417f39fa50
+      EXPECTED_TREE: 8534c639b05f3929f4d7eefe08ccb06538a5fd4a
+    steps:
+      - name: Configure checkout on Windows
+        run: |
+          git config --global core.longpaths true
+          git config --global core.autocrlf false
+      - uses: actions/checkout@v6
+        with:
+          ref: 9029cf39426c33596a92e1cad7f73e417f39fa50
+          fetch-depth: 2
+          persist-credentials: false
+      - name: Verify candidate identity and parents
+        shell: bash
+        run: |
+          set -euo pipefail
+          git show -s --format='%H %T %P %s' HEAD
+          test "$(git rev-parse HEAD)" = "$CANDIDATE"
+          test "$(git rev-parse HEAD^{tree})" = "$EXPECTED_TREE"
+          git merge-base --is-ancestor "$BASE" HEAD
+      - uses: ./.github/actions/setup-pnpm
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '24'
+          package-manager-cache: false
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6
+        with:
+          bun-version-file: config/.bun-version
+      - name: Install pinned root dependencies
+        shell: bash
+        run: |
+          set -euo pipefail
+          node --version
+          pnpm --version
+          bun --version
+          test "$(node -p 'process.versions.node.split(".")[0]')" = 24
+          test "$(pnpm --version)" = 12.18.0
+          test "$(bun --version)" = 1.5.0
+          pnpm install --frozen-lockfile
+      - name: Synthetic desktop fixture
+        shell: bash
+        run: |
+          set -euo pipefail
+          node config/scripts/electron-installation/platform-layout/install-electron-package-binary.mjs
+          cat > src/renderer/src/components/native-chat/pane/actions/Chat295.fixture.tsx <<'ORCAEOF'
+          import {useState} from 'react'
+          import {defineFixture} from '@/component-fixtures/component-fixture'
+          import {useAppStore} from '@/store'
+          import {makeWorktree} from '@/store/slices/worktrees/worktree.test-fixture'
+          import {makeStructuredChatTab,makeTabGroup} from '@/store/slices/tabs/tab-group.test-fixture'
+          import {registerHttpLinkStoreAccessor} from '@/lib/browser/navigation/http-link-routing'
+          import {FLOATING_TERMINAL_WORKTREE_ID as floating} from '#shared/workspace/identity/floating-workspace-id'
+          import {DropdownMenu,DropdownMenuContent,DropdownMenuTrigger} from '@/components/ui/dropdown-menu'
+          import {readNativeChatContextMenuTarget} from './native-chat-context-menu-target'
+          import {NativeChatContextMenuTargetItems} from './NativeChatContextMenuItems'
+          import {Toaster} from 'sonner'
+          const id='repo-1::/tmp/wt'
+          const linkContext={worktreeId:id,worktreePath:'/tmp/wt',runtimeEnvironmentId:null,sourceTabId:'source'}
+          const get=useAppStore.getState
+          function Message(){
+            const [target,setTarget]=useState(null)
+            return <div data-native-chat-message-id="m" data-native-chat-message-author="agent">
+              <Toaster/>
+              <DropdownMenu open={!!target} onOpenChange={v=>{if(!v)setTarget(null)}}>
+                <DropdownMenuTrigger asChild><a href="https://example.org/chat?q=1#part" onContextMenu={e=>{
+                  e.preventDefault()
+                  setTarget(readNativeChatContextMenuTarget(e.target,{root:null,composer:null,messageList:{messageCopyText:()=> 'Sample message'},linkContext}))
+                }}>Synthetic chat link</a></DropdownMenuTrigger>
+                <DropdownMenuContent>{target && <NativeChatContextMenuTargetItems target={target} onQuote={()=>{}} rewind={undefined}/>}</DropdownMenuContent>
+              </DropdownMenu>
+            </div>
+          }
+          export const sample=defineFixture({
+           width:600,
+           setup(){
+             const tab=makeStructuredChatTab({worktreeId:id,id:'source',entityId:'session',executionHostId:'local'})
+             const group=makeTabGroup({worktreeId:id,id:'g',activeTabId:'source',tabOrder:['source']})
+             useAppStore.setState({settings:{...get().settings,floatingTerminalEnabled:true,openLinksInApp:true,openLinksInAppPlacement:'split'},
+               activeWorktreeId:id,repos:[{id:'repo-1',path:'/tmp/wt',displayName:'sample',executionHostId:'local'}],
+               worktreesByRepo:{'repo-1':[makeWorktree({id,repoId:'repo-1',hostId:'local'})]},
+               unifiedTabsByWorktree:{[id]:[tab]},groupsByWorktree:{[id]:[group]},activeGroupIdByWorktree:{[id]:'g'}})
+             registerHttpLinkStoreAccessor(get)
+             window.probe=()=>({source:get().unifiedTabsByWorktree[id]?.map(t=>t.id),tabs:get().browserTabsByWorktree[floating]?.map(t=>[t.worktreeId,t.url,t.executionHostId]),pages:Object.values(get().browserPagesByWorkspace).flat().map(p=>p.url),floating})
+             window.disable=()=>useAppStore.setState({settings:{...get().settings,floatingTerminalEnabled:false}})
+           },
+           render:()=> <Message/>
+          })
+          ORCAEOF
+          cat > fixture-main.cjs <<'ORCAEOF'
+          const {app,BrowserWindow}=require('electron')
+          app.whenReady().then(()=>{
+            global.win=new BrowserWindow({show:false,width:1280,height:900,useContentSize:true,webPreferences:{backgroundThrottling:false}})
+            global.win.webContents.setWindowOpenHandler(()=>({action:'deny'}))
+          })
+          ORCAEOF
+          cat > fixture-run.mjs <<'ORCAEOF'
+          import {createServer} from 'vite'
+          import {_electron} from 'playwright-core'
+          import electron from 'electron'
+          import assert from 'node:assert/strict'
+          const vite=await createServer({configFile:'config/vite.fixtures.config.ts',experimental:{bundledDev:true},server:{host:'127.0.0.1',open:false,hmr:false,port:5197,strictPort:true},logLevel:'warn'})
+          let app
+          try {
+           await vite.listen()
+           app=await _electron.launch({executablePath:electron,args:['fixture-main.cjs']})
+           const page=await app.firstWindow()
+           page.on('pageerror',e=>console.log('page error',e.message.slice(0,300)))
+           page.on('console',m=>{if(m.type()==='error')console.log(m.text().slice(0,240))})
+           const cdp=await page.context().newCDPSession(page)
+           await cdp.send('Emulation.setDeviceMetricsOverride',{width:1280,height:900,deviceScaleFactor:1,mobile:false})
+           await page.goto('http://127.0.0.1:5197/fixtures.html?id=native-chat/pane/actions/Chat295:sample',{timeout:150000})
+           await page.waitForFunction(()=>document.documentElement.dataset.fixtureState!=='loading' && !!document.documentElement.dataset.fixtureState,null,{timeout:90000})
+           console.log(await page.evaluate(()=>document.documentElement.dataset.fixtureError||document.body.innerText.slice(0,200)))
+           const right=()=>page.getByText('Synthetic chat link').click({button:'right',timeout:8000})
+           const item=page.getByRole('menuitem',{name:'Open in Floating Workspace',exact:true})
+           await right()
+           await page.getByRole('menuitem').first().waitFor({timeout:8000})
+           const rows=await page.getByRole('menuitem').allTextContents()
+           console.log('menu',rows)
+           await page.screenshot({path:'menu.png'})
+           assert.equal(await app.evaluate(({BrowserWindow})=>BrowserWindow.getAllWindows().some(w=>w.isVisible())),false)
+           await item.click({timeout:5000})
+           await page.waitForFunction(()=>window.probe().tabs?.length||document.querySelector('[data-sonner-toast]'),null,{timeout:12000}).catch(()=>{})
+           const result=await page.evaluate(()=>window.probe())
+           console.log('result',JSON.stringify(result),await page.locator('[data-sonner-toast]').allTextContents())
+           await right()
+           await item.waitFor({timeout:5000})
+           await page.evaluate(()=>window.disable())
+           await item.click()
+           await page.locator('[data-sonner-toast]').first().waitFor({timeout:8000})
+           console.log('failure',await page.locator('[data-sonner-toast]').allTextContents())
+           await page.screenshot({path:'failure.png'})
+           await right()
+           assert.equal(await item.count(),0)
+           for(const name of ['Orca Browser','System Browser','Open in new tab','Open in Floating Workspace','Copy link','Copy message','Reply'])assert.ok(rows.some(x=>x.includes(name)),name)
+           assert.deepEqual(result.source,['source'])
+           assert.equal(result.tabs?.[0][0],result.floating)
+           assert.ok(result.pages.includes('https://example.org/chat?q=1#part'))
+          }finally{await app?.close();await vite.close()}
+          ORCAEOF
+          git diff --quiet HEAD
+          timeout 900 node fixture-run.mjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: synthetic-chat-menu
+          path: |
+            menu.png
+            failure.png
+          retention-days: 3
