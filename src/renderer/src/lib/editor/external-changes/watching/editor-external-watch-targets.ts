@@ -19,6 +19,7 @@ import {
 } from './editor-external-watch-target-rows'
 import { selectWatchEligibleWorkspaceIds } from './editor-external-watch-scope'
 import { selectPendingCreationShown } from '@/lib/workspace/creation/worktree-creation-surface'
+import { rightSidebarShowsWatchedTab } from '@/store/slices/right-sidebar/right-sidebar-visibility'
 import {
   selectFolderWorkspaces,
   selectWorktreesByRepo
@@ -63,6 +64,8 @@ export type EditorExternalWatchTargetState = Pick<
       AppState,
       | 'activeWorkspaceExecutionHostId'
       | 'rightSidebarEffectiveTab'
+      | 'rightSidebarSecondaryTab'
+      | 'rightSidebarSecondaryEffectiveTab'
       | 'lastVisitedAtByWorktreeId'
       | 'fileSearchStateByWorktree'
     >
@@ -86,8 +89,7 @@ let cachedActiveWorkspaceExecutionHostId: AppState['activeWorkspaceExecutionHost
 let cachedRuntimeEnvironmentId: string | undefined
 let cachedRightSidebarOpen: boolean | null = null
 let cachedCreationShown: boolean | null = null
-let cachedRightSidebarTab: AppState['rightSidebarTab'] | null = null
-let cachedRightSidebarEffectiveTab: AppState['rightSidebarEffectiveTab'] | undefined
+let cachedRightSidebarTabsKey: string | null = null
 let cachedRightSidebarExplorerView: AppState['rightSidebarExplorerView'] | null = null
 let cachedGitStatusHugeByWorktree: AppState['gitStatusHugeByWorktree'] | null = null
 let cachedSshConnectionStates: AppState['sshConnectionStates'] | null = null
@@ -160,6 +162,8 @@ export function selectEditorExternalWatchTargets(
   const activeWorkspaceExecutionHostId = state.activeWorkspaceExecutionHostId ?? null
   // Creation publishes no tab of its own: only one published before it still consumes a watch, never the stored fallback.
   const creationShown = selectPendingCreationShown(state)
+  const shownSecondarySidebarTab = state.rightSidebarSecondaryEffectiveTab ?? null
+  const rightSidebarTabsKey = `${state.rightSidebarTab}|${state.rightSidebarEffectiveTab ?? ''}|${shownSecondarySidebarTab ?? ''}`
   if (
     cachedSectionTargets === sectionTargets &&
     cachedOpenFiles === state.openFiles &&
@@ -170,8 +174,7 @@ export function selectEditorExternalWatchTargets(
     cachedRuntimeEnvironmentId === runtimeEnvironmentId &&
     cachedRightSidebarOpen === state.rightSidebarOpen &&
     cachedCreationShown === creationShown &&
-    cachedRightSidebarTab === state.rightSidebarTab &&
-    cachedRightSidebarEffectiveTab === state.rightSidebarEffectiveTab &&
+    cachedRightSidebarTabsKey === rightSidebarTabsKey &&
     cachedRightSidebarExplorerView === explorerWatchView &&
     cachedGitStatusHugeByWorktree === state.gitStatusHugeByWorktree &&
     cachedSshConnectionStates === state.sshConnectionStates &&
@@ -212,13 +215,16 @@ export function selectEditorExternalWatchTargets(
     sidebarConsumer !== null &&
     canSourceControlConsumeWatch(state, activeWorktreeId, sidebarConsumer)
   // Why: the stored tab can be hidden for this workspace (Source Control on a folder) while Explorer renders as the fallback.
-  const shownRightSidebarTab = state.rightSidebarEffectiveTab ?? state.rightSidebarTab
   const activeWorktreeNeedsSidebarWatch =
     activeWorktreeId !== null &&
     state.rightSidebarOpen &&
     !(creationShown && !state.rightSidebarEffectiveTab) &&
-    ((shownRightSidebarTab === 'explorer' && explorerWatchView === 'files') ||
-      (shownRightSidebarTab === 'source-control' && sourceControlCanConsumeWatch))
+    rightSidebarShowsWatchedTab(
+      state.rightSidebarEffectiveTab ?? state.rightSidebarTab,
+      shownSecondarySidebarTab,
+      explorerWatchView,
+      sourceControlCanConsumeWatch
+    )
   if (activeWorktreeNeedsSidebarWatch && sidebarConsumer) {
     // Why: this app-level watcher owns Explorer/Source-Control subscriptions so downstream consumers don't fight over watch/unwatch IPC.
     addWatchConsumer(consumersByWorktreeId, activeWorktreeId, sidebarConsumer)
@@ -250,8 +256,7 @@ export function selectEditorExternalWatchTargets(
   cachedRuntimeEnvironmentId = runtimeEnvironmentId
   cachedRightSidebarOpen = state.rightSidebarOpen
   cachedCreationShown = creationShown
-  cachedRightSidebarTab = state.rightSidebarTab
-  cachedRightSidebarEffectiveTab = state.rightSidebarEffectiveTab
+  cachedRightSidebarTabsKey = rightSidebarTabsKey
   cachedRightSidebarExplorerView = explorerWatchView
   cachedGitStatusHugeByWorktree = state.gitStatusHugeByWorktree
   cachedSshConnectionStates = state.sshConnectionStates

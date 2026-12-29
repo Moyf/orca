@@ -14,6 +14,8 @@ import { normalizePersistedWorkspaceStatuses } from '../../../../shared/workspac
 import {
   normalizeNotificationsMutedByWorktree,
   normalizeRightSidebarExplorerView,
+  normalizeRightSidebarSecondaryTab,
+  normalizeRightSidebarSplitRatio,
   normalizeRightSidebarTab,
   normalizeShowDotfilesByWorktree,
   normalizeSortBy
@@ -139,6 +141,8 @@ export function normalizeLoadedUiState(
       : {}),
     rightSidebarOpen: resolveRightSidebarOpen(parsed, defaults),
     rightSidebarTab: normalizeRightSidebarTab(ui?.rightSidebarTab),
+    rightSidebarSecondaryTab: normalizeRightSidebarSecondaryTab(ui?.rightSidebarSecondaryTab),
+    rightSidebarSplitRatio: normalizeRightSidebarSplitRatio(ui?.rightSidebarSplitRatio),
     rightSidebarExplorerView,
     setupGuideSidebarDismissed,
     ...usageDisplayNotices,

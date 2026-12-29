@@ -17523,6 +17523,22 @@
             "createInProgress": "正在创建 PR...",
             "workspaceHostUnresolved": "无法解析工作区主机。请刷新工作区后重试",
             "branchDiscoveryFailed": "分支发现失败"
+          },
+          "split": {
+            "openInLowerSplit": "在下方分区打开",
+            "closeLowerSplit": "关闭下方分区",
+            "swapPanels": "交换上下分区",
+            "closeLowerPanel": "关闭下方分区",
+            "lowerPanelTabs": "下方分区标签页",
+            "swapWithTab": "{{name}}（点击与上方分区交换）",
+            "splitDown": "向下拆分面板",
+            "dropToSwapTop": "松开与上方分区交换",
+            "dropToOpenTop": "松开在上方打开",
+            "dropToSwapBottom": "松开与下方分区交换",
+            "dropToOpenBottom": "松开在下方打开",
+            "dropToSplitAbove": "松开在上方拆分",
+            "dropToSplitBelow": "松开在下方拆分",
+            "resizePanels": "调整上下分区高度"
           }
         }
       },
