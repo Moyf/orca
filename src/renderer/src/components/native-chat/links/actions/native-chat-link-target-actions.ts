@@ -16,6 +16,7 @@ import { resolveNativeChatFileLink, type NativeChatResolvedFileLink } from './na
 import type { NativeChatFileLinkContext } from './native-chat-file-link-context'
 import { resolveNativeChatHttpLinkSourceOwner } from '@/lib/browser/navigation/native-chat-http-link-source-owner'
 import { canOpenRemoteLinkInWorkspaceBrowser } from '@/lib/browser/workspace/workspace-browser-route-eligibility'
+import { nativeChatFloatingLinkAction } from './native-chat-web-link-floating-workspace'
 import { openNativeChatWebLink } from './native-chat-web-link-actions'
 import { showFileLinkOpenFailureToast } from '@/lib/files/open/file-link-open-failure-toast'
 import { wakeWslMovedChatHost } from './wsl-moved-chat-host-access'
@@ -77,7 +78,8 @@ export function nativeChatFileLinkActions(
 export function nativeChatLinkActions(
   href: string,
   context: NativeChatFileLinkContext | null,
-  t?: Translate
+  t?: Translate,
+  menu?: 'message'
 ): FileLinkActions | null {
   if (!context) {
     return null
@@ -99,18 +101,19 @@ export function nativeChatLinkActions(
     route.url
   )
   const source = { worktreeId, sourceTabId, sourceOwner, openWebInOwnerWindow }
-  return {
-    destination: route.url,
-    kind: 'url',
-    ...buildHttpLinkActions(
-      destinations,
-      (destination) => openNativeChatWebLink(route.url, source, destination),
-      {
-        ...source,
-        url: route.url,
-        openInSourceGroup: () => openNativeChatWebLink(route.url, source, 'orca', true)
-      },
-      t
-    )
+  const actions = buildHttpLinkActions(
+    destinations,
+    (destination) => openNativeChatWebLink(route.url, source, destination),
+    {
+      ...source,
+      url: route.url,
+      openInSourceGroup: () => openNativeChatWebLink(route.url, source, 'orca', true)
+    },
+    t
+  )
+  const floating = menu === 'message' ? nativeChatFloatingLinkAction(route.url, sourceOwner) : null
+  if (floating) {
+    actions.secondaryActions = [...(actions.secondaryActions ?? []), floating]
   }
+  return { destination: route.url, kind: 'url', ...actions }
 }
