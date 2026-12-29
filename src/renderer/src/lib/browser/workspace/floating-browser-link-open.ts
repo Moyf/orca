@@ -1,7 +1,10 @@
 import { revealFloatingWorkspacePanel } from '@/components/floating-terminal/workspace/floating-workspace-panel-reveal'
 import { useAppStore } from '@/store'
 import { FLOATING_TERMINAL_WORKTREE_ID } from '#shared/workspace/identity/floating-workspace-id'
-import type { BrowserLinkOpenContext, BrowserOpenResult } from '@/lib/browser/navigation/browser-link-destination'
+import type {
+  BrowserLinkOpenContext,
+  BrowserOpenResult
+} from '@/lib/browser/navigation/browser-link-destination'
 import { activateBrowserWorkspaceTab } from './browser-workspace-tab-activation'
 
 export async function openFloatingBrowserLink(
