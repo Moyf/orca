@@ -5110,7 +5110,6 @@
         "85f4fd7710": "Task Sources",
         "ab4b21b58e": "Branch naming, base refs, and Git AI Author.",
         "09607cb0fe": "Git & Source Control",
-        "33a5e1d597": "Connect GitHub, GitLab, Linear, and source-hosting services.",
         "2b043783ef": "Integrations",
         "2cd4ea75da": "Workspace defaults, app setup, and maintenance.",
         "13241992bd": "General",
@@ -5144,7 +5143,6 @@
         "linearDescription": "How Linear works in Orca, setup checklist, agent skill, and example prompts.",
         "pluginsTitle": "Plugins",
         "pluginsDescription": "Install and manage Orca plugins.",
-        "tasksDescription": "Connect providers, install the Linear skill, and choose what appears in Tasks.",
         "artifactsTitle": "Artifacts",
         "artifactsDescription": "Share HTML and Markdown files with your team and manage their public links.",
         "automationsTitle": "Automations",
@@ -9845,7 +9843,7 @@
           "579b1a8e61": "Remove from Parent",
           "8d9cd19d09": "Open Parent Worktree",
           "d35dfeae58": "Remove from group",
-          "76865d827f": "Move to group",
+          "76865d827f": "Move to project group",
           "503ec0f8e6": "New group from project",
           "f4475537d8": "Delete",
           "f5ac91531d": "Remove Project from Orca",
@@ -9891,7 +9889,7 @@
           "b7acbf038b": "No workspaces found",
           "c83968f87f": "Remove Project",
           "64e55f7f01": "Remove from group",
-          "4a08fb55f2": "Move to group",
+          "4a08fb55f2": "Move to project group",
           "cbfd565f83": "New group from project",
           "e82d3589a1": "Change Project Icon",
           "2cdffbc728": "Project Settings",
@@ -10232,7 +10230,6 @@
           "7f1a2b3c4d": "{{value0}} is reachable",
           "4f2c8a9b10": "Host actions for {{value0}}",
           "6b7c8d9e10": "Host actions",
-          "8d1e2f3a4b": "Rename…",
           "59b553e2aa": "Disconnect",
           "2d3e4f5a6b": "Check connection",
           "3c4d5e6f7a": "Manage host…",
@@ -10714,7 +10711,13 @@
           "iconOnlyHint": "The host name remains available to screen readers and on hover.",
           "reset": "Reset to default",
           "cancel": "Cancel",
-          "save": "Save"
+          "save": "Save",
+          "mode": {
+            "default": "Default",
+            "icon-label": "Icon and name",
+            "name-only": "Name only",
+            "icon-only": "Icon only"
+          }
         },
         "HostMarkDialog": {
           "title": "Host appearance",
@@ -11994,7 +11997,6 @@
         "RepositoryIconPicker": {
           "2b7d27b93c": "Use {{value0}} repo color",
           "useRepoIcon": "Use {{value0}} repo icon",
-          "fde066a63b": "PNG uploads must be 256KB or smaller.",
           "cc1286e263": "Favicon",
           "03ca1a4e9b": "example.com",
           "381b4844fd": "Upload PNG",
@@ -12256,7 +12258,6 @@
           "b79b5b31e9": "Shells, renderer, sessions, and terminal behavior.",
           "3de4bbb841": "Terminal",
           "cfa34f4465": "Branch naming, base refs, and Git AI Author.",
-          "b07041697f": "Connect GitHub, GitLab, Linear, and source-hosting services.",
           "c9ca101a3b": "Integrations",
           "7807c11c4d": "General",
           "6855b0f77d": "Finish the core workflows that make Orca useful for parallel agent work.",
@@ -12276,7 +12277,6 @@
           "devDescription": "Dev-only tools for exercising UI states.",
           "linearTitle": "Linear",
           "linearDescription": "How Linear works in Orca, setup checklist, agent skill, and example prompts.",
-          "tasksDescription": "Connect providers, install the Linear skill, and choose what appears in Tasks.",
           "remoteServersDescription": "Work on another machine from here.",
           "noSettingsFoundForQuery": "No settings found for \"{{value0}}\"",
           "045db77e21": "SSH hosts",
@@ -12533,10 +12533,8 @@
           "linearDescription": "Connect Linear, install the agent skill, and show it in Tasks.",
           "jiraDescription": "Connect Jira Cloud or self-hosted Jira and show it in Tasks.",
           "setupTitle": "Task management setup",
-          "setupDescription": "Connect providers and keep at least one visible in Tasks. Install the Linear skill for agents to read and update tickets.",
           "incompleteBannerTitle": "Some visible providers still need setup",
           "incompleteBannerBody": "Hide providers you do not use, or expand a card and finish its steps.",
-          "providersDescription": "Connect providers, install the Linear skill and choose which sources appear in Tasks.",
           "integrationsHint": "Credentials for all providers also live under",
           "integrationsLink": "Integrations",
           "skillHint": ". After Linear is connected, usage examples stay under Settings → Linear.",
@@ -14371,7 +14369,6 @@
             "3d81c26d78": "source",
             "cf0e3e0c2f": "provider",
             "2ec54bee51": "tasks",
-            "providersDescription": "Connect task providers, install the Linear agent skill, and choose what appears in Tasks.",
             "setup": "setup",
             "apiKey": "api key",
             "skill": "skill",
@@ -19780,8 +19777,7 @@
             "review_step_description": "Connect a review provider so Orca can show PR or MR status, checks, and reviews.",
             "task_step_title": "Start agents on your tasks without leaving Orca",
             "reviewConnectedSummary": "<provider>{{provider}}</provider> connected for review status",
-            "tasksConnectedSummary": "<sources/> connected for tasks",
-            "codeHostTasksSummary": "<provider>{{provider}}</provider> issues available as tasks · add Linear or Jira if your team plans work there"
+            "tasksConnectedSummary": "<sources/> connected for tasks"
           },
           "connect": {
             "integration": {

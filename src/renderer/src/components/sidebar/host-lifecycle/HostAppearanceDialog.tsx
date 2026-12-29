@@ -37,13 +37,6 @@ const ICON_LABELS: Record<HostSidebarIconName, string> = {
   cloud: 'Cloud'
 }
 
-const MODE_LABELS: Record<HostSidebarDisplayMode, string> = {
-  default: 'Default',
-  'icon-label': 'Icon and name',
-  'name-only': 'Name only',
-  'icon-only': 'Icon only'
-}
-
 export function HostAppearanceDialog({
   open,
   onOpenChange,
@@ -56,6 +49,15 @@ export function HostAppearanceDialog({
   derivedLabel: string
 }): React.JSX.Element {
   const t = useTranslate()
+  const modeLabels: Record<HostSidebarDisplayMode, string> = {
+    default: t('auto.components.sidebar.HostAppearanceDialog.mode.default', 'Default'),
+    'icon-label': t(
+      'auto.components.sidebar.HostAppearanceDialog.mode.icon-label',
+      'Icon and name'
+    ),
+    'name-only': t('auto.components.sidebar.HostAppearanceDialog.mode.name-only', 'Name only'),
+    'icon-only': t('auto.components.sidebar.HostAppearanceDialog.mode.icon-only', 'Icon only')
+  }
   const settings = useAppStoreKey('settings')
   const updateSettings = appStoreActions.updateSettings
   const savedLabel = getHostDisplayLabelOverride(settings, hostId) ?? ''
@@ -148,10 +150,7 @@ export function HostAppearanceDialog({
                   aria-pressed={draft.displayMode === displayMode}
                   onClick={() => setDraft((current) => ({ ...current, displayMode }))}
                 >
-                  {t(
-                    `auto.components.sidebar.HostAppearanceDialog.mode.${displayMode}`,
-                    MODE_LABELS[displayMode]
-                  )}
+                  {modeLabels[displayMode]}
                 </Button>
               ))}
             </div>
