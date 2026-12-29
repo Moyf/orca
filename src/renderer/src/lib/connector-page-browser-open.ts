@@ -1,4 +1,4 @@
-import { revealFloatingWorkspacePanel } from '@/components/floating-terminal/workspace/floating-workspace-panel-reveal'
+import { openFloatingBrowserLink } from './browser/workspace/floating-browser-link-open'
 import { useAppStore } from '@/store'
 import { parseRoutableExecutionHostId } from '../../../shared/execution-host/execution-host'
 import { FLOATING_TERMINAL_WORKTREE_ID } from '../../../shared/workspace/identity/floating-workspace-id'
@@ -9,7 +9,6 @@ import { isSameBot, type BotRef } from './bot-hosts'
 import type { BrowserOpenResult } from './browser/navigation/browser-link-destination'
 import { captureBrowserLinkReveal } from './browser/navigation/browser-link-reveal'
 import { openSystemHttpLinkReportingOutcome } from './browser/navigation/http-link-routing'
-import { activateBrowserWorkspaceTab } from './browser/workspace/browser-workspace-tab-activation'
 import { resolveSshWorkspaceBrowserRouteEligibility } from './browser/workspace/ssh-workspace-browser-route-eligibility'
 import { showBrowserOpenFailure } from './browser/workspace/workspace-browser-open-failure-toast'
 import { findFolderWorkspaceOwner } from './workspace/ownership/folder-workspace-runtime-owner'
@@ -60,7 +59,9 @@ async function openInBotWorkspace(
   const workspaceId = listed ? folderWorkspaceKey(listed.folderWorkspaceId) : null
   const route = workspaceId ? resolveWorktreeOperationRoute(state, workspaceId) : null
   if (!workspaceId || !route) {
-    return host.kind === 'runtime' ? openInFloatingWorkspace(url, signal) : null
+    return host.kind === 'runtime'
+      ? openFloatingBrowserLink(url, connectorLinkContext(signal))
+      : null
   }
   const environmentId = host.kind === 'runtime' ? host.environmentId : null
   if (route.executionHostId !== host.id || route.runtimeEnvironmentId !== environmentId) {
@@ -87,7 +88,7 @@ async function openInBotWorkspace(
         return null
       }
     }
-    return openInFloatingWorkspace(url, signal)
+    return openFloatingBrowserLink(url, connectorLinkContext(signal))
   }
   // An SSH deployment with routing on has no desktop-egress browser route in its workspace.
   if (
@@ -95,7 +96,7 @@ async function openInBotWorkspace(
     resolveSshWorkspaceBrowserRouteEligibility(host.id, state.settings, state.runtimeEnvironments)
       ?.eligible
   ) {
-    return openInFloatingWorkspace(url, signal)
+    return openFloatingBrowserLink(url, connectorLinkContext(signal))
   }
   const opened = await openWorkspaceBrowserTabForLink({
     workspaceId,
@@ -121,38 +122,6 @@ async function openInBotWorkspace(
     current.activeWorktreeId === worktreeId &&
     current.activeGroupIdByWorktree[worktreeId] === groupId &&
     group?.activeTabId === unifiedTabId
-    ? opened.result
-    : null
-}
-
-async function openInFloatingWorkspace(
-  url: string,
-  signal: AbortSignal
-): Promise<BrowserOpenResult | null> {
-  const { openWorkspaceBrowserTabForLink } = await loadWorkspaceBrowser()
-  const opened = await openWorkspaceBrowserTabForLink({
-    workspaceId: FLOATING_TERMINAL_WORKTREE_ID,
-    url,
-    intent: { kind: 'url' },
-    focusOnCreate: false,
-    linkContext: connectorLinkContext(signal)
-  })
-  if (signal.aborted || opened.status !== 'opened') {
-    return null
-  }
-  const state = useAppStore.getState()
-  if (
-    !revealFloatingWorkspacePanel(state, { openForWindow: state.openFloatingWorkspaceForWindow })
-  ) {
-    return null
-  }
-  const { worktreeId, browserWorkspaceId, browserPageId, executionHostId } = opened.result
-  return activateBrowserWorkspaceTab({
-    worktreeId,
-    workspaceId: browserWorkspaceId,
-    pageId: browserPageId,
-    executionHostId
-  })
     ? opened.result
     : null
 }
@@ -246,7 +215,7 @@ export async function openConnectorPageIn(
       return false
     }
     const localPage = await (keepView
-      ? openInFloatingWorkspace(parsed.href, signal)
+      ? openFloatingBrowserLink(parsed.href, connectorLinkContext(signal))
       : openInBotWorkspace(
           bot,
           parsed.href,

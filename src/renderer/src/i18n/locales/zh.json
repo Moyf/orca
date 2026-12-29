@@ -23029,6 +23029,7 @@
         "title": "拖放以附加到此聊天",
         "subtitle": "文件将以智能体可读取的路径形式添加到消息中"
       },
+      "openInFloatingWorkspace": "在浮动工作区打开",
       "copyCode": "复制代码",
       "wrapLines": "自动换行",
       "disableLineWrap": "关闭自动换行",
@@ -24533,7 +24534,8 @@
           "closeOthers": "关闭其他",
           "muteTab": "静音",
           "unmuteTab": "取消静音",
-          "moveToSplit": "移至拆分"
+          "moveToSplit": "移至拆分",
+          "openInFloatingWorkspace": "在浮动工作区打开"
         },
         "EditorFileTabContextMenu": {
           "closeOthers": "关闭其他"

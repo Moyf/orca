@@ -24343,6 +24343,7 @@
         "title": "Drop to attach to this chat",
         "subtitle": "Files are added to your message as paths the agent can read."
       },
+      "openInFloatingWorkspace": "Open in Floating Workspace",
       "copyCode": "Copy code",
       "wrapLines": "Wrap lines",
       "disableLineWrap": "Disable line wrap",
@@ -25831,7 +25832,8 @@
           "moveToSplit": "Move to split",
           "closeOthers": "Close others",
           "muteTab": "Mute",
-          "unmuteTab": "Unmute"
+          "unmuteTab": "Unmute",
+          "openInFloatingWorkspace": "Open in Floating Workspace"
         },
         "EditorFileTabContextMenu": {
           "closeOthers": "Close Others"
