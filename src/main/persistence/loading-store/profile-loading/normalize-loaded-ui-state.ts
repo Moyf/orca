@@ -15,6 +15,8 @@ import { normalizePersistedWorkspaceStatuses } from '../../../../shared/workspac
 import {
   normalizeNotificationsMutedByWorktree,
   normalizeRightSidebarExplorerView,
+  normalizeRightSidebarSecondaryTab,
+  normalizeRightSidebarSplitRatio,
   normalizeRightSidebarTab,
   normalizeShowDotfilesByWorktree,
   normalizeSortBy
@@ -226,6 +228,10 @@ export function normalizeLoadedUiState(
     // The retired Appearance setting seeds chrome only without an explicit preference.
     rightSidebarOpen,
     rightSidebarTab: normalizeRightSidebarTab(parsed.ui?.rightSidebarTab),
+    rightSidebarSecondaryTab: normalizeRightSidebarSecondaryTab(
+      parsed.ui?.rightSidebarSecondaryTab
+    ),
+    rightSidebarSplitRatio: normalizeRightSidebarSplitRatio(parsed.ui?.rightSidebarSplitRatio),
     rightSidebarExplorerView,
     setupGuideSidebarDismissed,
     usagePercentageDisplayChangeNoticeDismissed,

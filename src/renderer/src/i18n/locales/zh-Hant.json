@@ -18632,6 +18632,22 @@
             "createInProgress": "正在建立 PR...",
             "workspaceHostUnresolved": "無法解析工作區主機。請重新整理工作區後再試。",
             "branchDiscoveryFailed": "分支偵測失敗。"
+          },
+          "split": {
+            "openInLowerSplit": "在下方分區開啟",
+            "closeLowerSplit": "關閉下方分區",
+            "swapPanels": "交換上下分區",
+            "closeLowerPanel": "關閉下方分區",
+            "lowerPanelTabs": "下方分區分頁",
+            "swapWithTab": "{{name}}（按一下與上方分區交換）",
+            "splitDown": "向下分割面板",
+            "dropToSwapTop": "放開與上方分區交換",
+            "dropToOpenTop": "放開在上方開啟",
+            "dropToSwapBottom": "放開與下方分區交換",
+            "dropToOpenBottom": "放開在下方開啟",
+            "dropToSplitAbove": "放開在上方分割",
+            "dropToSplitBelow": "放開在下方分割",
+            "resizePanels": "調整上下分區高度"
           }
         }
       },
