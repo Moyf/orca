@@ -81,14 +81,14 @@ import {FLOATING_TERMINAL_WORKTREE_ID as floating} from '#shared/workspace/ident
 import {DropdownMenu,DropdownMenuContent,DropdownMenuTrigger} from '@/components/ui/dropdown-menu'
 import {readNativeChatContextMenuTarget} from './native-chat-context-menu-target'
 import {NativeChatContextMenuTargetItems} from './NativeChatContextMenuItems'
-import {Toaster} from 'sonner'
+import {Toaster} from '@/components/ui/sonner'
 const id='repo-1::/tmp/wt'
 const linkContext={worktreeId:id,worktreePath:'/tmp/wt',runtimeEnvironmentId:null,sourceTabId:'source'}
 const get=useAppStore.getState
 function Message(){
   const [target,setTarget]=useState(null)
   return <div data-native-chat-message-id="m" data-native-chat-message-author="agent">
-    <Toaster/>
+    <Toaster closeButton toastOptions={{className:'font-sans text-sm'}}/>
     <DropdownMenu open={!!target} onOpenChange={v=>{if(!v)setTarget(null)}}>
       <DropdownMenuTrigger asChild><a href="https://example.org/chat?q=1#part" onContextMenu={e=>{
         e.preventDefault()
@@ -210,12 +210,42 @@ async function shot(path,ms=30000){
   const capture=async()=>{
     session=await page.context().newCDPSession(page)
     await page.evaluate(async()=>{await document.fonts.ready;await new Promise(done=>requestAnimationFrame(()=>requestAnimationFrame(()=>done(true))))})
+    if(path==='failure.png'){
+      phase='toast-animation'
+      const style=await page.evaluate(async()=>{
+        const el=Array.from(document.querySelectorAll('[data-sonner-toast]')).find(n=>n.textContent.includes('Unable to open URL'))
+        const title=el?.querySelector('[data-title]')
+        if(!el||!title)throw Error('Missing toast content')
+        let last='',stable=0
+        while(stable<4){
+          await new Promise(done=>requestAnimationFrame(done))
+          if(!el.isConnected||el.dataset.removed==='true')throw Error('Toast expired before capture')
+          const r=el.getBoundingClientRect(),t=title.getBoundingClientRect()
+          const moving=el.getAnimations({subtree:true}).some(a=>a.pending||a.playState==='running')
+          const box=[r.x,r.y,r.width,r.height,t.x,t.y,t.width,t.height].join(',')
+          const visible=el.dataset.mounted==='true'&&el.checkVisibility({checkOpacity:true,checkVisibilityCSS:true})&&
+            r.top>=0&&r.left>=0&&r.right<=innerWidth&&r.bottom<=innerHeight&&t.width>0&&t.height>0&&
+            t.left>=r.left&&t.top>=r.top&&t.right<=r.right&&t.bottom<=r.bottom
+          stable=visible&&!moving&&box===last?stable+1:0
+          last=box
+        }
+        return [document.documentElement.classList.contains('dark'),el.closest('[data-sonner-toaster]')?.dataset.theme,
+          getComputedStyle(el).backgroundColor,getComputedStyle(title).color,Math.round(innerHeight-el.getBoundingClientRect().bottom)]
+      })
+      note('stable theme/background/text/bottom '+JSON.stringify(style))
+    }
     const read=()=>page.evaluate(name=>{
       const toast=name==='failure.png'
       const all=Array.from(document.querySelectorAll(toast?'[data-sonner-toast]':'[role="menuitem"]'))
       const nodes=all.filter(n=>n.checkVisibility({checkOpacity:true,checkVisibilityCSS:true})&&n.textContent.includes(toast?'Unable to open URL':name==='browser.png'?'Open in Floating Workspace':''))
       const rects=nodes.map(n=>{
-        const range=document.createRange(); range.selectNodeContents(n.querySelector('[data-title]')??n)
+        const range=document.createRange()
+        const label=n.querySelector('[data-title]')??n
+        range.selectNodeContents(label)
+        if(toast){
+          const box=n.getBoundingClientRect()
+          if(box.bottom>innerHeight||box.top<0||box.left<0||box.right>innerWidth||n.dataset.removed==='true')throw Error('Clipped toast')
+        }
         const r=range.getBoundingClientRect()
         return [Math.floor(r.left),Math.floor(r.top),Math.ceil(r.width),Math.ceil(r.height)]
       })
@@ -249,6 +279,7 @@ async function shot(path,ms=30000){
       const after=await read()
       note('post '+after.visibility+' count='+after.rects.length)
       if(!diag)assert.equal(after.rects.length,before.rects.length)
+      if(path==='failure.png')assert.deepEqual(after.rects,before.rects)
       assert.equal(a,'ok')
       assert.equal(b,'ok')
     }finally{clearTimeout(heartbeat)}
