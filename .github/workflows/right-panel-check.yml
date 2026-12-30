@@ -1,29 +1,32 @@
-name: Right panel baseline and exit diagnostics
+name: Right panel paired Windows diagnostics
 on:
   push:
     branches: [verify/right-panel-fa6f6668]
 permissions:
   contents: read
 jobs:
-  validate:
-    if: github.repository == 'Moyf/orca' && github.event.before == '8440506136055a114f8e178daa45085255155967' && github.run_attempt == 1
+  pair:
+    if: github.repository == 'Moyf/orca' && github.event.before == 'f7dfe9f6919201466ce9fa1fa87fdff6f73516ec' && github.run_attempt == 1
+    name: Windows pair / ${{ matrix.label }}
     runs-on: windows-latest
     timeout-minutes: 50
     strategy:
-      fail-fast: false
       max-parallel: 1
+      fail-fast: false
       matrix:
         include:
-          - label: feature-base
-            sha: 6a5f6768169c3b72f93d72081322d4ae534b86eb
-            tree: 7cddd5c4a5819a4e5988cdc2c686e658f8fb9cc4
-          - label: af-base
-            sha: 1151b7af792814cc18a6f543058eddbb28764bfb
-            tree: e30a6fc0e726965740994c749259b1455e91c681
-          - label: feature-exit
-            sha: 3cee2f7980a7e043ff4495ea22ef5776d3d332d1
-            tree: 7f0e9092f80d4ff6b447070d7562a3ed09b1db71
-    name: Windows / ${{ matrix.label }}
+          - label: feature
+            base: 6a5f6768169c3b72f93d72081322d4ae534b86eb
+            baseTree: 7cddd5c4a5819a4e5988cdc2c686e658f8fb9cc4
+            candidate: 3cee2f7980a7e043ff4495ea22ef5776d3d332d1
+            headTree: 7f0e9092f80d4ff6b447070d7562a3ed09b1db71
+            extra: src/main/runtime/terminal/lifecycle/restart-pane-selected-account.test.ts
+          - label: af
+            base: 1151b7af792814cc18a6f543058eddbb28764bfb
+            baseTree: e30a6fc0e726965740994c749259b1455e91c681
+            candidate: 55a8a547854038074888d371fd71af0552208292
+            headTree: 233e5f8c0430a3c4414588486a5ccb08d7193a17
+            extra: src/main/telemetry/client-opt-out-during-sdk-load.test.ts
     env:
       ORCA_BACKGROUND_LAUNCH: '1'
       RAYON_NUM_THREADS: '2'
@@ -31,91 +34,73 @@ jobs:
       CARGO_BUILD_JOBS: '2'
       CMAKE_BUILD_PARALLEL_LEVEL: '2'
       NODE_OPTIONS: --max-old-space-size=6144
-      SHA: ${{ matrix.sha }}
-      TREE: ${{ matrix.tree }}
+      PAIR_FILES: src/main/daemon/providers/routing/daemon-attach-owner-lookup.test.ts|src/main/runtime/session-lifecycle/projection/restart-agent-pane-in-place.test.ts|src/main/workspaces/cleanup/workspace-cleanup-bot-auto-cleanup.test.ts|src/main/runtime/terminal/recovery/terminal-usage-limit-spent-host.test.ts|${{ matrix.extra }}
     steps:
-      - name: Use canonical Windows paths and repository LF endings
+      - name: Canonical Windows paths and LF checkouts
         run: |
-          $tmpDir = Join-Path $env:RUNNER_TEMP 'OrcaSplitVerification'
-          New-Item -ItemType Directory -Path $tmpDir | Out-Null
-          $canonical = node -p "require('node:fs').realpathSync.native(process.argv[1])" $tmpDir
-          if (!$canonical -or $canonical.Contains('~')) { throw 'Expected a long, canonical TEMP path' }
-          "TEMP=$canonical" >> $env:GITHUB_ENV
-          "TMP=$canonical" >> $env:GITHUB_ENV
-          "TMPDIR=$canonical" >> $env:GITHUB_ENV
           git config --global core.autocrlf false
+          $dir = Join-Path $env:RUNNER_TEMP 'PanelPairEvidence'
+          New-Item -ItemType Directory $dir | Out-Null
+          "PAIR_DIR=$dir" >> $env:GITHUB_ENV
       - uses: actions/checkout@v6
         with:
-          fetch-depth: 8
+          fetch-depth: 10
           persist-credentials: false
-      - name: Verify pinned commit and tree
+      - name: Verify history, test selection and dependency identity
         run: |
-          if ('${{ matrix.label }}' -eq 'feature-exit') { Copy-Item .github/split-probe.txt $env:RUNNER_TEMP }
-          git checkout --detach $env:SHA
-          if ((git rev-parse HEAD) -ne $env:SHA -or (git rev-parse 'HEAD^{tree}') -ne $env:TREE) { throw 'Unexpected tree' }
-          git log -1 --format="%H %T"
-          if (git status --porcelain) { throw 'Unexpected checkout changes' }
+          $files = $env:PAIR_FILES.Split('|')
+          $base = '${{ matrix.base }}'
+          $head = '${{ matrix.candidate }}'
+          git merge-base --is-ancestor $base $head
+          if ($LASTEXITCODE) { throw 'Unexpected history' }
+          git diff --exit-code --quiet $base $head -- package.json pnpm-lock.yaml config/.bun-version config/vitest.config.ts config/scripts/test-runtime @files
+          if ($LASTEXITCODE) { throw 'Dependency or test delta' }
+          foreach ($side in 'base','head') {
+            $sha = if ($side -eq 'base') { $base } else { $head }
+            $tree = if ($side -eq 'base') { '${{ matrix.baseTree }}' } else { '${{ matrix.headTree }}' }
+            git worktree add --detach "$env:RUNNER_TEMP/$side" $sha
+            if ($LASTEXITCODE) { throw 'Checkout failed' }
+            Push-Location "$env:RUNNER_TEMP/$side"
+            try {
+              if ((git rev-parse HEAD) -ne $sha -or (git rev-parse 'HEAD^{tree}') -ne $tree) { throw 'Wrong tree' }
+              if (git status --porcelain) { throw 'Dirty worktree' }
+              git log -1 --format="%H %T"
+              foreach ($file in $files) { if (!(Test-Path -LiteralPath $file)) { throw 'Missing test' } }
+              git ls-files --eol -- @files
+            } finally { Pop-Location }
+          }
+          Copy-Item .github/panel-pair.mjs "$env:RUNNER_TEMP/panel-pair.mjs"
       - uses: pnpm/setup@v2
         with:
           install: false
       - uses: actions/setup-node@v6
         with:
-          node-version-file: package.json
+          node-version: '24.24.0'
       - uses: oven-sh/setup-bun@v2
         with:
           bun-version-file: config/.bun-version
-      - name: Install pinned dependencies
-        id: install
+      - name: Verify toolchain
+        id: ready
         run: |
-          node -p "require('node:os').tmpdir()"
-          git ls-files --eol src/renderer/src/i18n/locales/en.json
-          node --version
-          pnpm --version
-          bun --version
-          pnpm install --frozen-lockfile
-      - name: Original baseline files only
-        if: matrix.label != 'feature-exit'
-        run: |
-          $files = @('src/main/runtime/terminal/recovery/terminal-usage-limit-spent-host.test.ts')
-          if ('${{ matrix.label }}' -eq 'af-base') {
-            $files += 'src/main/telemetry/client-opt-out-during-sdk-load.test.ts'
-          }
-          git ls-files --stage -- @files
-          foreach ($file in $files) { if (!(Test-Path -LiteralPath $file)) { throw "Missing $file" } }
-          git diff --exit-code HEAD --
-          if ($LASTEXITCODE) { throw 'Unexpected tracked change' }
-          pnpm test @files --maxWorkers=2
-          $code = $LASTEXITCODE
-          Write-Host "Original baseline $env:SHA exit=$code"
-          exit $code
-      - name: Single hidden Electron exit diagnostic
-        if: matrix.label == 'feature-exit'
-        env:
-          ORCA_E2E_SHUTDOWN_TIMING: '1'
-        run: |
-          pnpm run ensure:electron-runtime
-          if ($LASTEXITCODE) { throw 'Electron unavailable' }
-          git diff --exit-code HEAD --
-          if ($LASTEXITCODE) { throw 'Unexpected tracked change' }
-          Copy-Item "$env:RUNNER_TEMP/split-probe.txt" tests/e2e/split-probe.spec.ts
-          $timeline = Join-Path $env:RUNNER_TEMP 'split-timing.jsonl'
-          $code = 1
-          try {
-            pnpm exec playwright test --config tests/playwright.config.ts --project electron-headless --workers=1 --retries=0 tests/e2e/split-probe.spec.ts
-            $code = $LASTEXITCODE
-          } finally {
-            $record = @{ phase='playwright-exit'; utc=[DateTime]::UtcNow.ToString('o'); exitCode=$code } | ConvertTo-Json -Compress
-            Add-Content -LiteralPath $timeline -Value $record
-            Write-Host $record
-            Remove-Item -LiteralPath tests/e2e/split-probe.spec.ts
-          }
-          exit $code
+          if ((node -v) -ne 'v24.24.0' -or (pnpm -v) -ne '12.18.0' -or (bun -v) -ne '1.5.0') { throw 'Version drift' }
+          Write-Host "Verified fixed toolchain"
+      - name: Original five files
+        run: ./.github/panel-side.ps1 -Side base
+      - name: Candidate same five files
+        if: ${{ !cancelled() && steps.ready.outcome == 'success' }}
+        run: ./.github/panel-side.ps1 -Side head
+      - name: Compare case identities and symptoms
+        if: ${{ !cancelled() && steps.ready.outcome == 'success' }}
+        run: node .github/panel-pair.mjs compare-pair
       - uses: actions/upload-artifact@v4
-        if: always() && matrix.label == 'feature-exit'
+        if: always()
         with:
-          name: split-exit-evidence
+          name: panel-pair-${{ matrix.label }}
           path: |
-            ${{ runner.temp }}/split-timing.jsonl
-            ${{ runner.temp }}/panel-evidence/*.png
-          if-no-files-found: warn
+            ${{ runner.temp }}/PanelPairEvidence/base-cases.json
+            ${{ runner.temp }}/PanelPairEvidence/head-cases.json
+            ${{ runner.temp }}/PanelPairEvidence/base-status.json
+            ${{ runner.temp }}/PanelPairEvidence/head-status.json
+            ${{ runner.temp }}/PanelPairEvidence/comparison.json
+          if-no-files-found: error
           retention-days: 7
