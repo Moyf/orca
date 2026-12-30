@@ -22,7 +22,7 @@ jobs:
       - uses: actions/checkout@v6
         with:
           ref: fd25d39b5be6c568b1726220ad74970b417740be
-          fetch-depth: 2
+          fetch-depth: 3
           persist-credentials: false
       - name: Verify candidate identity and parents
         shell: bash
