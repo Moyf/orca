@@ -42,7 +42,7 @@ export function resolveWindowShortcutDispatch(
 
   // Hold and Auto need renderer keyup; consume only single-keydown toggles.
   if (action.type === 'dictationKeyDown') {
-    // No model still dispatches: the renderer's startDictation shows the setup toast.
+    // Off leaves the chord to the page: Ctrl+E is end-of-line in a terminal.
     if (!context.voice?.enabled || textInputOwnsComposition(input)) {
       return 'pass'
     }
@@ -58,7 +58,9 @@ export function resolveWindowShortcutDispatch(
   }
 
   if (
-    (action.type === 'toggleQuickCommandsMenu' || action.type === 'toggleQuickOpen') &&
+    (action.type === 'toggleQuickCommandsMenu' ||
+      action.type === 'toggleQuickOpen' ||
+      action.type === 'openNewWorkspace') &&
     isAutoRepeat
   ) {
     return 'consume'

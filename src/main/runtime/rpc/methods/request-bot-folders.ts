@@ -2,8 +2,8 @@ import type {
   BotFolderOperation,
   BotFolderReply,
   BotFolderResult
-} from '../../../../shared/bots/bot-folder-request'
-import { MAIN_WINDOW_KEY } from '../../../../shared/window-ownership/window-claims'
+} from '#shared/bots/bot-folder-request'
+import { MAIN_WINDOW_KEY } from '#shared/window-ownership/window-claims'
 import { getRuntimeDesktopSurface } from '../../construction/runtime-desktop-surface'
 
 export async function requestBotFolders(

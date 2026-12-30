@@ -94,10 +94,10 @@ writeFileSync(
   'type InvalidAlias = unknown; type ObjectAlias = object; export function consume(value: ObjectAlias): void {}\n'
 )
 let fixtureDiagnostics
-for (const [runtime, flags] of [
-  [process.execPath, []],
-  [bun, []],
-  [bun, ['--smol']]
+for (const { runtime, flags } of [
+  { runtime: process.execPath, flags: [] },
+  { runtime: bun, flags: [] },
+  { runtime: bun, flags: ['--smol'] }
 ]) {
   const result = await command(
     runtime,

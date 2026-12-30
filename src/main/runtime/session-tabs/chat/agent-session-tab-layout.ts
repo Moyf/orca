@@ -216,7 +216,7 @@ export function withChatTabChanges(
 
 export function chatTabId(sessionId: string): string {
   return (
-    getStructuredAgentSessionHost()?.getSessionTabId?.(sessionId) ??
+    getStructuredAgentSessionHost()?.tabs.getSessionTabId?.(sessionId) ??
     structuredAgentSessionTabId(sessionId)
   )
 }

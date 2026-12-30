@@ -7,8 +7,8 @@ import type {
   SessionOptionsCliUpdate,
   SessionOptionSelectChoice,
   SessionOptionValue
-} from '../../../../../../../shared/native-chat/input/native-chat-session-options'
-import { nativeChatSessionOptionActionLabel } from '../../../../../../../shared/native-chat/input/session-options/native-chat-session-option-labels'
+} from '#shared/native-chat/input/native-chat-session-options'
+import { nativeChatSessionOptionActionLabel } from '#shared/native-chat/input/session-options/native-chat-session-option-labels'
 import { sayNativeChatSessionOptionTranslated as say } from './native-chat-session-option-labels-text'
 import { NativeChatModelCombobox } from './NativeChatModelCombobox'
 import type { ReactNode } from 'react'

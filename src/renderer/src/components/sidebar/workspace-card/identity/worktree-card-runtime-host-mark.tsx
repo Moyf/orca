@@ -3,7 +3,7 @@ import React from 'react'
 import { Server, ServerOff } from 'lucide-react'
 
 import { LoadingSpinner } from '@/components/ui/LoadingSpinner'
-import type { HostMarkAppearance } from '../../../../../../shared/execution-host/appearance/host-mark-appearance'
+import type { HostMarkAppearance } from '#shared/execution-host/appearance/host-mark-appearance'
 import { HostMark } from '../../host-mark/HostMark'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { cn } from '@/lib/class-names'

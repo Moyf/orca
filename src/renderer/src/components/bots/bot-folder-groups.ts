@@ -4,8 +4,8 @@ import {
   normalizeBotSidebarGroupParents,
   removeBotSidebarGroup,
   type BotSidebarGroupParents
-} from '../../../../shared/bots/bot-sidebar-group-parents'
-import type { FolderLayout } from './bot-sidebar-folders'
+} from '#shared/bots/bot-sidebar-group-parents'
+import type { FolderLayout } from './folders/bot-sidebar-folders'
 
 export type GroupLinks = {
   migratedGroups?: true

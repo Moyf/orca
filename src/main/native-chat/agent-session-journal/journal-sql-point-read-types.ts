@@ -8,7 +8,7 @@ import type { CodexHistoryRead } from './provider-history/journal-domain-codex-h
 import type { ClaudeHistoryHead } from '../../claude/transcripts/claude-transcript-journal-rows'
 import type { readJournalDomainPiHistory } from './provider-history/journal-domain-pi-history'
 import type { JournalOutlineCache } from './outline/journal-domain-outline'
-import type { JournalBotAsk } from '../../../shared/bots/bot-ask-row'
+import type { JournalBotAsk } from '../../../shared/bots/needs-you/bot-ask-row'
 import type {
   JournalMailAttempt,
   JournalMailObservation
@@ -111,7 +111,7 @@ export type JournalSqlPointRead = {
     | { kind: 'status-indicators'; input: JournalStatusIndicatorRead }
     | { kind: 'status-state'; currentFence?: number | null }
     | { kind: 'terminal-usage-limit-status'; turnItemId: string }
-    | { kind: 'usage-limit-cut' }
+    | { kind: 'usage-limit-cut'; switchingFrom?: string }
     | { kind: 'usage-limit-sweep-cut' }
     | { kind: 'usage-limit-cut-bounded'; maxRows: number }
     | { kind: 'orca-stop-cut' }
@@ -120,6 +120,7 @@ export type JournalSqlPointRead = {
     | { kind: 'item'; itemId: string }
     | { kind: 'item-detail'; itemId: string }
     | { kind: 'item-launch-account'; itemId: string }
+    | { kind: 'handoff-carrier'; clientMessageId: string }
     | { kind: 'submission'; clientMessageId: string }
     | { kind: 'submission-body'; clientMessageId: string; family?: true }
     | { kind: 'acceptance'; clientMessageId: string }
@@ -191,6 +192,7 @@ export type JournalSqlPointReadResult =
   | { kind: 'item'; item: AgentJournalRenderItem | null }
   | { kind: 'item-detail'; item: AgentJournalRenderItem | null }
   | { kind: 'item-launch-account'; account: AgentSessionLaunchedAccount | undefined }
+  | { kind: 'handoff-carrier'; retained: boolean; submission?: AgentJournalSubmission }
   | { kind: 'submission'; submission: AgentJournalSubmission | undefined }
   | { kind: 'submission-body'; body: AgentJournalMessageItem | null }
   | { kind: 'acceptance'; receipt: AgentJournalAcceptanceReceipt | null }

@@ -60,6 +60,7 @@ export function buildWorkspaceCardFacts(card: WorktreeCardController): Workspace
       name: worktree.displayName,
       title: card.visibleCardTitle,
       kind: card.isFolder ? 'folder' : 'git',
+      isThread: card.isThread,
       path: worktree.path,
       branch: card.branch,
       identity: card.identityDisplay ?? null,
@@ -138,6 +139,8 @@ export function buildWorkspaceCardFacts(card: WorktreeCardController): Workspace
       affiliateList: card.affiliateListMode,
       deleteQuickAction: card.showDeleteQuickAction,
       compactLine: card.compactLine,
+      ...(card.threadRows ? { listsThreads: true } : {}),
+      ...(card.tab ? { tab: true } : {}),
       lineHostLabel:
         card.compactLine &&
         runtimeHost &&

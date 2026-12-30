@@ -2,7 +2,7 @@ import { useAppStoreKey } from '@/store/use-app-store-keys'
 import React, { useMemo } from 'react'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { useTranslate } from '@/i18n/use-translate'
-import type { WorkspaceLabel } from '../../../../../shared/workspace/labels/workspace-labels'
+import type { WorkspaceLabel } from '#shared/workspace/labels/workspace-labels'
 
 const MAX_VISIBLE_LABELS = 3
 const CAPSULE_CLASS =

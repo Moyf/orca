@@ -1,7 +1,7 @@
 import React from 'react'
 import { cn } from '@/lib/class-names'
-import { solidMarkColors } from '../../../../../shared/appearance/mark-color'
-import type { HostMarkAppearance } from '../../../../../shared/execution-host/appearance/host-mark-appearance'
+import { solidMarkColors } from '#shared/appearance/mark-color'
+import type { HostMarkAppearance } from '#shared/execution-host/appearance/host-mark-appearance'
 
 /**
  * A host's identity tile: its color with the monogram knocked out. Renders nothing when the host has

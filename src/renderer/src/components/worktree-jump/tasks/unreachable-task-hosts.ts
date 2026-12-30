@@ -1,4 +1,4 @@
-import { toRuntimeExecutionHostId } from '../../../../../shared/execution-host/execution-host'
+import { toRuntimeExecutionHostId } from '#shared/execution-host/execution-host'
 import { isRuntimeHostKnownUnreachable } from '../../../runtime/hosts/connections/runtime-host-connection-state'
 import type { WorktreeJumpPaletteStoreState } from '../state/use-worktree-jump-palette-store-state'
 

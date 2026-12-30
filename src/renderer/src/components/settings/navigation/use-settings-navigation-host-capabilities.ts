@@ -1,5 +1,5 @@
 import { isWebClientLocation } from '@/app-shell/platform/web-client-location'
-import type { RuntimeClientTarget } from '../../../../../shared/remote-runtime/host-catalog/runtime-client-target'
+import type { RuntimeClientTarget } from '#shared/remote-runtime/host-catalog/runtime-client-target'
 import { useMcpServersAvailable } from './use-mcp-servers-available'
 import { useSettingsNavigationWindowsHost } from './use-settings-navigation-windows-host'
 

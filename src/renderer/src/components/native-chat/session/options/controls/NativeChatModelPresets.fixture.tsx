@@ -1,7 +1,7 @@
 import { translate } from '@/i18n/i18n'
 import { defineFixture } from '../../../../../component-fixtures/component-fixture'
 import { NativeChatSessionOptionPickers } from './NativeChatSessionOptionPickers'
-import type { SessionOptionDescriptor } from '../../../../../../../shared/native-chat/input/native-chat-session-options'
+import type { SessionOptionDescriptor } from '#shared/native-chat/input/native-chat-session-options'
 
 declare global {
   var presetWrites: unknown[]

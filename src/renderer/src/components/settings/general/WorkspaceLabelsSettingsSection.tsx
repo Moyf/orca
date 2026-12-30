@@ -7,11 +7,11 @@ import { Input } from '@/components/ui/input'
 import { useTranslate } from '@/i18n/use-translate'
 import { useAppStore } from '@/store/index'
 import { NewWorkspaceLabelDialog } from '../../sidebar/workspace-labels/NewWorkspaceLabelDialog'
-import { REPO_COLORS } from '../../../../../shared/repository/appearance/repo-badge-color'
+import { REPO_COLORS } from '#shared/repository/appearance/repo-badge-color'
 import {
   validateWorkspaceLabelName,
   type WorkspaceLabel
-} from '../../../../../shared/workspace/labels/workspace-labels'
+} from '#shared/workspace/labels/workspace-labels'
 import { SettingsGroup } from '../section-layout/SettingsGroup'
 
 function LabelRow({ label }: { label: WorkspaceLabel }): React.JSX.Element {

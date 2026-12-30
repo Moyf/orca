@@ -1,7 +1,7 @@
 import { useAppStore } from '@/store'
-import { unfoldBotFolder } from './bot-folder-storage'
+import { unfoldBotFolder } from './folders/bot-folder-storage'
 import { recordCollapsedGroupChanges } from '@/store/slices/ui/collapsed-group-toggle'
-import { BOTS_GROUP_KEY } from '../../../../shared/sidebar-list/sections/group-keys'
+import { BOTS_GROUP_KEY } from '#shared/sidebar-list/sections/group-keys'
 
 function unfoldKeys(keys: readonly string[]): void {
   const { collapsedGroups, setCollapsedGroups } = useAppStore.getState()

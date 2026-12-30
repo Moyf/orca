@@ -2,7 +2,7 @@ import { codexMethodUnavailable } from './structured/catalog/codex-structured-ap
 import { isCodexAppServerRequestError } from './app-server/codex-app-server-request-error'
 import { join } from 'node:path'
 import type { StructuredAgentSessionConversationCopyInput } from '../native-chat/agent-session-wire/providers/structured-agent-session-conversation-copy-input'
-import { requireLegacyAgentSessionAccountHome } from '../../shared/agent-session/lifecycle/accounts/agent-session-account-home'
+import { requireLegacyAgentSessionAccountHome } from '#shared/agent-session/lifecycle/accounts/agent-session-account-home'
 import { resolveSessionFilePath } from '../native-chat/session-file-resolver'
 import { asRecord } from '../ai-vault/parsing/session-record-fields'
 import { codexForkModelOverrides } from './codex-fork-model-overrides'

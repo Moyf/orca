@@ -12,12 +12,12 @@ import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { cn } from '@/lib/class-names'
 import { useTranslate } from '@/i18n/use-translate'
-import { REPO_COLORS } from '../../../../../shared/repository/appearance/repo-badge-color'
+import { REPO_COLORS } from '#shared/repository/appearance/repo-badge-color'
 import {
   MAX_WORKSPACE_LABEL_NAME_LENGTH,
   validateWorkspaceLabelName,
   type WorkspaceLabel
-} from '../../../../../shared/workspace/labels/workspace-labels'
+} from '#shared/workspace/labels/workspace-labels'
 
 // Mounted only while open, so each open starts from an empty draft.
 export function NewWorkspaceLabelDialog({

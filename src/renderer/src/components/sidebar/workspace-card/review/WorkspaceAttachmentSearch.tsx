@@ -1,5 +1,5 @@
 import { useAppStoreKey } from '@/store/use-app-store-keys'
-import React, { useCallback, useId, useMemo, useState } from 'react'
+import React, { useCallback, useId, useMemo, useRef, useState } from 'react'
 import { ChevronDown, Loader2, Plus, X } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Command, CommandInput, CommandItem } from '@/components/ui/command'
@@ -11,10 +11,10 @@ import {
   DropdownMenuTrigger
 } from '@/components/ui/dropdown-menu'
 import { useTranslate } from '@/i18n/use-translate'
-import { isTaskIntegrationVisible } from '../../../../../../shared/work-items/task-providers'
+import { isTaskIntegrationVisible } from '#shared/work-items/task-providers'
 import { isScreenSubmitShortcut } from '@/lib/keyboard/screen-submit-shortcut'
 import type { WorkspaceAttachment } from '../../../../../../shared/worktree/types'
-import type { RowEntry } from '../../../new-workspace/name-field/smart-workspace-name-field-model'
+import type { RowEntry } from '@/lib/workspace/creation/smart-workspace-name-field-model'
 import type { SmartNameMode } from '../../../../../../shared/new-workspace/smart-workspace-source-results'
 import { useWorkItemSourceSearch } from '../../../new-workspace/source-search/use-work-item-source-search'
 import { SmartWorkspaceSourceTabs } from '../../../new-workspace/source-search/SmartWorkspaceSourceTabs'
@@ -26,12 +26,12 @@ import {
   parseWorkspaceAttachmentInput,
   workspaceAttachmentLabel,
   type AttachmentInputKind
-} from '../metadata/worktree-attachment-editing'
+} from '@/lib/workspace/references/worktree-attachment-editing'
 import {
   getWorkspaceAttachmentSourceContext,
   matchesWorkspaceAttachmentQuery,
   isWorkspaceAttachmentLinked
-} from './workspace-attachment-source-result'
+} from '@/lib/workspace/references/workspace-attachment-source-result'
 
 import type { WorkspaceAttachmentComposerProps } from './WorkspaceAttachmentComposer'
 import { WorkspaceAttachmentSourceStatus } from './WorkspaceAttachmentSourceStatus'
@@ -60,6 +60,7 @@ export function WorkspaceAttachmentSearch({
       (option.value !== 'linear-issue' || linearVisible)
   )
   const [selection, setSelection] = useState('')
+  const pickedKind = useRef(false)
   const inputId = useId()
   const contexts = useMemo(
     () => ({
@@ -328,11 +329,21 @@ export function WorkspaceAttachmentSearch({
                   <ChevronDown className="size-3" />
                 </Button>
               </DropdownMenuTrigger>
-              <DropdownMenuContent align="end">
+              <DropdownMenuContent
+                align="end"
+                onCloseAutoFocus={(event) => {
+                  if (pickedKind.current) {
+                    pickedKind.current = false
+                    event.preventDefault()
+                    props.inputRef.current?.focus({ preventScroll: true })
+                  }
+                }}
+              >
                 <DropdownMenuRadioGroup
                   value={kind}
                   onValueChange={(value) => {
                     if (isAttachmentInputKind(value)) {
+                      pickedKind.current = true
                       controller.setMode('smart')
                       onKindChange(value)
                     }

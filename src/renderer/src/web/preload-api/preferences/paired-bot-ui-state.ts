@@ -2,7 +2,7 @@ import type { PersistedUIState } from '../../../../../shared/orca-profiles/persi
 import {
   isPairingLocalCollapsedGroup,
   sharedCollapsedGroups
-} from '../../../../../shared/remote-runtime/pairing/pairing-local-ui-fields'
+} from '#shared/remote-runtime/pairing/pairing-local-ui-fields'
 
 type BotUiKey =
   | 'hideBotCreatedWorkspaces'

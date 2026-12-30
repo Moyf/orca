@@ -92,6 +92,8 @@ export type KeybindingActionId =
   | 'chat.modelPreset1'
   | 'chat.modelPreset2'
   | 'chat.modelPreset3'
+  | 'chat.increaseEffort'
+  | 'chat.decreaseEffort'
   | 'browser.back'
   | 'browser.forward'
   | 'browser.reload'
@@ -188,7 +190,8 @@ export type KeybindingDefinition = {
   scope: KeybindingScope
   searchKeywords: readonly string[]
   defaultBindings: PlatformBindings
-  allowInTerminal?: boolean
+  // 'non-default-chords': under Terminal first, only chords the user chose run.
+  allowInTerminal?: boolean | 'non-default-chords'
   // Leaving it out means a focused text field keeps every key.
   allowInTextField?: 'non-default-chords'
   // The chat prompt mirrors the terminal, so it yields even the default chords.
@@ -253,4 +256,6 @@ export type FindKeybindingConflictOptions = {
   relevantActionIds?: Iterable<KeybindingActionId>
   /** Include native interception for Settings writes, diagnostics and inherited defaults; saved overrides use scope-only checks. */
   includeMainProcessInterception?: boolean
+  /** Settings and save checks only; the inherited-defaults resolver must not drop tab chords for it. */
+  includeWorkspaceCapture?: boolean
 }

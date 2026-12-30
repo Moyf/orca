@@ -1,8 +1,8 @@
 import { toast } from 'sonner'
 import { translate } from '@/i18n/i18n'
 import { appStoreActions } from '@/store/actions'
-import { botWorkerLineRowKey } from '../../../../shared/sidebar-list/sidebar-reveal-target'
-import type { BotsRevealRequest } from './bots-sidebar-reveal-context'
+import { botWorkerLineRowKey } from '#shared/sidebar-list/sidebar-reveal-target'
+import type { BotsRevealRequest } from './sidebar/bots-sidebar-reveal-context'
 
 export function finishBotsRevealRename(
   finished: BotsRevealRequest,

@@ -3,10 +3,15 @@ import type {
   BotFolderOperation,
   BotFolderResult,
   BotFolderRequest
-} from '../../../../shared/bots/bot-folder-request'
-import { canParent, deleteBotFolder, moveToFolder, type FolderLayout } from './bot-sidebar-folders'
+} from '#shared/bots/bot-folder-request'
+import {
+  canParent,
+  deleteBotFolder,
+  moveToFolder,
+  type FolderLayout
+} from './folders/bot-sidebar-folders'
 import { forgetGroup, placeGroup } from './bot-folder-groups'
-import { transactFolders } from './bot-folder-storage'
+import { transactFolders } from './folders/bot-folder-storage'
 import { importFolders } from './import-af-bot-folders'
 
 function snapshot(layout: FolderLayout): BotFolderResult['botSidebarFolders'] {

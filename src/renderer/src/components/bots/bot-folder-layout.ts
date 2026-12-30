@@ -1,7 +1,7 @@
 import { readGroupLinks, type GroupLinks } from './bot-folder-groups'
 import { translate } from '@/i18n/i18n'
-import { sanitizeRepoIcon, type RepoIcon } from '../../../../shared/repository/appearance/repo-icon'
-import { normalizeRepoBadgeColor } from '../../../../shared/repository/appearance/repo-badge-color'
+import { sanitizeRepoIcon, type RepoIcon } from '#shared/repository/appearance/repo-icon'
+import { normalizeRepoBadgeColor } from '#shared/repository/appearance/repo-badge-color'
 
 export type FolderIcon = string | Exclude<RepoIcon, { type: 'lucide' }>
 

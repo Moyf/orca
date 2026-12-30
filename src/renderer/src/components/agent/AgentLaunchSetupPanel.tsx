@@ -25,6 +25,7 @@ import {
   useAgentPickerSearch,
   type AgentLaunchSetupSearch
 } from './agent-picker-search-rows'
+import { CollapsePresence } from '@/components/ui/collapse'
 import { Command, CommandList, CommandGroup } from '@/components/ui/command'
 import { useTranslate } from '@/i18n/use-translate'
 import { isImeOwnedKeyboardEvent } from '@/lib/text-input/ime/ime-composition-keyboard-event'
@@ -79,6 +80,8 @@ export type AgentLaunchSetupPanelProps = {
   browsing?: boolean
   /** Rail tabs and search agent rows only browse; empty settled catalogs offer a default row. */
   browseOnTab?: boolean
+  /** Lists older models with the rest instead of folding them. */
+  flatModelList?: boolean
 }
 
 const unframed = (pane: ReactNode) => pane
@@ -136,7 +139,7 @@ export function AgentLaunchSetupPanel(props: AgentLaunchSetupPanelProps) {
           ? 'command'
           : 'none'
   const choiceList = useRef<HTMLDivElement>(null)
-  const flatModelList = isSwitcher && Boolean(props.browseOnTab)
+  const flatModelList = Boolean(props.flatModelList)
   const [legacyExpanded, toggleLegacy] = useLegacyModelsExpanded(
     !flatModelList && models.some((model) => model.id === currentModel && model.isLegacy)
   )
@@ -272,6 +275,7 @@ export function AgentLaunchSetupPanel(props: AgentLaunchSetupPanelProps) {
           ) : (
             <CommandList
               {...listScrollReveal}
+              animateHeight
               className="max-h-56 min-h-0 scroll-py-0"
               data-focus-behavior="page"
               aria-busy={props.optionWriteInFlight}
@@ -354,9 +358,12 @@ export function AgentLaunchSetupPanel(props: AgentLaunchSetupPanelProps) {
           )}
         </Command>
       )}
-      {catalogBannerOutsideList && (
-        <div className="shrink-0 border-t border-border">{catalogStatus}</div>
-      )}
+      <CollapsePresence
+        value={catalogBannerOutsideList ? catalogStatus : null}
+        className="shrink-0"
+      >
+        {(status) => <div className="border-t border-border">{status}</div>}
+      </CollapsePresence>
       <AgentLaunchSetupSelectFooter
         {...{ entry, draft, optionRows, currentModel, installed, searching, disabled }}
         {...{ density, onEdit: editDraft, optionWriteInFlight: props.optionWriteInFlight }}

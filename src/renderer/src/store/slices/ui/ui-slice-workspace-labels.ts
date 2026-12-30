@@ -3,8 +3,8 @@ import type { AppStoreSet, AppStoreGet } from '../../types'
 import {
   normalizeWorkspaceLabels,
   validateWorkspaceLabelName
-} from '../../../../../shared/workspace/labels/workspace-labels'
-import { createNonSecureContextUuid } from '../../../../../shared/identifiers/non-secure-context-uuid'
+} from '#shared/workspace/labels/workspace-labels'
+import { createNonSecureContextUuid } from '#shared/identifiers/non-secure-context-uuid'
 
 export function createWorkspaceLabelActions(
   set: AppStoreSet,

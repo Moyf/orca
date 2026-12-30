@@ -1,11 +1,11 @@
 import { describe, expect, it } from 'vitest'
-import type { BotGroup } from '../../../src/shared/bots/bot-group'
+import type { BotGroup } from '../../../src/shared/bots/groups/bot-group'
 import {
   EMPTY_BOT_SIDEBAR_FOLDER_STATE,
   getBotSidebarFolderGroupKey
 } from '../../../src/shared/bots/bot-sidebar-folders'
 import { getBotSidebarGroupFoldKey } from '../../../src/shared/bots/bot-sidebar-group-parents'
-import { DEFAULT_BOT_SIDEBAR_VIEW } from '../../../src/shared/bots/bot-sidebar-view'
+import { DEFAULT_BOT_SIDEBAR_VIEW } from '../../../src/shared/bots/sidebar/bot-sidebar-view'
 import {
   LOCAL_EXECUTION_HOST_ID,
   type ExecutionHostId

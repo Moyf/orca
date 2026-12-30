@@ -37,7 +37,7 @@ export function workerSurfaceFactory(
   onStartupPromptCarry: ((carried: boolean) => void) | undefined
 ): AgentLaunchSurfaceFactory {
   const recordSurfaceStage = (worktreeId: string): void => {
-    args.db.recordWorkerStage({
+    args.db.workerStages.recordWorkerStage({
       dispatchId: args.dispatchId,
       stage: 'terminal_creating',
       worktreeId,
@@ -47,7 +47,7 @@ export function workerSurfaceFactory(
   return {
     createStructuredSession: async ({ worktreeId }) => {
       recordSurfaceStage(worktreeId)
-      const dispatch = args.db.getDispatchContextById(args.dispatchId)
+      const dispatch = args.db.dispatches.getDispatchContextById(args.dispatchId)
       const session = await createStructuredWorkerSessionForWorktree({
         runtime: args.runtime,
         worktreeId,
@@ -56,7 +56,7 @@ export function workerSurfaceFactory(
         parentPermission: args.parentPermission,
         ...(args.launch.preferences ? { launchPreferences: args.launch.preferences } : {}),
         effects: args.effects,
-        person: workerTabPerson(args.runtime.bots.list(), dispatch, worktreeId)
+        person: workerTabPerson(args.runtime.parts.bots.records.list(), dispatch, worktreeId)
       })
       onStructuredSession(session)
       return {
@@ -73,7 +73,7 @@ export function workerSurfaceFactory(
         )
       }
       recordSurfaceStage(worktreeId)
-      const dispatch = args.db.getDispatchContextById(args.dispatchId)
+      const dispatch = args.db.dispatches.getDispatchContextById(args.dispatchId)
       const terminal = await createExistingWorktreeWorkerTerminal({
         runtime: args.runtime,
         worktreeId,
@@ -83,7 +83,7 @@ export function workerSurfaceFactory(
         ...(onStartupPromptCarry ? { onStartupPromptCarry } : {}),
         title: args.terminalTitle,
         effects: args.effects,
-        person: workerTabPerson(args.runtime.bots.list(), dispatch, worktreeId)
+        person: workerTabPerson(args.runtime.parts.bots.records.list(), dispatch, worktreeId)
       })
       onTerminalCreation(terminal)
       return {

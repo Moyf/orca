@@ -1,14 +1,14 @@
 import {
   canonicalAgentSessionDigest,
   agentSessionLedgerRefusal
-} from '../../../../shared/agent-session/lifecycle/operations/agent-session-mutation-envelope'
-import { parseAgentSessionOperationTimestamp } from '../../../../shared/agent-session/lifecycle/operations/agent-session-host-authority'
+} from '#shared/agent-session/lifecycle/operations/agent-session-mutation-envelope'
+import { parseAgentSessionOperationTimestamp } from '#shared/agent-session/lifecycle/operations/agent-session-host-authority'
 import {
   AgentSessionRefusalError,
   isAgentSessionRefusalError,
   agentSessionRefusalFromReference,
   readAgentSessionRefusalReference
-} from '../../../../shared/agent-session/failures/agent-session-wire-refusals'
+} from '#shared/agent-session/failures/agent-session-wire-refusals'
 import {
   AgentConversationCopyError,
   agentConversationCopyRefusal

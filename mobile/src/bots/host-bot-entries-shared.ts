@@ -9,10 +9,13 @@ import {
 } from '../../../src/shared/execution-host/execution-host'
 import type { MobileLineageStores } from '../worktree/agent-lineage/mobile-workspace-lineage'
 import type { HostBotListing } from './host-bot-listing'
-import type { BotChatFold } from '../../../src/shared/bots/bot-chat-tree'
+import type { BotChatFold } from '../../../src/shared/bots/chat-tree/bot-chat-tree'
 import type { HostBotChatTrees } from './chat-tree/bot-chat-tree-reads'
-import { botStatusNeedsAttention } from '../../../src/shared/bots/bot-collapsed-preview'
-import { botPurposeSnippet, type BotSearchRange } from '../../../src/shared/bots/bot-sidebar-search'
+import { botStatusNeedsAttention } from '../../../src/shared/bots/sidebar/bot-collapsed-preview'
+import {
+  botPurposeSnippet,
+  type BotSearchRange
+} from '../../../src/shared/bots/sidebar/bot-sidebar-search'
 import {
   type ComposedSearchQuery,
   includesComposedSearchText

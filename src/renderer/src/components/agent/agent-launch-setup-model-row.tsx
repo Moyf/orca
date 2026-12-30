@@ -1,7 +1,7 @@
 import { AgentPickerFavoriteModelRow } from './AgentPickerFavoriteModelRow'
 import type { agentLaunchSetupModelRows } from './agent-launch-setup-option-rows'
 import type { HarnessPickerFavorites } from '../native-chat/session/options/controls/use-harness-picker-favorites'
-import type { AgentPickerEdit } from '../../../../shared/agent-launch/picker/agent-launch-picker-edits'
+import type { AgentPickerEdit } from '#shared/agent-launch/picker/agent-launch-picker-edits'
 
 type SetupModelRows = ReturnType<typeof agentLaunchSetupModelRows>
 

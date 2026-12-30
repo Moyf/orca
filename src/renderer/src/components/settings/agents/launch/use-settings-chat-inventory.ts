@@ -10,9 +10,9 @@ import {
   resolveChatProgramContext
 } from '@/lib/agent-session/launch/inventory/host-chat-program'
 import type { ProspectiveWorkspace } from '@/lib/agent-session/launch/routing/agent-launch-route-input'
-import type { TuiAgent } from '../../../../../../shared/agent-launch/catalog/tui-agent'
-import { chatProgramInstalled } from '../../../../../../shared/agent-launch/picker/agent-launch-picker-rows'
-import { STRUCTURED_AGENT_SESSION_REGISTERED_AGENTS_RUNTIME_CAPABILITY as CATALOG } from '../../../../../../shared/agent-session/capabilities/structured-agent-session-surface-capabilities'
+import type { TuiAgent } from '#shared/agent-launch/catalog/tui-agent'
+import { chatProgramInstalled } from '#shared/agent-launch/picker/agent-launch-picker-rows'
+import { STRUCTURED_AGENT_SESSION_REGISTERED_AGENTS_RUNTIME_CAPABILITY as CATALOG } from '#shared/agent-session/capabilities/structured-agent-session-surface-capabilities'
 
 export function useSettingsChatInventory(
   workspace: ProspectiveWorkspace,

@@ -1,7 +1,7 @@
 import { expect, it } from 'vitest'
-import { CalendarUpdateParams } from '../../shared/rpc-contract/google-write-params'
+import { CalendarUpdateParams } from '#shared/rpc-contract/google-write-params'
 import type { GoogleApi, GoogleWrite } from './google-api-client'
-import { updateCalendarEvent } from './google-calendar-write'
+import { updateCalendarEvent } from './calendar/google-calendar-write'
 
 // A stored event that starts at 10:00 and ends at `end`, and the writes an update sends for it.
 function storedEvent(end = '2026-12-04T11:00:00Z') {

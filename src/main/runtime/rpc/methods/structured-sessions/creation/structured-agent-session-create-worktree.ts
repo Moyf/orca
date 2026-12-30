@@ -1,10 +1,11 @@
+import type { ChatTabPlacement } from '../../../../session-tabs/chat/agent-session-tab-layout'
 import type {
   AgentSessionAttachResult,
   AgentSessionMutationEnvelope,
   AgentSessionMutationResult
-} from '../../../../../../shared/agent-session/agent-session-wire'
-import type { StructuredAgentSessionFirstMessage } from '../../../../../../shared/agent-session/lifecycle/operations/structured-agent-session-create'
-import type { StructuredAgentId } from '../../../../../../shared/agent-session/lifecycle/provider-handles/agent-session-provider-handle'
+} from '#shared/agent-session/agent-session-wire'
+import type { StructuredAgentSessionFirstMessage } from '#shared/agent-session/lifecycle/operations/structured-agent-session-create'
+import type { StructuredAgentId } from '#shared/agent-session/lifecycle/provider-handles/agent-session-provider-handle'
 import type { StructuredAgentSessionHost } from '../../../../../native-chat/agent-session-wire/host/structured-agent-session-host'
 import type { StructuredAgentSessionCaller } from '../../../../../native-chat/agent-session-wire/host/structured-agent-session-host-types'
 import type { OrcaRuntimeService } from '../../../../orca-runtime'
@@ -29,6 +30,7 @@ export async function createStructuredAgentSessionForWorktree(args: {
   optionsMode?: 'replace-model-selection'
   options?: Readonly<Record<string, string>>
   tabId?: string
+  tabPlacement?: ChatTabPlacement
   /** Create without starting the agent; its first message starts it. */
   atRest?: true
   /** Whom the chat's tab is for, decided by the creator (`commitStructuredAgentSessionCreate`). */

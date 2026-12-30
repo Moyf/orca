@@ -3,7 +3,7 @@ import { mkdtempSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, expect, it, vi } from 'vitest'
-import { removeTree } from '../../../../shared/file-write/windows-transient-lock-removal'
+import { removeTree } from '#shared/file-write/windows-transient-lock-removal'
 import { ORCHESTRATION_PERSON_APPROVALS_CLIENT_CAPABILITY } from '../../../../shared/orchestration/orchestration-runtime-capabilities'
 import { Store } from '../../../persistence/loading-store/store'
 import {
@@ -94,7 +94,11 @@ it('enforces person-only atomic orca.yaml hook trust mutations and blocks non-pe
   ).resolves.toMatchObject({ ok: false, error: { code: 'invalid_argument' } })
 
   expect(
-    resolveUnattendedSetupLaunch(repoA, undefined, readUnattendedSetupTrustContext(runtime))
+    resolveUnattendedSetupLaunch(
+      repoA,
+      undefined,
+      readUnattendedSetupTrustContext(runtime.parts.commands, runtime.parts.catalog)
+    )
   ).toEqual({ decision: 'skip', skippedUnapprovedSharedHooks: true })
 
   // Unsafe record keys are rejected at schema validation.
@@ -136,10 +140,18 @@ it('enforces person-only atomic orca.yaml hook trust mutations and blocks non-pe
   ).resolves.toMatchObject({ ok: true })
 
   expect(
-    resolveUnattendedSetupLaunch(repoA, undefined, readUnattendedSetupTrustContext(runtime))
+    resolveUnattendedSetupLaunch(
+      repoA,
+      undefined,
+      readUnattendedSetupTrustContext(runtime.parts.commands, runtime.parts.catalog)
+    )
   ).toEqual({ decision: 'run' })
   expect(
-    resolveUnattendedSetupLaunch(repoB, undefined, readUnattendedSetupTrustContext(runtime))
+    resolveUnattendedSetupLaunch(
+      repoB,
+      undefined,
+      readUnattendedSetupTrustContext(runtime.parts.commands, runtime.parts.catalog)
+    )
   ).toEqual({ decision: 'run', approvedSetupHashes: ['abc123'] })
 
   // Clearing repoA preserves repoB's approval.
@@ -156,9 +168,17 @@ it('enforces person-only atomic orca.yaml hook trust mutations and blocks non-pe
   ).resolves.toMatchObject({ ok: true })
 
   expect(
-    resolveUnattendedSetupLaunch(repoA, undefined, readUnattendedSetupTrustContext(runtime))
+    resolveUnattendedSetupLaunch(
+      repoA,
+      undefined,
+      readUnattendedSetupTrustContext(runtime.parts.commands, runtime.parts.catalog)
+    )
   ).toEqual({ decision: 'skip', skippedUnapprovedSharedHooks: true })
   expect(
-    resolveUnattendedSetupLaunch(repoB, undefined, readUnattendedSetupTrustContext(runtime))
+    resolveUnattendedSetupLaunch(
+      repoB,
+      undefined,
+      readUnattendedSetupTrustContext(runtime.parts.commands, runtime.parts.catalog)
+    )
   ).toEqual({ decision: 'run', approvedSetupHashes: ['abc123'] })
 })

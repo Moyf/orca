@@ -1,4 +1,4 @@
-import { botStatusNeedsAttention } from '../../../src/shared/bots/bot-collapsed-preview'
+import { botStatusNeedsAttention } from '../../../src/shared/bots/sidebar/bot-collapsed-preview'
 import {
   getBotSidebarFolderPathIds,
   type BotSidebarFolderState

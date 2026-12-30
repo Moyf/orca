@@ -20,6 +20,7 @@ import { WorktreeContextMenuOverlays } from './WorktreeContextMenuOverlays'
 import { WorktreeNotificationMuteMenuItem } from './WorktreeNotificationMuteMenuItem'
 import { WorktreeWindowMenuItems } from './WorktreeWindowMenuItems'
 import { WorktreeBatchWindowMenuItems } from './WorktreeBatchWindowMenuItems'
+import { isThreadHomeWorktree } from '#shared/folder-workspaces/thread-home-worktree'
 import type { WorkspaceWindowClaim } from '../../../../../../shared/window-ownership/window-claims'
 import type { WindowMoveDestinationsResult } from '../../../../../../shared/window-ownership/window-ownership-contracts'
 import {
@@ -96,22 +97,28 @@ export function WorktreeContextMenuPopup({
     sleepableWorktrees,
     subtreeSleepableWorktrees,
     suppressOpeningPointerEvent,
+    threadDeleteCount,
     worktree,
     workspaceLabels,
     workspaceStatuses
   } = model
   const t = useTranslate()
   const markerMenu = windowMarker && !isMultiContext
+  // Closing its threads takes a "No project" card away, so it is not pinned or filed.
+  const isThreadHome = !isMultiContext && isThreadHomeWorktree(worktree)
+  // The folder that older threads share holds several of them, so only a thread of its own is deleted.
+  const deletable = !isThreadHome || threadDeleteCount > 0
   useWorktreeContextMenuDeleteShortcut({
     enabled:
       menuOpen &&
       !openedFromAgentRow &&
       !markerMenu &&
+      deletable &&
       !contextDeletePending &&
       shouldShowWorktreeContextMenuDeleteShortcut({
         isMultiContext,
         worktree,
-        batchDeleteCount: batchDeleteWorktrees.length
+        batchDeleteCount: batchDeleteWorktrees.length + threadDeleteCount
       }),
     onDelete: handleDelete
   })
@@ -135,7 +142,6 @@ export function WorktreeContextMenuPopup({
           agentRow={agentRow}
           worktreeId={worktree.id}
           openedFromKeyboard={openedFromKeyboard}
-          onClose={() => onMenuOpenChange(false)}
           className={cn('min-w-52', contentClassName)}
           sideOffset={0}
           align="start"
@@ -200,7 +206,7 @@ export function WorktreeContextMenuPopup({
               )}
               {!openedFromAgentRow && (
                 <>
-                  <WorktreeContextMenuDeleteItems model={model} />
+                  {deletable ? <WorktreeContextMenuDeleteItems model={model} /> : null}
                   <DropdownMenuSeparator />
                 </>
               )}
@@ -210,32 +216,38 @@ export function WorktreeContextMenuPopup({
                     <Pencil className="size-3.5" />
                     {t('auto.components.sidebar.WorktreeContextMenu.editDetails', 'Edit Details…')}
                   </DropdownMenuItem>
-                  <DropdownMenuItem onSelect={handleTogglePin} disabled={isDeleting}>
-                    {worktree.isPinned ? (
-                      <PinOff className="size-3.5" />
-                    ) : (
-                      <Pin className="size-3.5" />
-                    )}
-                    {worktree.isPinned
-                      ? t('auto.components.sidebar.WorktreeContextMenu.697d0f6e1b', 'Unpin')
-                      : t('auto.components.sidebar.WorktreeContextMenu.3baa7d6507', 'Pin')}
-                  </DropdownMenuItem>
+                  {isThreadHome ? null : (
+                    <DropdownMenuItem onSelect={handleTogglePin} disabled={isDeleting}>
+                      {worktree.isPinned ? (
+                        <PinOff className="size-3.5" />
+                      ) : (
+                        <Pin className="size-3.5" />
+                      )}
+                      {worktree.isPinned
+                        ? t('auto.components.sidebar.WorktreeContextMenu.697d0f6e1b', 'Unpin')
+                        : t('auto.components.sidebar.WorktreeContextMenu.3baa7d6507', 'Pin')}
+                    </DropdownMenuItem>
+                  )}
                 </>
               )}
-              <WorktreeLabelMenuItems
-                labels={workspaceLabels}
-                checkedLabelIds={checkedLabelIds}
-                disabled={deletingContext}
-                onToggle={handleToggleWorkspaceLabel}
-                onNewLabel={handleNewWorkspaceLabel}
-              />
-              <WorktreeStatusMenuItems
-                contextWorkspaceStatus={contextWorkspaceStatus}
-                deletingContext={deletingContext}
-                isMultiContext={isMultiContext}
-                onAssignWorkspaceStatus={handleAssignWorkspaceStatus}
-                workspaceStatuses={workspaceStatuses}
-              />
+              {isThreadHome ? null : (
+                <>
+                  <WorktreeLabelMenuItems
+                    labels={workspaceLabels}
+                    checkedLabelIds={checkedLabelIds}
+                    disabled={deletingContext}
+                    onToggle={handleToggleWorkspaceLabel}
+                    onNewLabel={handleNewWorkspaceLabel}
+                  />
+                  <WorktreeStatusMenuItems
+                    contextWorkspaceStatus={contextWorkspaceStatus}
+                    deletingContext={deletingContext}
+                    isMultiContext={isMultiContext}
+                    onAssignWorkspaceStatus={handleAssignWorkspaceStatus}
+                    workspaceStatuses={workspaceStatuses}
+                  />
+                </>
+              )}
               {isMultiContext && (
                 <WorktreeBatchWindowMenuItems
                   worktrees={activeContextWorktrees}

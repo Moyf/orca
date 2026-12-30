@@ -8,11 +8,11 @@ import {
   ContextMenuSubTrigger
 } from '@/components/ui/context-menu'
 import { useTranslate } from '@/i18n/use-translate'
-import type { BotGroup } from '../../../../shared/bots/bot-group'
-import { getBotSidebarGroupPath } from '../../../../shared/bots/bot-sidebar-group-parents'
-import { botSidebarEntryKey } from './bot-sidebar-entry-keys'
-import { FolderMenuContext } from './BotFolderMenu'
-import { moveBotGroupInSidebar } from './bot-folder-storage'
+import type { BotGroup } from '#shared/bots/groups/bot-group'
+import { getBotSidebarGroupPath } from '#shared/bots/bot-sidebar-group-parents'
+import { botSidebarEntryKey } from './hosts/bot-sidebar-entry-keys'
+import { FolderMenuContext } from './folders/BotFolderMenu'
+import { moveBotGroupInSidebar } from './folders/bot-folder-storage'
 import { groupPath } from './bot-folder-groups'
 
 function BotGroupHierarchyMenu({

@@ -1,8 +1,8 @@
 import {
   normalizeBotSidebarGroupParents,
   BOT_SIDEBAR_GROUP_FOLD_PREFIX
-} from '../../../../shared/bots/bot-sidebar-group-parents'
-import { readFolderLayout, type BotFolder, type FolderLayout } from './bot-sidebar-folders'
+} from '#shared/bots/bot-sidebar-group-parents'
+import { readFolderLayout, type BotFolder, type FolderLayout } from './folders/bot-sidebar-folders'
 
 function importDirectories(
   layout: FolderLayout,

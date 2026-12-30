@@ -70,7 +70,11 @@ import { useSettingsChatInventory } from './use-settings-chat-inventory'
 import { ResetUndoSessionContext, useResetUndoSession } from '@/lib/notifications/reset-undo'
 
 export type AgentPermissionsRenderer = (props: AgentPermissionsSettingProps) => React.ReactNode
-
+export type AgentCatalogSlots = {
+  installedExtraCount?: number
+  installedAction?: React.ReactNode
+  installedFooter?: React.ReactNode
+}
 export function AgentLaunchSettingsCatalog({
   settings,
   mutate,
@@ -82,6 +86,7 @@ export function AgentLaunchSettingsCatalog({
   choicesSupported = true,
   nativeChatPermissionsSupported = false,
   chatOwnSupported = false,
+  catalogSlots,
   local
 }: {
   settings: AgentLaunchSettings
@@ -94,6 +99,7 @@ export function AgentLaunchSettingsCatalog({
   choicesSupported?: boolean
   nativeChatPermissionsSupported?: boolean
   chatOwnSupported?: boolean
+  catalogSlots?: AgentCatalogSlots
   local?: {
     settings: GlobalSettings
     saveEnvironment: (agent: TuiAgent, value: Record<string, string>) => Promise<void>
@@ -381,6 +387,7 @@ export function AgentLaunchSettingsCatalog({
             ? (agents, enabled) => mutate({ type: 'bulk-availability', agents, enabled })
             : undefined
         }
+        {...catalogSlots}
       />
     </ResetUndoSessionContext>
   )

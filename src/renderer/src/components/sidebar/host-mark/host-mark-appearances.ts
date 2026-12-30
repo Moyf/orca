@@ -7,14 +7,14 @@ import {
   toRuntimeExecutionHostId,
   toSshExecutionHostId,
   type ExecutionHostId
-} from '../../../../../shared/execution-host/execution-host'
+} from '#shared/execution-host/execution-host'
 import {
   resolveHostMarkAppearances,
   type HostMarkAppearance,
   type HostMarkInput,
   type HostMarkOverrides
-} from '../../../../../shared/execution-host/appearance/host-mark-appearance'
-import { getHostDisplayLabelOverrides } from '../../../../../shared/execution-host/host-setting-overrides'
+} from '#shared/execution-host/appearance/host-mark-appearance'
+import { getHostDisplayLabelOverrides } from '#shared/execution-host/host-setting-overrides'
 
 type HostMarkState = Pick<
   AppState,

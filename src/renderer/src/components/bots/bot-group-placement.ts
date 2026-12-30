@@ -1,8 +1,8 @@
 import { translate } from '@/i18n/i18n'
 import { toast } from 'sonner'
-import type { BotGroup } from '../../../../shared/bots/bot-group'
+import type { BotGroup } from '#shared/bots/groups/bot-group'
 import { openBotGroup } from '@/lib/bot-group-catalog'
-import { botErrorText } from './bot-presentation'
+import { botErrorText } from './core/bot-presentation'
 
 export type CreatedSubgroupPlacement = {
   parentName: string

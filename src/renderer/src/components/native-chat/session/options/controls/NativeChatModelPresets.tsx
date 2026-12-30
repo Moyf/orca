@@ -4,11 +4,11 @@ import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { useTranslate } from '@/i18n/use-translate'
 import { toast } from 'sonner'
-import { sessionModelSpeed } from '../../../../../../../shared/native-chat/input/native-chat-session-options'
+import { sessionModelSpeed } from '#shared/native-chat/input/native-chat-session-options'
 import type {
   SessionOptionDescriptor,
   SessionOptionSelectChoice
-} from '../../../../../../../shared/native-chat/input/native-chat-session-options'
+} from '#shared/native-chat/input/native-chat-session-options'
 import {
   presetSpeedLabel,
   type NativeChatModelFavorite,

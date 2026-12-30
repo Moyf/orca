@@ -268,33 +268,6 @@ export function reorderBotSidebarFolders(
   })
 }
 
-export function renameBotSidebarFolder(
-  folders: BotSidebarFolders,
-  folderId: string,
-  name: string
-): BotSidebarFolder[] {
-  const trimmed = name.trim()
-  if (trimmed === '') {
-    return [...folders]
-  }
-  return folders.map((folder) => (folder.id === folderId ? { ...folder, name: trimmed } : folder))
-}
-
-/** Adds a folder, ignoring an empty name or a parent that does not exist. */
-export function addBotSidebarFolder(
-  folders: BotSidebarFolders,
-  folder: BotSidebarFolder
-): BotSidebarFolder[] {
-  const name = folder.name.trim()
-  if (name === '' || folder.id === '' || folders.some((candidate) => candidate.id === folder.id)) {
-    return [...folders]
-  }
-  if (folder.parentId !== null && !folders.some((candidate) => candidate.id === folder.parentId)) {
-    return [...folders]
-  }
-  return [...folders, { ...folder, name }]
-}
-
 export function withBotSidebarFolderPlacement(
   placements: BotSidebarFolderPlacements,
   entryKey: string,

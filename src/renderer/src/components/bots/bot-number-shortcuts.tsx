@@ -1,13 +1,13 @@
 import { useAppStoreKey } from '@/store/use-app-store-keys'
 import { useLayoutEffect } from 'react'
-import type { Bot } from '../../../../shared/bot-types'
-import type { BotSidebarSelectionEntry } from './use-bot-sidebar-selection'
-import { useBotWindowScopedLists } from './bot-window-scope'
+import type { Bot } from '#shared/bot-types'
+import type { BotSidebarSelectionEntry } from './sidebar/ordering/use-bot-sidebar-selection'
+import { useBotWindowScopedLists } from './hosts/bot-window-scope'
 import { useBotHomeWorkspaces } from '@/lib/bot-catalog'
-import { useBotSidebarList } from './use-bot-sidebar-list'
-import { getHostKeyedBotSidebarEntries } from './bot-sidebar-entry-keys'
-import { BOTS_GROUP_KEY } from '../../../../shared/sidebar-list/sections/group-keys'
-import { openBotFromSidebar } from './BotRow'
+import { useBotSidebarList } from './sidebar/use-bot-sidebar-list'
+import { getHostKeyedBotSidebarEntries } from './hosts/bot-sidebar-entry-keys'
+import { BOTS_GROUP_KEY } from '#shared/sidebar-list/sections/group-keys'
+import { openBotFromSidebar } from './sidebar/rows/BotRow'
 
 let visibleBots: readonly Bot[] = []
 let searchBots: readonly Bot[] | null = null

@@ -10,7 +10,7 @@ import {
   clampWorkspaceBoardColumnWidth,
   clampWorkspaceBoardOpacity
 } from '../../../shared/workspace/status/workspace-statuses'
-import { normalizeWorkspaceLabels } from '../../../shared/workspace/labels/workspace-labels'
+import { normalizeWorkspaceLabels } from '#shared/workspace/labels/workspace-labels'
 import { normalizeUsagePercentageDisplay } from '../../../shared/agent-usage/display/usage-percentage-display'
 import { DEFAULT_ON_STATUS_BAR_FLAGS } from '../../../shared/status-bar/status-bar-defaults'
 import { normalizeStatusBarUsageMode } from '../../../shared/status-bar/status-bar-usage-mode'
@@ -179,6 +179,9 @@ export function updatePersistedUI(
           ? sanitizedUpdates.sidebarThreadsHeight
           : operations.state.ui?.sidebarThreadsHeight
       ) ?? undefined,
+    sidebarThreadsSizedWithoutProjects:
+      (sanitizedUpdates.sidebarThreadsSizedWithoutProjects ??
+        operations.state.ui?.sidebarThreadsSizedWithoutProjects) === true,
     sidebarProjectsFirst:
       (sanitizedUpdates.sidebarProjectsFirst ?? operations.state.ui?.sidebarProjectsFirst) === true,
     sidebarThreadsPosition: normalizeSidebarThreadsPosition(

@@ -2,7 +2,7 @@ import React, { useCallback, useMemo, useState } from 'react'
 
 import { DEFAULT_AGENT_ACTIVITY_DISPLAY_MODE } from '../../../../../../shared/agent-status/presentation/agent-activity-display-mode'
 import { getWorktreeCardDetails } from '../../../../../../shared/worktree/row-display/card-properties'
-import { isTaskIntegrationVisible } from '../../../../../../shared/work-items/task-providers'
+import { isTaskIntegrationVisible } from '#shared/work-items/task-providers'
 import { workspacePortScanKeyForTarget } from '@/lib/workspace-ports/workspace-port-scan-requests'
 import {
   getWorkspacePortsByWorktreeId,
@@ -29,6 +29,7 @@ function selectWorktreeCardSettings(settings: GlobalSettings | null) {
   return {
     jiraIntegrationVisible: settings.jiraIntegrationVisible,
     linearIntegrationVisible: settings.linearIntegrationVisible,
+    experimentalUnifiedSidebar: settings.experimentalUnifiedSidebar,
     hostSettingOverrides: settings.hostSettingOverrides,
     compactWorktreeCards: settings.compactWorktreeCards,
     worktreeCardDetailsRow: settings.worktreeCardDetailsRow,

@@ -4,7 +4,7 @@ import { useTranslate } from '@/i18n/use-translate'
 import type {
   SessionOptionDescriptor,
   SessionOptionSelectChoice
-} from '../../../../../../../shared/native-chat/input/native-chat-session-options'
+} from '#shared/native-chat/input/native-chat-session-options'
 import { NativeChatModelPresets } from './NativeChatModelPresets'
 import {
   type NativeChatModelFavorite,

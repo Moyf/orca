@@ -1,5 +1,5 @@
 import type { PersistedUIState } from '../../../../shared/orca-profiles/persisted-ui-state-types'
-import { isPairingLocalCollapsedGroup } from '../../../../shared/remote-runtime/pairing/pairing-local-ui-fields'
+import { isPairingLocalCollapsedGroup } from '#shared/remote-runtime/pairing/pairing-local-ui-fields'
 import type {
   SetCollapsedRequest,
   SetCollapsedResult

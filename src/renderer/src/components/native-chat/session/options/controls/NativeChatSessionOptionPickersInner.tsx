@@ -1,6 +1,6 @@
 import { memo, useEffect } from 'react'
 import { useUiLanguageRevision } from '@/i18n/use-ui-language-revision'
-import { sortNativeChatSessionOptions } from '../../../../../../../shared/native-chat/input/session-options/native-chat-session-option-snapshot'
+import { sortNativeChatSessionOptions } from '#shared/native-chat/input/session-options/native-chat-session-option-snapshot'
 import { applyNativeChatModelPreset } from './native-chat-model-presets'
 import { runSessionOptionSurfaceCall } from './native-chat-session-option-surface-call'
 import { type PendingPick, withPendingValue } from './NativeChatSessionOptionPickerTrigger'

@@ -8,7 +8,7 @@ import { SettingsSwitchRow } from '../../form-controls/SettingsFormControls'
 import { scrollSubsectionIntoView } from '../../navigation/settings-navigation-foundations'
 import { getSettingsTitleTargetId } from '../../section-layout/settings-target-highlight'
 import { revealInstalledAgentChoice } from '../surfaces/installed-agent-choice-reveal'
-import type { TuiAgent } from '../../../../../../shared/agent-launch/catalog/tui-agent'
+import type { TuiAgent } from '#shared/agent-launch/catalog/tui-agent'
 
 function AgentLists({ short = false }: { short?: boolean }): React.JSX.Element {
   const catalog = getAgentCatalog()

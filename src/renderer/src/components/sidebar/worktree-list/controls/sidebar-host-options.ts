@@ -35,10 +35,10 @@ import type {
 } from '../../../../../../shared/remote-runtime/host-status/runtime-host-status'
 import type { WslHostStatus } from '../../../../../../shared/remote-runtime/wsl-hosts/wsl-host-types'
 import { translate } from '@/i18n/i18n'
-import { getHostSidebarAppearance } from '../../../../../../shared/execution-host/appearance/host-sidebar-appearance'
+import { getHostSidebarAppearance } from '#shared/execution-host/appearance/host-sidebar-appearance'
 import type { Translate } from '@/i18n/use-translate'
 import { sshConnectFailureText } from '@/ssh/ssh-host-server-status-copy'
-import type { HostMarkAppearance } from '../../../../../../shared/execution-host/appearance/host-mark-appearance'
+import type { HostMarkAppearance } from '#shared/execution-host/appearance/host-mark-appearance'
 import {
   getWslHostRowDetail,
   getWslHostRowHealth,

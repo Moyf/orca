@@ -5,7 +5,7 @@ import {
   type SessionModelSpeed,
   type SessionOptionDescriptor,
   type SessionOptionsSurface
-} from '../../../../../../../shared/native-chat/input/native-chat-session-options'
+} from '#shared/native-chat/input/native-chat-session-options'
 import type { NativeChatModelPreset } from './native-chat-model-favorites'
 
 export { sameNativeChatModelPreset, useNativeChatModelPresets } from './native-chat-model-favorites'
@@ -13,13 +13,6 @@ export type { NativeChatModelFavorite, NativeChatModelPreset } from './native-ch
 
 export const MODEL_PRESET_SLOTS = [1, 2, 3] as const
 export type ModelPresetSlot = (typeof MODEL_PRESET_SLOTS)[number]
-
-export function nativeChatModelPresetName(
-  preset: NativeChatModelPreset,
-  _slot: ModelPresetSlot
-): string | undefined {
-  return preset.name
-}
 
 export function currentNativeChatModelPreset(
   snapshot: readonly SessionOptionDescriptor[]
@@ -110,11 +103,11 @@ function unavailablePreset(): Error {
   )
 }
 
-export async function applyNativeChatModelPreset(
+function validateNativeChatModelPreset(
   surface: SessionOptionsSurface,
   preset: NativeChatModelPreset,
   isWorking: boolean
-): Promise<void> {
+) {
   const snapshot = surface.getSnapshot()
   const model = snapshot.find((entry) => entry.id === 'model')
   const target =
@@ -153,6 +146,15 @@ export async function applyNativeChatModelPreset(
   ) {
     throw unavailablePreset()
   }
+  return { snapshot, model }
+}
+
+export async function applyNativeChatModelPreset(
+  surface: SessionOptionsSurface,
+  preset: NativeChatModelPreset,
+  isWorking: boolean
+): Promise<void> {
+  const { snapshot, model } = validateNativeChatModelPreset(surface, preset, isWorking)
   const set = async (id: string, value: string | boolean) => {
     const result = await surface.setOption(id, value)
     if (result.accepted === false) {

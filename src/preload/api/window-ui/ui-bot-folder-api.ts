@@ -1,4 +1,4 @@
-import type { BotFolderRequest, BotFolderReply } from '../../../shared/bots/bot-folder-request'
+import type { BotFolderRequest, BotFolderReply } from '#shared/bots/bot-folder-request'
 
 export type UiBotFolderApi = {
   onBotFolderRequest?: (callback: (data: BotFolderRequest) => void) => () => void

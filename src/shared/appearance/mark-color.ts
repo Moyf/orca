@@ -2,7 +2,7 @@ import {
   DEFAULT_REPO_BADGE_COLOR,
   normalizeRepoBadgeColor
 } from '../repository/appearance/repo-badge-color'
-import { contrastRatio, hexChannels, toHex } from './color-contrast'
+import { contrastRatio, hexChannels, toHex } from '../color/color-contrast'
 
 export type SolidMarkColors = { background: string; foreground: string }
 

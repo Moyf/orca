@@ -1,8 +1,9 @@
-import type { BotFolderRequest, BotFolderReply } from '../../../shared/bots/bot-folder-request'
+import type { BotFolderRequest, BotFolderReply } from '#shared/bots/bot-folder-request'
 import type { MarkdownDocument } from '../../../shared/file-listing/file-document'
 import type { BotDeepLinkOutcome } from '../../../shared/bot-deep-link'
 import type { BrowserTabCreateRequest } from '../../../shared/browser/workspaces/browser-tab-create-request'
 import { ipcRenderer } from 'electron'
+import { invokePty } from '../terminal/pty-direct-port-bridge'
 import { subscribeToIpc } from '../subscribe-to-ipc'
 import type { PersistedUIState } from '../../../shared/orca-profiles/persisted-ui-state-types'
 import type { KeybindingActionId } from '../../../shared/keybindings/types'
@@ -53,10 +54,14 @@ export const uiStateAndMenuCommandsApi = {
     const listener = (_event: Electron.IpcRendererEvent) => callback()
     return subscribeToIpc('ui:quitAndStopAllSessions', listener)
   },
-  consumePendingQuitAndStopAllSessions: (): Promise<boolean> =>
+  consumePendingQuitAndStopAllSessions: () =>
     ipcRenderer.invoke('ui:consumePendingQuitAndStopAllSessions'),
-  quitAfterStoppingAllSessions: (): Promise<boolean> =>
-    ipcRenderer.invoke('ui:quitAfterStoppingAllSessions'),
+  stopDaemonSessionsForQuit: (backendIncarnation) =>
+    ipcRenderer.invoke('pty:management:killAll', backendIncarnation),
+  stopPtyForQuit: (quitBackendIncarnation, id) =>
+    invokePty<void | false>('pty:kill', { id, quitBackendIncarnation }),
+  quitAfterStoppingAllSessions: (backendIncarnation?: string): Promise<boolean> =>
+    ipcRenderer.invoke('ui:quitAfterStoppingAllSessions', backendIncarnation),
   onOpenSkillShare: (callback: (shareId: string) => void): (() => void) => {
     const listener = (_event: Electron.IpcRendererEvent, shareId: string): void => callback(shareId)
     return subscribeToIpc('ui:openSkillShare', listener)
@@ -116,6 +121,10 @@ export const uiStateAndMenuCommandsApi = {
     const listener = (_event: Electron.IpcRendererEvent) => callback()
     return subscribeToIpc('ui:toggleFloatingTerminal', listener)
   },
+  onWindowShortcutConsumed: (callback: () => void): (() => void) => {
+    const listener = (_event: Electron.IpcRendererEvent) => callback()
+    return subscribeToIpc('ui:windowShortcutConsumed', listener)
+  },
   onTerminalShortcutCaptured: (
     callback: (data: { actionId: KeybindingActionId }) => void
   ): (() => void) => {
@@ -131,8 +140,9 @@ export const uiStateAndMenuCommandsApi = {
     const listener = (_event: Electron.IpcRendererEvent) => callback()
     return subscribeToIpc('ui:toggleQuickCommandsMenu', listener)
   },
-  onOpenNewWorkspace: (callback: () => void): (() => void) => {
-    const listener = (_event: Electron.IpcRendererEvent) => callback()
+  onOpenNewWorkspace: (callback: (startInChat: boolean) => void): (() => void) => {
+    const listener = (_event: Electron.IpcRendererEvent, startInChat: boolean) =>
+      callback(startInChat)
     return subscribeToIpc('ui:openNewWorkspace', listener)
   },
   onOpenWorkspaceBoard: (callback: () => void): (() => void) => {

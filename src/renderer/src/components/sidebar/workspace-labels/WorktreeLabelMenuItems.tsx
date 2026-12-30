@@ -9,7 +9,7 @@ import {
 import { Plus, Settings, Tag } from 'lucide-react'
 import { useAppStore } from '@/store/index'
 import { useTranslate } from '@/i18n/use-translate'
-import type { WorkspaceLabel } from '../../../../../shared/workspace/labels/workspace-labels'
+import type { WorkspaceLabel } from '#shared/workspace/labels/workspace-labels'
 
 export function WorktreeLabelMenuItems(props: {
   labels: readonly WorkspaceLabel[]

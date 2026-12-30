@@ -15,7 +15,7 @@ import {
   FolderWorkspaceSelector,
   assertFolderWorkspaceStartup
 } from '../../../shared/rpc-contract/workspaces/folder-workspace-params'
-import { WorkspaceLabelIdsSchema } from '../../../shared/workspace/labels/workspace-labels'
+import { WorkspaceLabelIdsSchema } from '#shared/workspace/labels/workspace-labels'
 
 export * from './project-group-ipc-arg-schemas'
 
@@ -91,7 +91,11 @@ export const FolderWorkspaceUpdateArgs = lazyZodSchema(() =>
   })
 )
 
-export const FolderWorkspaceDeleteArgs = FolderWorkspaceDelete
+export const FolderWorkspaceDeleteArgs = lazyZodSchema(() =>
+  FolderWorkspaceDelete.extend({
+    confirmedDrafts: z.array(z.object({ filePath: z.string(), text: z.string() })).optional()
+  })
+)
 
 export const FolderWorkspaceGetArgs = FolderWorkspaceSelector
 

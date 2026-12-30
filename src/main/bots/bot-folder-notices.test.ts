@@ -1,6 +1,6 @@
 import { expect, it, vi } from 'vitest'
-import type { BotChangeScope } from '../../shared/bots/bot-change-scope'
-import { BotChangeNotices } from './bot-change-notices'
+import type { BotChangeScope } from '#shared/bots/core/bot-change-scope'
+import { BotChangeNotices } from './core/bot-change-notices'
 
 it('coalesces folder changes even after the last local bot leaves', () => {
   vi.useFakeTimers()

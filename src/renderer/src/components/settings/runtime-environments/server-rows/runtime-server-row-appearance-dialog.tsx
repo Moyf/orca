@@ -1,4 +1,4 @@
-import { toRuntimeExecutionHostId } from '../../../../../../shared/execution-host/execution-host'
+import { toRuntimeExecutionHostId } from '#shared/execution-host/execution-host'
 import { HostMarkDialog } from '@/components/sidebar/host-mark/HostMarkDialog'
 
 export function RuntimeServerRowAppearanceDialog({

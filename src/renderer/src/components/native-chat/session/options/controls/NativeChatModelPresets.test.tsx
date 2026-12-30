@@ -15,7 +15,7 @@ import { useAppStore } from '@/store/index'
 import type {
   SessionOptionDescriptor,
   SessionOptionsSurface
-} from '../../../../../../../shared/native-chat/input/native-chat-session-options'
+} from '#shared/native-chat/input/native-chat-session-options'
 import { NativeChatSessionOptionPickers } from './NativeChatSessionOptionPickers'
 import {
   applyNativeChatModelPreset,

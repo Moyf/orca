@@ -3,12 +3,12 @@ import { Pencil, Check } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { CommandGroup, CommandItem } from '@/components/ui/command'
 import { useTranslate } from '@/i18n/use-translate'
-import { applyAgentPickerEdit } from '../../../../../../../shared/agent-launch/picker/agent-launch-picker-edits'
+import { applyAgentPickerEdit } from '#shared/agent-launch/picker/agent-launch-picker-edits'
 import type {
   AgentPickerDraft,
   AgentPickerEntry
-} from '../../../../../../../shared/agent-launch/picker/agent-launch-picker'
-import type { SessionOptionDescriptor } from '../../../../../../../shared/native-chat/input/native-chat-session-options'
+} from '#shared/agent-launch/picker/agent-launch-picker'
+import type { SessionOptionDescriptor } from '#shared/native-chat/input/native-chat-session-options'
 import { useAgentLaunchSetupState } from '../../../../agent/agent-launch-setup-state'
 import { NativeChatSessionOptionChoiceBody } from './NativeChatSessionOptionChoiceBody'
 import { useNativeChatFavoriteDialogs } from './use-native-chat-favorite-dialogs'

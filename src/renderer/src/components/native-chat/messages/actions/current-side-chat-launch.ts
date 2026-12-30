@@ -1,5 +1,5 @@
 import { subscribeAppStoreKeys } from '@/store/use-app-store-keys'
-import { isTuiAgent } from '../../../../../../shared/agent-launch/catalog/tui-agent-config'
+import { isTuiAgent } from '#shared/agent-launch/catalog/tui-agent-config'
 import { afterPendingEntityTabs } from '@/runtime/workspace-layout/intents/layout-owner-pending-tabs'
 import { useAppStore } from '@/store'
 import {
@@ -19,8 +19,8 @@ import {
   moveTabToNewPaneColumn
 } from '../../../tab-bar/pane-actions/tab-move-to-pane-column'
 import { readStructuredAgentLaunchRecords } from '@/lib/agent-session/launch/structured-agent-session-launch-persistence'
-import { structuredAgentSessionTabId } from '../../../../../../shared/agent-session/view/structured-agent-session-projection'
-import type { Tab } from '../../../../../../shared/workspace-layout/tab-groups/tab-types'
+import { structuredAgentSessionTabId } from '#shared/agent-session/view/structured-agent-session-projection'
+import type { Tab } from '#shared/workspace-layout/tab-groups/tab-types'
 
 export function isCurrentSideChat(tab: Tab): boolean {
   if (tab.contentType !== 'agent-session') {

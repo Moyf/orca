@@ -1,4 +1,4 @@
-import type { BotGroup } from '../../../src/shared/bots/bot-group'
+import type { BotGroup } from '../../../src/shared/bots/groups/bot-group'
 import {
   getBotSidebarFolderGroupKey,
   type BotSidebarFolderState
@@ -50,19 +50,7 @@ function treeRowKey(row: BotSidebarTreeRow<ProjectedSidebarEntry>): string {
   return row.kind === 'entry' ? row.entry.id : row.id
 }
 
-/** Mobile's Bot tree: the paired computer's folders and rooms organize local entries; servers stay flat. */
-export function buildMobileBotEntryRows(args: {
-  arranged: readonly DrawnBotEntry[]
-  listings: readonly HostBotListing[]
-  pairedHostId: string
-  folderState: BotSidebarFolderState
-  folderFolds: Readonly<Record<string, MobileBotSidebarFold>>
-  hierarchy: boolean
-  /** The clock for a folded folder's needs-you count; defaults to now. */
-  now?: number
-}): MobileBotTreeUnit[] {
-  const { arranged, listings, pairedHostId, folderState, folderFolds, hierarchy } = args
-  const now = args.now ?? Date.now()
+function indexListedBots(listings: readonly HostBotListing[]) {
   const botsByKey = new Map<string, ListedBot>()
   const groupsByKey = new Map<string, BotGroup>()
   const memberKeysByGroup = new Map<string, string[]>()
@@ -84,6 +72,23 @@ export function buildMobileBotEntryRows(args: {
       }
     }
   }
+  return { botsByKey, groupsByKey, memberKeysByGroup }
+}
+
+/** Mobile's Bot tree: the paired computer's folders and rooms organize local entries; servers stay flat. */
+export function buildMobileBotEntryRows(args: {
+  arranged: readonly DrawnBotEntry[]
+  listings: readonly HostBotListing[]
+  pairedHostId: string
+  folderState: BotSidebarFolderState
+  folderFolds: Readonly<Record<string, MobileBotSidebarFold>>
+  hierarchy: boolean
+  /** The clock for a folded folder's needs-you count; defaults to now. */
+  now?: number
+}): MobileBotTreeUnit[] {
+  const { arranged, listings, pairedHostId, folderState, folderFolds, hierarchy } = args
+  const now = args.now ?? Date.now()
+  const { botsByKey, groupsByKey, memberKeysByGroup } = indexListedBots(listings)
   const entries = arranged.flatMap((home): ProjectedSidebarEntry[] => {
     if (home.entry.kind === 'bot') {
       const bot = botsByKey.get(home.hostKey)

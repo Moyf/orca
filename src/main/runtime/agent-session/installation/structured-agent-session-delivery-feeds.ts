@@ -13,6 +13,7 @@ export function subscribeSessionDeliveryFeeds(
     const delivery = deps.attentionDelivery
     host.subscribeTurnCompletions({
       id: 'host-attention-delivery',
+      userNotifications: true,
       includePrompts: true,
       emit: (event) => {
         if (event.type === 'end') {

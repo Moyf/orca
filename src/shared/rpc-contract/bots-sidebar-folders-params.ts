@@ -37,16 +37,6 @@ const EntryKey = lazyZodSchema(() =>
     )
 )
 
-export const BotSidebarFolderSchema = lazyZodSchema(() =>
-  z.object({
-    id: FolderId,
-    name: FolderName,
-    parentId: FolderId.nullable()
-  })
-)
-
-export const BotSidebarFoldersListParams = null
-
 export const BotSidebarFolderCreateParams = lazyZodSchema(() =>
   z.object({
     name: FolderName,

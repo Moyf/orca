@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { contrastRatio, hexChannels } from './color-contrast'
+import { contrastRatio, hexChannels } from '../color/color-contrast'
 import { solidMarkColors } from './mark-color'
 import { REPO_COLORS } from '../repository/appearance/repo-badge-color'
 

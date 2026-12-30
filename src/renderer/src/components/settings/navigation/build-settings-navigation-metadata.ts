@@ -1,4 +1,4 @@
-import { isTaskIntegrationVisible } from '../../../../../shared/work-items/task-providers'
+import { isTaskIntegrationVisible } from '#shared/work-items/task-providers'
 import {
   getRuntimeEnvironmentsSearchEntry,
   getWebRuntimeEnvironmentsSearchEntry
@@ -54,6 +54,7 @@ export function buildSettingsNavigationMetadata(
     defaultWorktreeHostAvailable = false,
     promptCacheTimerEnabled = false,
     showZcodeCliSetup = !isWebClient,
+    showAutomaticAccountSwitching = true,
     showLocalNotifications = !isWebClient,
     showLocalBrowserSettings = !isWebClient,
     showUpdateDelay = true,
@@ -114,6 +115,7 @@ export function buildSettingsNavigationMetadata(
     defaultWorktreeHostAvailable,
     promptCacheTimerEnabled,
     showZcodeCliSetup,
+    showAutomaticAccountSwitching,
     showLocalNotifications,
     showLocalBrowserSettings,
     showUpdateDelay,

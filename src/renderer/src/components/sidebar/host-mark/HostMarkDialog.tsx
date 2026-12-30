@@ -16,14 +16,14 @@ import { Label } from '@/components/ui/label'
 import { ColorPicker } from '@/components/ui/color-picker'
 import { useTranslate } from '@/i18n/use-translate'
 import { cn } from '@/lib/class-names'
-import type { ExecutionHostId } from '../../../../../shared/execution-host/execution-host'
-import { getHostSettingOverride } from '../../../../../shared/execution-host/host-setting-overrides'
-import { sanitizeHostMonogram } from '../../../../../shared/execution-host/appearance/host-monogram'
-import { explicitHostMarkColor } from '../../../../../shared/execution-host/appearance/host-mark-appearance'
+import type { ExecutionHostId } from '#shared/execution-host/execution-host'
+import { getHostSettingOverride } from '#shared/execution-host/host-setting-overrides'
+import { sanitizeHostMonogram } from '#shared/execution-host/appearance/host-monogram'
+import { explicitHostMarkColor } from '#shared/execution-host/appearance/host-mark-appearance'
 import {
   DEFAULT_REPO_BADGE_COLOR,
   REPO_COLORS
-} from '../../../../../shared/repository/appearance/repo-badge-color'
+} from '#shared/repository/appearance/repo-badge-color'
 import {
   applyHostMarkColor,
   applyHostMonogram,

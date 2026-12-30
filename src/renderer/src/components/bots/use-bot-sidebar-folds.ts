@@ -1,13 +1,13 @@
 import { appStoreActions } from '@/store/actions'
 import { useAppStoreKey } from '@/store/use-app-store-keys'
-import * as group from '../../../../shared/sidebar-list/sections/group-keys'
-import { folderWorkspaceKey } from '../../../../shared/workspace/identity/workspace-scope'
+import * as group from '#shared/sidebar-list/sections/group-keys'
+import { folderWorkspaceKey } from '#shared/workspace/identity/workspace-scope'
 import * as pending from '../sidebar/worktree-list/navigation/pending-reveal-inputs'
-import { observeBotActiveLine } from './bot-auto-unfold-memory'
-import { useBotCollapseAll, type BotCollapseAll } from './use-bot-collapse-all'
-import type { useBotSidebarList } from './use-bot-sidebar-list'
-import type { BotSidebarSearchState } from './use-bot-sidebar-search'
-import type { BotSidebarSelectionEntry } from './use-bot-sidebar-selection'
+import { observeBotActiveLine } from './sidebar/bot-auto-unfold-memory'
+import { useBotCollapseAll, type BotCollapseAll } from './sidebar/use-bot-collapse-all'
+import type { useBotSidebarList } from './sidebar/use-bot-sidebar-list'
+import type { BotSidebarSearchState } from './sidebar/use-bot-sidebar-search'
+import type { BotSidebarSelectionEntry } from './sidebar/ordering/use-bot-sidebar-selection'
 
 export function useBotSectionFold(
   standalone: boolean,

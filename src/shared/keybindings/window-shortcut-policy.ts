@@ -1,6 +1,12 @@
 import { getKeybindingDefinition } from './definitions'
-import { isKeybindingAllowedInTerminal, isKeybindingPotentialTerminalConflict } from './effective'
-import { digitFromInput, keybindingMatchesAction } from './matching'
+import {
+  getEffectiveKeybindingsForAction,
+  isKeybindingAllowedInTerminal,
+  isKeybindingPotentialTerminalConflict
+} from './effective'
+import { digitFromInput, keybindingMatchesAction, keybindingMatchesInput } from './matching'
+import { getKeybindingConflictIdentity, keybindingConflictIdentityForParsed } from './matching-key'
+import { parseKeybinding } from './parser'
 import { resolveIndexShortcut } from './window-index-shortcuts'
 import type {
   KeybindingActionId,
@@ -35,7 +41,7 @@ export type WindowShortcutAction =
   | { type: 'toggleRightSidebar' }
   | { type: 'toggleQuickOpen' }
   | { type: 'toggleQuickCommandsMenu' }
-  | { type: 'openNewWorkspace' }
+  | { type: 'openNewWorkspace'; startInChat: boolean }
   | { type: 'openWorkspaceBoard' }
   | { type: 'openTasks' }
   | { type: 'toggleAgentDashboard' }
@@ -141,6 +147,27 @@ export type WindowShortcutResolveOptions = KeybindingMatchOptions & {
   floatingWorkspaceShortcutsActive?: boolean
 }
 
+/** A shifted remap is still New unless the user also bound its unshifted counterpart. */
+export function isStartPageChatBinding(
+  binding: string,
+  bindings: readonly string[],
+  platform: NodeJS.Platform
+): boolean {
+  const parsed = parseKeybinding(binding)
+  if (!parsed?.shift || parsed.doubleTapModifier) {
+    return false
+  }
+  const shifted = keybindingConflictIdentityForParsed(parsed, platform)
+  if (shifted === getKeybindingConflictIdentity('Mod+Shift+N', platform)) {
+    return true
+  }
+  const base = keybindingConflictIdentityForParsed({ ...parsed, shift: false }, platform)
+  return (
+    shifted !== base &&
+    bindings.some((key) => getKeybindingConflictIdentity(key, platform) === base)
+  )
+}
+
 export function resolveWindowShortcutAction(
   input: WindowShortcutInput,
   platform: NodeJS.Platform,
@@ -205,9 +232,15 @@ export function resolveWindowShortcutAction(
     return { type: 'toggleQuickOpen' }
   }
 
-  // Route workspace-create through main so contentEditable/browser guests cannot bypass it. Keep Shift for the former Create-from chord.
+  // Route both New shortcuts through main so editable fields and browser guests behave alike.
   if (keybindingMatchesAction('workspace.create', input, platform, keybindings, options)) {
-    return { type: 'openNewWorkspace' }
+    const bindings = getEffectiveKeybindingsForAction('workspace.create', platform, keybindings)
+    const startInChat = bindings.some(
+      (binding) =>
+        keybindingMatchesInput(binding, input, platform) &&
+        isStartPageChatBinding(binding, bindings, platform)
+    )
+    return { type: 'openNewWorkspace', startInChat }
   }
 
   if (keybindingMatchesAction('workspace.openBoard', input, platform, keybindings, options)) {

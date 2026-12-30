@@ -4,7 +4,7 @@ import {
   contrastRatio,
   hexChannels,
   toHex
-} from '../../appearance/color-contrast'
+} from '../../color/color-contrast'
 
 export const REPO_COLORS = [
   '#737373', // neutral

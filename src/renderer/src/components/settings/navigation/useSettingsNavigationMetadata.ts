@@ -22,6 +22,8 @@ import { isMacUserAgent, isWindowsUserAgent } from '@/app-shell/platform/user-ag
 import { useLinearProviderConnected } from '@/lib/work-items/linear/useLinearProviderConnected'
 import { getClientCreationActionPolicy } from '@/lib/workspace/creation/surface-policy/client-creation-action-policy'
 import { isWebClientLocation } from '@/app-shell/platform/web-client-location'
+import { defaultScopeHost } from '@/runtime/hosts/selection/default-creation-host'
+import { wslHostDistroForTarget } from '@/runtime/provider-accounts/ownership/wsl-host-account-owner'
 import { useAppStore } from '@/store/index'
 import {
   useAppStoreFields,
@@ -41,7 +43,6 @@ import {
 import { useBots, useBotsEnabled } from '@/lib/bot-catalog'
 import { useUiLanguageRevision } from '@/i18n/use-ui-language-revision'
 import { useSettingsNavigationHostCapabilities } from './use-settings-navigation-host-capabilities'
-import { defaultScopeHost } from '@/runtime/hosts/selection/default-creation-host'
 import { runtimeTargetEnvironmentId } from '@/runtime/rpc/targets/runtime-client-target'
 import { useWindowsTerminalCapabilityOwnerKey } from '@/runtime/hosts/capabilities/useWindowsTerminalCapabilityOwnerKey'
 import { usePluginIconThemeStore } from '@/store/plugins/appearance/plugin-icon-themes'
@@ -60,10 +61,8 @@ import { selectFloatingWorkspaceShortcutsActive } from '../../../store/slices/ke
 import type { RuntimeClientTarget } from '../../../../../shared/remote-runtime/host-catalog/runtime-client-target'
 import { useTranslate } from '@/i18n/use-translate'
 import type { SettingsNavSection } from '@/components/settings/navigation/settings-navigation-types'
-import { isTaskIntegrationVisible } from '../../../../../shared/work-items/task-providers'
+import { isTaskIntegrationVisible } from '#shared/work-items/task-providers'
 import { buildSettingsNavigationMetadata } from './build-settings-navigation-metadata'
-
-export { buildSettingsNavigationMetadata }
 
 const NO_SETTINGS_NAV_SECTIONS: SettingsNavSection[] = []
 
@@ -135,6 +134,10 @@ export function useSettingsNavigationMetadata(
       defaultHost: runtimeTarget,
       runtimeEnvironments: fieldValue
     })
+  )
+  const showAutomaticAccountSwitching = useAppStoreKey(
+    'runtimeEnvironments',
+    (fieldValue) => !wslHostDistroForTarget(pickedHost ?? runtimeTarget, fieldValue)
   )
   const browserHost = useAppStoreKey('browserSessionHostIdOverride')
   // A removed host falls back to the default even before Browser settings mounts.
@@ -229,6 +232,7 @@ export function useSettingsNavigationMetadata(
               defaultWorktreeHostAvailable,
               promptCacheTimerEnabled,
               showZcodeCliSetup,
+              showAutomaticAccountSwitching,
               showLocalNotifications,
               showLocalBrowserSettings,
               showUpdateDelay,
@@ -275,6 +279,7 @@ export function useSettingsNavigationMetadata(
       defaultWorktreeHostAvailable,
       promptCacheTimerEnabled,
       showZcodeCliSetup,
+      showAutomaticAccountSwitching,
       showLocalNotifications,
       showLocalBrowserSettings,
       showUpdateDelay,

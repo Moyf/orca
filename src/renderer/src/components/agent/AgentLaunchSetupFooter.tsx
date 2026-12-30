@@ -1,5 +1,6 @@
 import { createPortal } from 'react-dom'
-import type { ReactNode } from 'react'
+import { useMemo, type ReactNode } from 'react'
+import { agentLongestLevelCount } from './agent-launch-setup-state'
 import { NativeChatSessionOptionRows } from '../native-chat/session/options/controls/NativeChatSessionOptionRows'
 import type {
   SessionOptionDescriptor,
@@ -60,7 +61,7 @@ export function AgentLaunchSetupSelectFooter({
   children?: ReactNode
 }): React.JSX.Element | null {
   if (density === 'switcher') {
-    return (
+    const options = (
       <div className="flex h-[38px] shrink-0 flex-col justify-center border-t border-border px-2.5">
         <AgentLaunchSetupOptionBar
           {...{ entry, currentModel, optionWriteInFlight, onEdit }}
@@ -69,6 +70,14 @@ export function AgentLaunchSetupSelectFooter({
           footerAction={footerAction}
         />
       </div>
+    )
+    return children && installed && !searching ? (
+      <>
+        {options}
+        <div className="shrink-0 border-t border-border px-1.5 py-2">{children}</div>
+      </>
+    ) : (
+      options
     )
   }
   const showOptions = installed && !searching
@@ -143,6 +152,7 @@ function AgentLaunchSetupOptionBar({
   optionWriteInFlight?: boolean
   onEdit: (edit: AgentPickerEdit) => void
 }): React.JSX.Element | null {
+  const longestLevelCount = useMemo(() => agentLongestLevelCount(entry), [entry])
   if (!optionRows.length && !alwaysShow) {
     return null
   }
@@ -152,6 +162,7 @@ function AgentLaunchSetupOptionBar({
         <NativeChatSessionOptionRows
           options={optionRows}
           shownReason={null}
+          longestLevelCount={longestLevelCount}
           pendingIds={
             optionWriteInFlight ? new Set(optionRows.map((row) => row.id)) : NO_HELD_OPTIONS
           }

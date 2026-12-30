@@ -7,10 +7,10 @@ const inventory = prefixRpcMethodGroup(
   ['bots.groups.', 'bots.access.', 'bots.folders.'],
   async () => {
     const [bots, groups, access, sessions, folders] = await Promise.all([
-      import('./bots-list'),
-      import('./bot-groups'),
-      import('./bots-access'),
-      import('./mcp-stale-sessions'),
+      import('./bots/roster/bots-list'),
+      import('./bots/groups/bot-groups'),
+      import('./bots/access/bots-access'),
+      import('./mcp-servers/mcp-stale-sessions'),
       import('./bots-sidebar-folders')
     ])
     return [
@@ -58,10 +58,10 @@ export const LAZY_INTEGRATION_RPC_METHOD_GROUPS = [
       { GOOGLE_FILES_METHODS },
       { GOOGLE_WRITE_METHODS }
     ] = await Promise.all([
-      import('./google'),
-      import('./google-read'),
-      import('./google-files'),
-      import('./google-write')
+      import('./google/google'),
+      import('./google/google-read'),
+      import('./google/google-files'),
+      import('./google/google-write')
     ])
     return [
       ...GOOGLE_METHODS,
@@ -96,8 +96,7 @@ export const LAZY_INTEGRATION_RPC_METHOD_GROUPS = [
   }),
   prefixRpcMethodGroup(
     ['jira.'],
-    async () => (await import('./integrations/jira/jira')).JIRA_METHODS,
-    { streamingNames: ['jira.attachmentImage', 'jira.getIssueStream', 'jira.issueCommentsStream'] }
+    async () => (await import('./integrations/jira/jira')).JIRA_METHODS
   ),
   prefixRpcMethodGroup(
     ['computer.'],

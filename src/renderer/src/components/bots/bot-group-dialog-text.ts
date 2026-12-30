@@ -1,10 +1,9 @@
 import { translate } from '@/i18n/i18n'
-import { sliceAtCodeUnitLimit } from '../../../../shared/text/surrogate-safe-text-slice'
+import { sliceAtCodeUnitLimit } from '#shared/text/surrogate-safe-text-slice'
 import {
   BOT_GROUP_NAME_MAX_LENGTH,
-  type botGroupMissing,
   botGroupNameSuggestion
-} from '../../../../shared/bots/bot-group-pick'
+} from '#shared/bots/groups/bot-group-pick'
 
 /** The shared suggestion, in this client's words. */
 export function suggestGroupName(names: readonly string[]): string | null {
@@ -19,14 +18,4 @@ export function suggestGroupName(names: readonly string[]): string | null {
         ? translate('bots.groups.suggestThree', '{{a}}, {{b}} & {{c}}', suggestion.values)
         : translate('bots.groups.suggestMore', '{{a}}, {{b}} & {{count}} more', suggestion.values)
   return sliceAtCodeUnitLimit(text, BOT_GROUP_NAME_MAX_LENGTH)
-}
-
-export function missingText(missing: ReturnType<typeof botGroupMissing>): string | null {
-  return missing === 'pickTwo'
-    ? translate('bots.groups.pickTwo', 'Pick 2 or more bots')
-    : missing === 'pickOne'
-      ? translate('bots.groups.pickOne', 'Pick a bot')
-      : missing === 'nameIt'
-        ? translate('bots.groups.nameIt', 'Name the group')
-        : null
 }

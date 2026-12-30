@@ -81,6 +81,9 @@ function optionDescriptor(args: {
       kind: {
         type: 'select',
         ...(currentValue === undefined ? {} : { currentValue }),
+        ...(choices.length > option.kind.choices.length
+          ? { offeredChoices: option.kind.choices }
+          : {}),
         choices
       },
       valueSource,
@@ -135,7 +138,9 @@ export function sortNativeChatSessionOptions(
 export function withTrackedNativeChatModel(
   catalog: AgentSessionOptionCatalog,
   models: readonly CatalogModel[],
-  record: Pick<NativeChatSessionOptionRecord, 'agent' | 'model'>
+  record: Pick<NativeChatSessionOptionRecord, 'agent' | 'model'>,
+  /** Controls for an unlisted id; by default only the model-independent ones. */
+  unlistedOptions?: (modelId: string) => CatalogOption[] | undefined
 ): readonly CatalogModel[] {
   const trackedId = typeof record.model?.value === 'string' ? record.model.value : null
   if (!trackedId || models.some((model) => model.id === trackedId)) {
@@ -149,7 +154,7 @@ export function withTrackedNativeChatModel(
       label: unlistedModelLabel(record.agent, trackedId),
       description: trackedId,
       // Only Muse lists no models and keeps its effort here; every other agent's unlisted id gets no options.
-      options: nativeChatListlessModellessOptions(catalog)
+      options: unlistedOptions?.(trackedId) ?? nativeChatListlessModellessOptions(catalog)
     }
   ]
 }
@@ -197,6 +202,7 @@ export function nativeChatSessionOptionDescriptors(args: {
   modelLabel: string
   liveTransport: NativeChatLiveOptionTransport
   model: NativeChatShownModel
+  controlsModelId?: string | null
   controls: readonly CatalogOption[]
   values: Readonly<Record<string, TrackedNativeChatSessionOption | undefined>>
   modelIsCliDefault: boolean
@@ -247,6 +253,9 @@ export function nativeChatSessionOptionDescriptors(args: {
             kind: {
               type: 'select',
               ...(model.currentId ? { currentValue: model.currentId } : {}),
+              ...(!model.currentId && args.controlsModelId
+                ? { controlsModelId: args.controlsModelId }
+                : {}),
               choices: modelChoices
             },
             valueSource: model.valueSource,

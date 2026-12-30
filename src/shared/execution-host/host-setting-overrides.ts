@@ -20,7 +20,7 @@ export type HostSettingOverrides = {
 
 // Share host override ?? client default across UI/registry/tests.
 
-export type HostSettingOverrideKey = keyof HostSettingOverrides
+type HostSettingOverrideKey = keyof HostSettingOverrides
 
 type HostSettingsSlice = Pick<GlobalSettings, 'hostSettingOverrides'>
 
