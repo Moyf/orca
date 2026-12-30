@@ -2,7 +2,8 @@ import { readFileSync, writeFileSync } from 'node:fs'
 import { join, relative } from 'node:path'
 
 const dir = process.env.PAIR_DIR
-const files = process.env.PAIR_FILES?.split('|') ?? []
+function readSelection(){return JSON.parse(readFileSync(join(dir,'selected.json'),'utf8'))}
+const files = process.env.PAIR_FILES?.split('|') ?? readSelection()
 const output = (name, data) => writeFileSync(join(dir,name+'.json'),JSON.stringify(data,null,2))
 const read = name => JSON.parse(readFileSync(join(dir,name+'.json'),'utf8').replace(/^\uFEFF/,''))
 const clean = text => String(text ?? '').replace(/\x1b\[[0-9;]*m/g,'').replaceAll('\\','/')

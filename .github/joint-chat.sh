@@ -1,0 +1,294 @@
+set -euo pipefail
+dest=src/renderer/src/components/native-chat/pane/actions/Chat295.fixture.tsx
+menu=src/renderer/src/components/tab-bar/browser-tabs/JointBrowser.tsx
+for f in "$dest" "$menu" fixture-main.cjs fixture-run.mjs menu.png failure.png diagnostic.png browser.png; do test ! -e "$f"; done
+cleanup(){
+  for f in menu.png failure.png diagnostic.png browser.png; do if test -f "$f"; then mv "$f" "$PAIR_DIR/"; fi; done
+  rm -f "$dest" "$menu" fixture-main.cjs fixture-run.mjs
+}
+trap cleanup EXIT
+cat > "$menu" <<'BROWSER'
+import { ContextMenu, ContextMenuTrigger } from '@/components/ui/context-menu'
+import { FLOATING_TERMINAL_WORKTREE_ID } from '#shared/workspace/identity/floating-workspace-id'
+import type { BrowserWorkspace } from '#shared/browser/workspaces/browser-workspace-types'
+import { BrowserTabContextMenu } from './BrowserTabContextMenu'
+
+const noop = (): void => {}
+
+const tab: BrowserWorkspace = {
+  id: 'browser-ws-1',
+  worktreeId: 'repo-1::/tmp/wt',
+  activePageId: 'browser-page-1',
+  pageIds: ['browser-page-1'],
+  url: 'https://example.org/browser?joint=1#page',
+  title: 'stablyai/orca',
+  loading: false,
+  faviconUrl: null,
+  canGoBack: false,
+  canGoForward: false,
+  loadError: null,
+  createdAt: 0
+}
+
+export function MenuFixture({ floatingTab, blankUrl }: { floatingTab?: boolean; blankUrl?: boolean }) {
+  return (
+    <div className="relative h-[460px] overflow-hidden bg-background">
+      <ContextMenu>
+        <ContextMenuTrigger asChild>
+          <button type="button">Browser tab</button>
+        </ContextMenuTrigger>
+        <BrowserTabContextMenu
+          tab={
+            floatingTab
+              ? { ...tab, worktreeId: FLOATING_TERMINAL_WORKTREE_ID }
+              : blankUrl
+                ? { ...tab, url: 'about:blank' }
+                : tab
+          }
+          unifiedTabId="unified-1"
+          groupId="group-1"
+          isPinned={false}
+          tabCount={3}
+          showAudioControl={false}
+          audioMuted={false}
+          toggleAudioMutedLabel=""
+          onToggleAudioMuted={noop}
+          onDuplicate={noop}
+          onTogglePin={noop}
+          onClose={noop}
+          onCloseOthers={noop}
+          onOpenExternally={noop}
+        />
+      </ContextMenu>
+    </div>
+  )
+}
+
+
+BROWSER
+node config/scripts/electron-installation/platform-layout/install-electron-package-binary.mjs
+cat > src/renderer/src/components/native-chat/pane/actions/Chat295.fixture.tsx <<'ORCAEOF'
+import {MenuFixture} from '@/components/tab-bar/browser-tabs/JointBrowser'
+import {drawTabsFromMain} from '@/store/slices/tabs/tabs-drawn-from-main.test-fixture'
+import {layoutApplyTestTransport as transport,runtimeLayoutClientWithTestFrames} from '@/runtime/workspace-layout/testing/layout-apply-test-transport.test-fixture'
+import {useState} from 'react'
+import {defineFixture} from '@/component-fixtures/component-fixture'
+import {useAppStore} from '@/store'
+import {makeWorktree} from '@/store/slices/worktrees/worktree.test-fixture'
+import {makeStructuredChatTab,makeTabGroup} from '@/store/slices/tabs/tab-group.test-fixture'
+import {registerHttpLinkStoreAccessor} from '@/lib/browser/navigation/http-link-routing'
+import {FLOATING_TERMINAL_WORKTREE_ID as floating} from '#shared/workspace/identity/floating-workspace-id'
+import {DropdownMenu,DropdownMenuContent,DropdownMenuTrigger} from '@/components/ui/dropdown-menu'
+import {readNativeChatContextMenuTarget} from './native-chat-context-menu-target'
+import {NativeChatContextMenuTargetItems} from './NativeChatContextMenuItems'
+import {Toaster} from 'sonner'
+const id='repo-1::/tmp/wt'
+const linkContext={worktreeId:id,worktreePath:'/tmp/wt',runtimeEnvironmentId:null,sourceTabId:'source'}
+const get=useAppStore.getState
+function Message(){
+  const [target,setTarget]=useState(null)
+  return <div data-native-chat-message-id="m" data-native-chat-message-author="agent">
+    <Toaster/>
+    <DropdownMenu open={!!target} onOpenChange={v=>{if(!v)setTarget(null)}}>
+      <DropdownMenuTrigger asChild><a href="https://example.org/chat?q=1#part" onContextMenu={e=>{
+        e.preventDefault()
+        setTarget(readNativeChatContextMenuTarget(e.target,{root:null,composer:null,messageList:{messageCopyText:()=> 'Sample message'},linkContext}))
+      }}>Synthetic chat link</a></DropdownMenuTrigger>
+      <DropdownMenuContent>{target && <NativeChatContextMenuTargetItems target={target} onQuote={()=>{}} rewind={undefined}/>}</DropdownMenuContent>
+    </DropdownMenu>
+  </div>
+}
+export const sample=defineFixture({
+ width:600,
+ async interact(){
+   const api=window.api.runtime
+   const {call,subscribe}=api
+   const envelope=result=>({ok:true,result,_meta:{runtimeId:'synthetic295'}})
+   const stream=runtimeLayoutClientWithTestFrames({})
+   const received=[]
+   api.subscribe=async(request,send)=>{
+     if(request.method!=='layout.subscribe')return subscribe(request,send)
+     const sub=stream.subscribeRuntimeLayout({kind:'local'},request.params,frame=>{
+       received.push([frame.type,frame.seq])
+       // The fixture snapshot omits the stream epoch used by its subsequent records.
+       send(envelope(frame.type==='snapshot'?{...frame,epoch:'layout-apply-test-epoch'}:frame))
+     },()=>{})
+     return {unsubscribe:()=>sub.close()}
+   }
+   api.call=async request=>request.method==='layout.apply'
+     ? envelope(await transport.call(request.params))
+     : call(request)
+   window.frames295=await drawTabsFromMain(useAppStore)
+   if(received[0]?.[0]!=='snapshot')throw Error('Missing synthetic layout snapshot')
+   window.reveals=0
+   window.addEventListener('orca-toggle-floating-terminal',()=>window.reveals++)
+   const tab=makeStructuredChatTab({worktreeId:id,id:'source',entityId:'session',executionHostId:'local'})
+   const group=makeTabGroup({worktreeId:id,id:'g',activeTabId:'source',tabOrder:['source']})
+   useAppStore.setState({settings:{...get().settings,floatingTerminalEnabled:true,openLinksInApp:true,openLinksInAppPlacement:'split'},
+     activeWorktreeId:id,repos:[{id:'repo-1',path:'/tmp/wt',displayName:'sample',executionHostId:'local'}],
+     worktreesByRepo:{'repo-1':[makeWorktree({id,repoId:'repo-1',hostId:'local'})]},
+     unifiedTabsByWorktree:{[id]:[tab],[floating]:[]},groupsByWorktree:{[id]:[group]},activeGroupIdByWorktree:{[id]:'g'}})
+   registerHttpLinkStoreAccessor(get)
+   window.probe=()=>({received,session:get().unifiedTabsByWorktree[id]?.map(t=>t.entityId),activeUrls:get().browserPagesByWorkspace[get().activeBrowserTabIdByWorktree[floating]]?.map(p=>p.url),reveals:window.reveals,commands:transport.sent.map(c=>[c.type,c.workspace]),active:get().activeBrowserTabIdByWorktree[floating],source:get().unifiedTabsByWorktree[id]?.map(t=>t.id),tabs:get().browserTabsByWorktree[floating]?.map(t=>[t.worktreeId,t.url,t.executionHostId]),pages:Object.values(get().browserPagesByWorkspace).flat().map(p=>p.url),floating})
+   window.enable=()=>useAppStore.setState({settings:{...get().settings,floatingTerminalEnabled:true}})
+   window.disable=()=>useAppStore.setState({settings:{...get().settings,floatingTerminalEnabled:false}})
+ },
+ render:()=> <><Message/><MenuFixture/></>
+})
+ORCAEOF
+cat > fixture-main.cjs <<'ORCAEOF'
+const {app,BrowserWindow}=require('electron')
+app.on('window-all-closed',()=>app.quit())
+app.whenReady().then(async()=>{
+  global.win=new BrowserWindow({show:false,width:1280,height:900,useContentSize:true,webPreferences:{backgroundThrottling:false}})
+  global.win.on('show',()=>{console.error('Unexpected visible window');app.exit(2)})
+  await global.win.loadURL('about:blank')
+  console.log('fixture-ready',global.win.isVisible())
+  global.win.webContents.setWindowOpenHandler(()=>({action:'deny'}))
+})
+ORCAEOF
+cat > fixture-run.mjs <<'ORCAEOF'
+import {createServer} from 'vite'
+import {spawn} from 'node:child_process'
+import {pickFreePort,connectToApp} from './config/scripts/windows-apphang-repro/electron-dev-session.mjs'
+import {writeFileSync,appendFileSync} from 'node:fs'
+const mark=stage=>appendFileSync(process.env.PAIR_DIR+'/chat-stages.txt',stage+'\n')
+import {createInterface} from 'node:readline'
+import electron from 'electron'
+import assert from 'node:assert/strict'
+const vite=await createServer({configFile:'config/vite.fixtures.config.ts',experimental:{bundledDev:true},server:{host:'127.0.0.1',open:false,hmr:false,port:5197,strictPort:true},logLevel:'warn'})
+let child,browser,page,visible=true
+const shotErrors=[]
+async function shot(path,ms=30000){
+  let session,timer,expired=false
+  const capture=async()=>{
+    session=await page.context().newCDPSession(page)
+    try{
+      if(expired)return
+      const {data}=await session.send('Page.captureScreenshot',{format:'png'})
+      if(expired)return
+      const png=Buffer.from(data,'base64')
+      assert.ok(png.length>8 && png.toString('ascii',1,4)==='PNG')
+      writeFileSync(path,png)
+      console.log('captured',path,png.length)
+    }finally{await session.detach()}
+  }
+  try{
+    await Promise.race([capture(),new Promise((_,reject)=>{
+      timer=setTimeout(()=>{expired=true;reject(Error(path+' CDP timeout'))},ms)
+    })])
+  }catch(error){
+    shotErrors.push(path+': '+error.message)
+    console.error('capture failed',path,error.message)
+    if(expired && session)void session.detach().catch(()=>{})
+  }finally{clearTimeout(timer)}
+}
+try {
+ await vite.listen()
+ const port=await pickFreePort()
+ const env={...process.env}
+ delete env.ELECTRON_RUN_AS_NODE
+ child=spawn(electron,['--user-data-dir='+process.env.TEMP+'/joint-chat','--remote-debugging-port='+port,'fixture-main.cjs'],{env,windowsHide:true,stdio:['ignore','pipe','inherit']})
+ const lines=createInterface({input:child.stdout})
+ lines.on('line',line=>{console.log(line);if(line.trim()==='fixture-ready false')visible=false})
+ const connected=await connectToApp(port)
+ browser=connected.browser
+ page=connected.page
+ console.log('CDP ready',page.url())
+ page.on('pageerror',e=>console.log('page error',e.message.slice(0,300)))
+ page.on('console',m=>{if(['error','warning'].includes(m.type()))console.log(m.text().slice(0,240))})
+ const cdp=await page.context().newCDPSession(page)
+ await cdp.send('Emulation.setDeviceMetricsOverride',{width:1280,height:900,deviceScaleFactor:1,mobile:false})
+ await page.goto('http://127.0.0.1:5197/fixtures.html?id=native-chat/pane/actions/Chat295:sample',{timeout:150000})
+ await page.waitForFunction(()=>document.documentElement.dataset.fixtureState!=='loading' && !!document.documentElement.dataset.fixtureState,null,{timeout:90000})
+ console.log(await page.evaluate(()=>document.documentElement.dataset.fixtureError||document.body.innerText.slice(0,200)))
+ const right=()=>page.getByText('Synthetic chat link').click({button:'right',timeout:8000})
+ const item=page.getByRole('menuitem',{name:'Open in Floating Workspace',exact:true})
+ await right()
+ await page.getByRole('menuitem').first().waitFor({timeout:8000})
+ const rows=await page.getByRole('menuitem').allTextContents()
+ console.log('menu',rows)
+ const initial=await page.evaluate(()=>window.probe())
+ console.log('layout before click',JSON.stringify(initial))
+ await shot('menu.png')
+ mark('menu')
+ assert.equal(visible,false)
+ await item.click({timeout:5000})
+ await page.waitForFunction(()=>window.probe().tabs?.length||document.querySelector('[data-sonner-toast]'),null,{timeout:12000}).catch(()=>{})
+ await page.evaluate(()=>window.frames295.settle())
+ const result=await page.evaluate(()=>window.probe())
+ const firstErrors=await page.locator('[data-sonner-toast]').allTextContents()
+ console.log('result',JSON.stringify(result),firstErrors)
+ await item.waitFor({state:'hidden',timeout:5000})
+ await right()
+ await item.waitFor({timeout:5000})
+ await page.evaluate(()=>window.disable())
+ await item.click()
+ await page.locator('[data-sonner-toast]').first().waitFor({timeout:8000})
+ console.log('failure',await page.locator('[data-sonner-toast]').allTextContents())
+ const toastText=await page.locator('[data-sonner-toast]').allTextContents()
+ await shot('failure.png')
+ mark('failure-toast')
+ await item.waitFor({state:'hidden',timeout:5000})
+ await right()
+ await page.getByRole('menuitem').first().waitFor()
+ assert.equal(await item.count(),0)
+ assert.deepEqual(await page.evaluate(()=>window.probe().tabs),result.tabs)
+ const final=await page.evaluate(()=>window.probe())
+ console.log('disabled state',JSON.stringify(final))
+ assert.ok(toastText.some(t=>t.includes('Unable to open URL')))
+ assert.deepEqual(initial.session,['session'])
+ assert.deepEqual(result.session,initial.session)
+ assert.deepEqual(final.session,initial.session)
+ assert.deepEqual(result.activeUrls,['https://example.org/chat?q=1#part'])
+ assert.ok(result.received.some(([kind])=>kind==='records'))
+ assert.deepEqual(result.commands.filter(([kind])=>kind==='openBrowserTab'),[['openBrowserTab',result.floating]])
+ assert.deepEqual(final.commands.filter(([kind])=>kind==='openBrowserTab'),[['openBrowserTab',result.floating]])
+ assert.deepEqual(final.pages,result.pages)
+ assert.equal(final.reveals,1)
+ assert.equal(final.active,result.active)
+ assert.deepEqual(firstErrors,[])
+ assert.equal(result.reveals,1)
+ assert.ok(result.active)
+ assert.equal(result.tabs?.length,1)
+ for(const name of ['Orca Browser','System Browser','Open in new tab','Open in Floating Workspace','Copy link','Copy message','Reply'])assert.ok(rows.some(x=>x.includes(name)),name)
+ assert.deepEqual(result.source,['source'])
+ assert.equal(result.tabs?.[0][0],result.floating)
+ assert.ok(result.pages.includes('https://example.org/chat?q=1#part'))
+ console.log('behavior checks passed; screenshot issues:',JSON.stringify(shotErrors))
+ assert.equal(rows.length,7)
+ mark('chat-assertions')
+ await page.keyboard.press('Escape')
+ await page.getByRole('menuitem').first().waitFor({state:'hidden',timeout:5000})
+ await page.evaluate(()=>window.enable())
+ await page.getByRole('button',{name:'Browser tab',exact:true}).click({button:'right',timeout:8000})
+ await item.waitFor({timeout:5000})
+ await shot('browser.png')
+ mark('browser-menu')
+ await item.click({timeout:5000})
+ await page.waitForFunction(()=>window.probe().tabs?.length===2,null,{timeout:12000})
+ await page.evaluate(()=>window.frames295.settle())
+ const after=await page.evaluate(()=>window.probe())
+ assert.deepEqual(after.session,initial.session)
+ assert.deepEqual(after.source,['source'])
+ assert.deepEqual(after.activeUrls,['https://example.org/browser?joint=1#page'])
+ assert.ok(after.pages.includes('https://example.org/chat?q=1#part'))
+ assert.equal(after.reveals,2)
+ assert.deepEqual(shotErrors,[])
+ mark('browser-assertions')
+}catch(e){
+  mark('failure-line-'+(String(e.stack).match(/fixture-run\.mjs:(\d+)/)?.[1]??'unknown'))
+  console.error(e)
+  if(page)await shot('diagnostic.png',5000)
+  process.exitCode=1
+}finally{
+  if(page)await page.close().catch(()=>{})
+  await browser?.close().catch(()=>{})
+  if(child && child.exitCode===null)child.kill()
+  await vite.close()
+}
+ORCAEOF
+git diff --quiet HEAD
+timeout 900 node fixture-run.mjs
+git diff --quiet HEAD --
+test "$(git rev-parse HEAD^{tree})" = "$EXPECTED_TREE"
