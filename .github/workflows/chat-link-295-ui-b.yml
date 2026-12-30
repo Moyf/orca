@@ -58,7 +58,7 @@ jobs:
           node config/scripts/electron-installation/platform-layout/install-electron-package-binary.mjs
           cat > src/renderer/src/components/native-chat/pane/actions/Chat295.fixture.tsx <<'ORCAEOF'
           import {drawTabsFromMain} from '@/store/slices/tabs/tabs-drawn-from-main.test-fixture'
-          import {layoutApplyTestTransport as transport} from '@/runtime/workspace-layout/testing/layout-apply-test-transport.test-fixture'
+          import {layoutApplyTestTransport as transport,runtimeLayoutClientWithTestFrames} from '@/runtime/workspace-layout/testing/layout-apply-test-transport.test-fixture'
           import {useState} from 'react'
           import {defineFixture} from '@/component-fixtures/component-fixture'
           import {useAppStore} from '@/store'
@@ -89,7 +89,25 @@ jobs:
           export const sample=defineFixture({
            width:600,
            async interact(){
+             const api=window.api.runtime
+             const {call,subscribe}=api
+             const envelope=result=>({ok:true,result,_meta:{runtimeId:'synthetic295'}})
+             const stream=runtimeLayoutClientWithTestFrames({})
+             const received=[]
+             api.subscribe=async(request,send)=>{
+               if(request.method!=='layout.subscribe')return subscribe(request,send)
+               const sub=stream.subscribeRuntimeLayout({kind:'local'},request.params,frame=>{
+                 received.push([frame.type,frame.seq])
+                 // The fixture snapshot omits the stream epoch used by its subsequent records.
+                 send(envelope(frame.type==='snapshot'?{...frame,epoch:'layout-apply-test-epoch'}:frame))
+               },()=>{})
+               return {unsubscribe:()=>sub.close()}
+             }
+             api.call=async request=>request.method==='layout.apply'
+               ? envelope(await transport.call(request.params))
+               : call(request)
              window.frames295=await drawTabsFromMain(useAppStore)
+             if(received[0]?.[0]!=='snapshot')throw Error('Missing synthetic layout snapshot')
              window.reveals=0
              window.addEventListener('orca-toggle-floating-terminal',()=>window.reveals++)
              const tab=makeStructuredChatTab({worktreeId:id,id:'source',entityId:'session',executionHostId:'local'})
@@ -99,7 +117,7 @@ jobs:
                worktreesByRepo:{'repo-1':[makeWorktree({id,repoId:'repo-1',hostId:'local'})]},
                unifiedTabsByWorktree:{[id]:[tab],[floating]:[]},groupsByWorktree:{[id]:[group]},activeGroupIdByWorktree:{[id]:'g'}})
              registerHttpLinkStoreAccessor(get)
-             window.probe=()=>({reveals:window.reveals,commands:transport.sent.map(c=>[c.type,c.workspace]),active:get().activeBrowserTabIdByWorktree[floating],source:get().unifiedTabsByWorktree[id]?.map(t=>t.id),tabs:get().browserTabsByWorktree[floating]?.map(t=>[t.worktreeId,t.url,t.executionHostId]),pages:Object.values(get().browserPagesByWorkspace).flat().map(p=>p.url),floating})
+             window.probe=()=>({received,session:get().unifiedTabsByWorktree[id]?.map(t=>t.entityId),activeUrls:get().browserPagesByWorkspace[get().activeBrowserTabIdByWorktree[floating]]?.map(p=>p.url),reveals:window.reveals,commands:transport.sent.map(c=>[c.type,c.workspace]),active:get().activeBrowserTabIdByWorktree[floating],source:get().unifiedTabsByWorktree[id]?.map(t=>t.id),tabs:get().browserTabsByWorktree[floating]?.map(t=>[t.worktreeId,t.url,t.executionHostId]),pages:Object.values(get().browserPagesByWorkspace).flat().map(p=>p.url),floating})
              window.disable=()=>useAppStore.setState({settings:{...get().settings,floatingTerminalEnabled:false}})
            },
            render:()=> <Message/>
@@ -120,21 +138,37 @@ jobs:
           import {createServer} from 'vite'
           import {spawn} from 'node:child_process'
           import {pickFreePort,connectToApp} from './config/scripts/windows-apphang-repro/electron-dev-session.mjs'
-          import {once} from 'node:events'
+          import {writeFileSync} from 'node:fs'
           import {createInterface} from 'node:readline'
           import electron from 'electron'
           import assert from 'node:assert/strict'
-          const transportPlugin={name:'fixture-layout-transport',enforce:'pre',transform(code,id){
-            const transport='@/runtime/workspace-layout/testing/layout-apply-test-transport.test-fixture'
-            if(id.endsWith('/commands/layout-apply-call.ts')){
-              return code.replace("import { callRuntimeRpc } from '@/runtime/rpc/calls/runtime-rpc-call'", "import * as realRpc from '@/runtime/rpc/calls/runtime-rpc-call'; import {runtimeRpcClientWithLayoutApply} from '"+transport+"'; const callRuntimeRpc=(...args)=>runtimeRpcClientWithLayoutApply(realRpc).callRuntimeRpc(...args)")
-            }
-            if(id.endsWith('/frames/layout-frame-stream.ts')){
-              return code.replace("import { subscribeRuntimeLayout, type RuntimeLayoutStreamStatus } from './runtime-layout-client'", "import * as realLayout from './runtime-layout-client'; import {runtimeLayoutClientWithTestFrames} from '"+transport+"'; const subscribeRuntimeLayout=(...args)=>runtimeLayoutClientWithTestFrames(realLayout).subscribeRuntimeLayout(...args)")
-            }
-          }}
-          const vite=await createServer({plugins:[transportPlugin],configFile:'config/vite.fixtures.config.ts',experimental:{bundledDev:true},server:{host:'127.0.0.1',open:false,hmr:false,port:5197,strictPort:true},logLevel:'warn'})
+          const vite=await createServer({configFile:'config/vite.fixtures.config.ts',experimental:{bundledDev:true},server:{host:'127.0.0.1',open:false,hmr:false,port:5197,strictPort:true},logLevel:'warn'})
           let child,browser,page,visible=true
+          const shotErrors=[]
+          async function shot(path,ms=30000){
+            let session,timer,expired=false
+            const capture=async()=>{
+              session=await page.context().newCDPSession(page)
+              try{
+                if(expired)return
+                const {data}=await session.send('Page.captureScreenshot',{format:'png'})
+                if(expired)return
+                const png=Buffer.from(data,'base64')
+                assert.ok(png.length>8 && png.toString('ascii',1,4)==='PNG')
+                writeFileSync(path,png)
+                console.log('captured',path,png.length)
+              }finally{await session.detach()}
+            }
+            try{
+              await Promise.race([capture(),new Promise((_,reject)=>{
+                timer=setTimeout(()=>{expired=true;reject(Error(path+' CDP timeout'))},ms)
+              })])
+            }catch(error){
+              shotErrors.push(path+': '+error.message)
+              console.error('capture failed',path,error.message)
+              if(expired && session)void session.detach().catch(()=>{})
+            }finally{clearTimeout(timer)}
+          }
           try {
            await vite.listen()
            const port=await pickFreePort()
@@ -160,13 +194,16 @@ jobs:
            await page.getByRole('menuitem').first().waitFor({timeout:8000})
            const rows=await page.getByRole('menuitem').allTextContents()
            console.log('menu',rows)
-           await page.screenshot({path:'menu.png'})
+           const initial=await page.evaluate(()=>window.probe())
+           console.log('layout before click',JSON.stringify(initial))
+           await shot('menu.png')
            assert.equal(visible,false)
            await item.click({timeout:5000})
            await page.waitForFunction(()=>window.probe().tabs?.length||document.querySelector('[data-sonner-toast]'),null,{timeout:12000}).catch(()=>{})
            await page.evaluate(()=>window.frames295.settle())
            const result=await page.evaluate(()=>window.probe())
-           console.log('result',JSON.stringify(result),await page.locator('[data-sonner-toast]').allTextContents())
+           const firstErrors=await page.locator('[data-sonner-toast]').allTextContents()
+           console.log('result',JSON.stringify(result),firstErrors)
            await item.waitFor({state:'hidden',timeout:5000})
            await right()
            await item.waitFor({timeout:5000})
@@ -174,13 +211,27 @@ jobs:
            await item.click()
            await page.locator('[data-sonner-toast]').first().waitFor({timeout:8000})
            console.log('failure',await page.locator('[data-sonner-toast]').allTextContents())
-           await page.screenshot({path:'failure.png'})
+           const toastText=await page.locator('[data-sonner-toast]').allTextContents()
+           await shot('failure.png')
            await item.waitFor({state:'hidden',timeout:5000})
            await right()
            await page.getByRole('menuitem').first().waitFor()
            assert.equal(await item.count(),0)
            assert.deepEqual(await page.evaluate(()=>window.probe().tabs),result.tabs)
-           assert.ok((await page.locator('[data-sonner-toast]').allTextContents()).some(t=>t.includes('Unable to open URL')))
+           const final=await page.evaluate(()=>window.probe())
+           console.log('disabled state',JSON.stringify(final))
+           assert.ok(toastText.some(t=>t.includes('Unable to open URL')))
+           assert.deepEqual(initial.session,['session'])
+           assert.deepEqual(result.session,initial.session)
+           assert.deepEqual(final.session,initial.session)
+           assert.deepEqual(result.activeUrls,['https://example.org/chat?q=1#part'])
+           assert.ok(result.received.some(([kind])=>kind==='records'))
+           assert.deepEqual(result.commands.filter(([kind])=>kind==='openBrowserTab'),[['openBrowserTab',result.floating]])
+           assert.deepEqual(final.commands.filter(([kind])=>kind==='openBrowserTab'),[['openBrowserTab',result.floating]])
+           assert.deepEqual(final.pages,result.pages)
+           assert.equal(final.reveals,1)
+           assert.equal(final.active,result.active)
+           assert.deepEqual(firstErrors,[])
            assert.equal(result.reveals,1)
            assert.ok(result.active)
            assert.equal(result.tabs?.length,1)
@@ -188,9 +239,11 @@ jobs:
            assert.deepEqual(result.source,['source'])
            assert.equal(result.tabs?.[0][0],result.floating)
            assert.ok(result.pages.includes('https://example.org/chat?q=1#part'))
+           console.log('behavior checks passed; screenshot issues:',JSON.stringify(shotErrors))
+           assert.deepEqual(shotErrors,[])
           }catch(e){
             console.error(e)
-            if(page) await page.screenshot({path:'diagnostic.png',timeout:5000}).catch(()=>{})
+            if(page)await shot('diagnostic.png',5000)
             process.exitCode=1
           }finally{
             if(page)await page.close().catch(()=>{})
