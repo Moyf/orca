@@ -1,4 +1,4 @@
-name: Right panel Windows verification
+name: Right panel baseline and exit diagnostics
 on:
   push:
     branches: [verify/right-panel-fa6f6668]
@@ -6,7 +6,7 @@ permissions:
   contents: read
 jobs:
   validate:
-    if: github.repository == 'Moyf/orca'
+    if: github.repository == 'Moyf/orca' && github.event.before == '8440506136055a114f8e178daa45085255155967' && github.run_attempt == 1
     runs-on: windows-latest
     timeout-minutes: 50
     strategy:
@@ -14,16 +14,15 @@ jobs:
       max-parallel: 1
       matrix:
         include:
-          - label: feature
+          - label: feature-base
+            sha: 6a5f6768169c3b72f93d72081322d4ae534b86eb
+            tree: 7cddd5c4a5819a4e5988cdc2c686e658f8fb9cc4
+          - label: af-base
+            sha: 1151b7af792814cc18a6f543058eddbb28764bfb
+            tree: e30a6fc0e726965740994c749259b1455e91c681
+          - label: feature-exit
             sha: 3cee2f7980a7e043ff4495ea22ef5776d3d332d1
-            original: f3990e91d6d83f9db66368a112e4774538f678ab
-            base: 6a5f6768169c3b72f93d72081322d4ae534b86eb
             tree: 7f0e9092f80d4ff6b447070d7562a3ed09b1db71
-          - label: af
-            sha: 55a8a547854038074888d371fd71af0552208292
-            original: 3c9a2484303e556b7cbb3e2ffc9c9c5afb8a2111
-            base: 1151b7af792814cc18a6f543058eddbb28764bfb
-            tree: 233e5f8c0430a3c4414588486a5ccb08d7193a17
     name: Windows / ${{ matrix.label }}
     env:
       ORCA_BACKGROUND_LAUNCH: '1'
@@ -32,9 +31,7 @@ jobs:
       CARGO_BUILD_JOBS: '2'
       CMAKE_BUILD_PARALLEL_LEVEL: '2'
       NODE_OPTIONS: --max-old-space-size=6144
-      ORIGINAL: ${{ matrix.original }}
       SHA: ${{ matrix.sha }}
-      BASE: ${{ matrix.base }}
       TREE: ${{ matrix.tree }}
     steps:
       - name: Use canonical Windows paths and repository LF endings
@@ -51,17 +48,13 @@ jobs:
         with:
           fetch-depth: 8
           persist-credentials: false
-      - name: Verify exact candidate and first-parent base
+      - name: Verify pinned commit and tree
         run: |
-          Copy-Item .github/split-probe.txt $env:RUNNER_TEMP
+          if ('${{ matrix.label }}' -eq 'feature-exit') { Copy-Item .github/split-probe.txt $env:RUNNER_TEMP }
           git checkout --detach $env:SHA
           if ((git rev-parse HEAD) -ne $env:SHA -or (git rev-parse 'HEAD^{tree}') -ne $env:TREE) { throw 'Unexpected tree' }
-          if ((git rev-parse 'HEAD^1') -ne $env:ORIGINAL -or (git rev-parse 'HEAD^1^1') -ne $env:BASE -or (git merge-base HEAD $env:BASE) -ne $env:BASE) { throw 'Wrong base' }
-          if ((git rev-parse 'HEAD^1^2') -ne 'c15c9613623636971b5411923924ac5198a4645b') { throw 'Wrong PR parent' }
-          if (git diff --name-only $env:BASE HEAD -- .github) { throw 'Unexpected workflow delta' }
-          git log -1 --format="%H %P %T"
-          git diff --stat $env:BASE HEAD
-          git diff --check $env:BASE HEAD
+          git log -1 --format="%H %T"
+          if (git status --porcelain) { throw 'Unexpected checkout changes' }
       - uses: pnpm/setup@v2
         with:
           install: false
@@ -80,62 +73,49 @@ jobs:
           pnpm --version
           bun --version
           pnpm install --frozen-lockfile
-      - name: Targeted split state and persistence tests
+      - name: Original baseline files only
+        if: matrix.label != 'feature-exit'
         run: |
-          pnpm test src/renderer/src/components/right-sidebar/layout/right-sidebar-split-state.test.ts --maxWorkers=2
-      - name: Build and exercise isolated hidden Electron
-        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+          $files = @('src/main/runtime/terminal/recovery/terminal-usage-limit-spent-host.test.ts')
+          if ('${{ matrix.label }}' -eq 'af-base') {
+            $files += 'src/main/telemetry/client-opt-out-during-sdk-load.test.ts'
+          }
+          git ls-files --stage -- @files
+          foreach ($file in $files) { if (!(Test-Path -LiteralPath $file)) { throw "Missing $file" } }
+          git diff --exit-code HEAD --
+          if ($LASTEXITCODE) { throw 'Unexpected tracked change' }
+          pnpm test @files --maxWorkers=2
+          $code = $LASTEXITCODE
+          Write-Host "Original baseline $env:SHA exit=$code"
+          exit $code
+      - name: Single hidden Electron exit diagnostic
+        if: matrix.label == 'feature-exit'
+        env:
+          ORCA_E2E_SHUTDOWN_TIMING: '1'
         run: |
           pnpm run ensure:electron-runtime
           if ($LASTEXITCODE) { throw 'Electron unavailable' }
-          $setup = $null
+          git diff --exit-code HEAD --
+          if ($LASTEXITCODE) { throw 'Unexpected tracked change' }
           Copy-Item "$env:RUNNER_TEMP/split-probe.txt" tests/e2e/split-probe.spec.ts
+          $timeline = Join-Path $env:RUNNER_TEMP 'split-timing.jsonl'
+          $code = 1
           try {
-            if ($env:ORIGINAL.StartsWith('3c9a248')) {
-              $setup = 'tests/e2e/global-setup.ts'
-              $text = [IO.File]::ReadAllText((Resolve-Path $setup))
-              if (!$text.Contains("execSync('npx electron-vite build --mode e2e'")) { throw 'AF entry changed' }
-              if (!(Test-Path config/scripts/desktop-build/execution/run-electron-vite-build.mjs)) { throw 'Missing build runner' }
-              $text = $text.Replace("execSync('npx electron-vite build --mode e2e'", "execSync('node config/scripts/desktop-build/execution/run-electron-vite-build.mjs --mode e2e'")
-              [IO.File]::WriteAllText((Resolve-Path $setup), $text)
-              git diff -- $setup
-            }
             pnpm exec playwright test --config tests/playwright.config.ts --project electron-headless --workers=1 --retries=0 tests/e2e/split-probe.spec.ts
-            if ($LASTEXITCODE) { throw 'Split probe failed' }
+            $code = $LASTEXITCODE
           } finally {
-            if ($setup) { git restore --source=HEAD --worktree -- $setup }
+            $record = @{ phase='playwright-exit'; utc=[DateTime]::UtcNow.ToString('o'); exitCode=$code } | ConvertTo-Json -Compress
+            Add-Content -LiteralPath $timeline -Value $record
+            Write-Host $record
             Remove-Item -LiteralPath tests/e2e/split-probe.spec.ts
           }
-      - name: Gate the exact candidate
-        id: gate
-        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
-        run: |
-          git status --short
-          git ls-files --eol src/renderer/src/i18n/locales/en.json
-          if (git diff --name-only HEAD) { throw 'Tracked candidate files changed' }
-          if ((git rev-parse 'HEAD^{tree}') -ne $env:TREE) { throw 'Tree changed' }
-          pnpm check:changed --base=$env:BASE --maxWorkers=2
-      - name: Compare previous failing suites on the unchanged first-parent baseline
-        if: ${{ !cancelled() && steps.gate.outcome == 'failure' }}
-        run: |
-          $files = @(
-            'src/main/daemon/providers/routing/daemon-attach-owner-lookup.test.ts'
-            'src/main/runtime/session-lifecycle/projection/restart-agent-pane-in-place.test.ts'
-            'src/main/workspaces/cleanup/workspace-cleanup-bot-auto-cleanup.test.ts'
-          )
-          if ($env:ORIGINAL.StartsWith('f3990e9')) {
-            $files += 'src/main/runtime/terminal/lifecycle/restart-pane-selected-account.test.ts'
-          }
-          git diff --exit-code $env:BASE HEAD -- package.json pnpm-lock.yaml config/.bun-version @files
-          if ($LASTEXITCODE) { throw 'Dependencies or tests differ' }
-          git checkout --detach $env:BASE
-          if ((git rev-parse HEAD) -ne $env:BASE) { throw 'Incorrect comparison tree' }
-          git log -1 --format="%H %T"
-          pnpm test @files --maxWorkers=2
+          exit $code
       - uses: actions/upload-artifact@v4
-        if: always()
+        if: always() && matrix.label == 'feature-exit'
         with:
-          name: split-${{ matrix.label }}
-          path: ${{ runner.temp }}/panel-evidence/*.png
-          if-no-files-found: ignore
+          name: split-exit-evidence
+          path: |
+            ${{ runner.temp }}/split-timing.jsonl
+            ${{ runner.temp }}/panel-evidence/*.png
+          if-no-files-found: warn
           retention-days: 7

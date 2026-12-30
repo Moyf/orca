@@ -1,11 +1,18 @@
 import { test, expect } from '@stablyai/playwright-test'
 import { createRestartSession, attachRepoAndOpenTerminal } from './desktop/electron-fixtures/orca-restart'
 import { seedTestRepository } from './global-setup'
-import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { appendFileSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
 
 test('split and restore a retained local plugin', async ({}, info) => {
   test.setTimeout(210000)
+  const started = performance.now()
+  const mark = (phase, extra={}) => {
+    const row = JSON.stringify({phase,utc:new Date().toISOString(),elapsedMs:Math.round(performance.now()-started),...extra})
+    appendFileSync(path.join(process.env.RUNNER_TEMP,'split-timing.jsonl'),row+'\n')
+    console.log('[probe]',row)
+  }
+  mark('test-start')
   const session = createRestartSession(info, { ORCA_BACKGROUND_LAUNCH: '1' })
   const file = path.join(session.userDataDir, 'orca-data.json')
   const profile = JSON.parse(readFileSync(file, 'utf8'))
@@ -24,19 +31,30 @@ test('split and restore a retained local plugin', async ({}, info) => {
   writeFileSync(path.join(folder,'panel.html'), '<!doctype html><html><body><label>Probe Deck <input id="probe-marker" value="fresh"></label></body></html>')
   let app, page
   const shot = async name => {
+    mark(name+':attach-start')
     const cdp = await page.context().newCDPSession(page)
     try {
+      mark(name+':screenshot-start')
       const {data} = await cdp.send('Page.captureScreenshot',{format:'png'})
       writeFileSync(path.join(evidence,name+'.png'),Buffer.from(data,'base64'))
+      mark(name+':screenshot-end')
       console.log(name,await state())
-    } finally { await cdp.detach() }
+    } finally {
+      mark(name+':detach-start')
+      await cdp.detach()
+      mark(name+':detach-end')
+    }
   }
   async function boot() {
+    mark('launch-start')
     ;({app,page} = await session.launch())
+    mark('launch-end')
+    app.process().once('exit',(code,signal)=>mark('electron-exit',{code,signal}))
     await page.setViewportSize({width:1440,height:900})
     page.on('pageerror', e => console.log('pageerror',e.message))
     await page.waitForFunction(() => window.__store?.getState().workspaceSessionReady === true)
     expect(await page.evaluate(() => window.__store.getState().settings.pluginSystemEnabled)).toBe(true)
+    mark('ready')
   }
   const state = () => page.evaluate(() => {
     const s = window.__store.getState()
@@ -149,7 +167,9 @@ test('split and restore a retained local plugin', async ({}, info) => {
     expect(await marker()).toBe('kept')
     await shot('05-small')
     await page.setViewportSize({width:1440,height:900})
+    mark('restart-close-start')
     await session.close(app)
+    mark('restart-close-end')
     app=undefined
     await boot()
     await expect.poll(state,{timeout:22000}).toEqual(['source-control',tab,ratio])
@@ -165,10 +185,16 @@ test('split and restore a retained local plugin', async ({}, info) => {
     await page.evaluate(pluginKey=>window.api.plugins.setEnabled({pluginKey,enabled:false}),key)
     await expect(surface()).toHaveCount(0)
     await expect.poll(state).toEqual(['source-control',null,ratio])
+    mark('last-assertion-start')
     await expect(handle()).toHaveCount(0)
+    mark('last-assertion-end')
     await shot('09-disabled')
   } catch(e) {
     if(page && !page.isClosed()) await shot('failure').catch(()=>{})
     throw e
-  } finally { await session.dispose(app) }
+  } finally {
+    mark('dispose-start')
+    await session.dispose(app)
+    mark('dispose-end')
+  }
 })
