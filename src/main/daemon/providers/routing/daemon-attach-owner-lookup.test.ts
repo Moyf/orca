@@ -234,11 +234,14 @@ describe('stable pane adoption after a stale owner inventory', () => {
     const platform = process.platform
     try {
       Object.defineProperty(process, 'platform', { value: 'win32' })
-      const idle = adapter(62)
+      const rows: PtyProcessInfo[] = []
+      const idle = adapter(63, rows)
+      idle.requestIdleRetirement.mockResolvedValue({ state: 'retiring' })
       const router = openRouter(adapter(64), idle)
       await router.discoverLegacySessions()
       expect(exitProof.supportsLegacyDaemonExitProof()).toBe(false)
-      expect(idle.requestIdleRetirement).not.toHaveBeenCalled()
+      rows.push(savedRow)
+      await expect(pane(router).adopt()).resolves.toEqual(savedResult)
       expect(router.getLegacyAdapters()).toEqual([idle.provider])
     } finally {
       Object.defineProperty(process, 'platform', { value: platform })
