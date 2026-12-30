@@ -71,7 +71,11 @@ let stopObservingTeamCapabilities: (() => void) | null = null
 
 const telemetryAdmissionListeners = createListenerSet()
 
-const appOpened = createAppOpenedSession(track, () => storeRef, () => shuttingDown)
+const appOpened = createAppOpenedSession(
+  track,
+  () => storeRef,
+  () => shuttingDown
+)
 
 export function initTelemetry(store: Store, scheduleStart: postHogStart.StartScheduler): void {
   // Retain Store even for contributor builds so opt-out persists.
