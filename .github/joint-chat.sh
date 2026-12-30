@@ -157,30 +157,42 @@ import {createInterface} from 'node:readline'
 import electron from 'electron'
 import assert from 'node:assert/strict'
 const vite=await createServer({configFile:'config/vite.fixtures.config.ts',experimental:{bundledDev:true},server:{host:'127.0.0.1',open:false,hmr:false,port:5197,strictPort:true},logLevel:'warn'})
-let child,browser,page,visible=true
+let child,browser,page,cdp,visible=true
+function diagnose(error){
+ const name=['AssertionError','TimeoutError','Error','TypeError','ProtocolError','RangeError','ReferenceError'].includes(error.name)?error.name:'other'
+ const tag=String(error.message).match(/Target closed|Session closed|Protocol error|Unable to capture screenshot|timeout|timed out|ENOENT|EPERM|EACCES|ENOSPC|not visible|strict mode violation|Execution context was destroyed/i)?.[0]??'unknown'
+ return name+' '+tag+' line='+(String(error.stack).match(/fixture-run\.mjs:(\d+)/)?.[1]??'unknown')
+}
 const shotErrors=[]
 async function shot(path,ms=30000){
-  let session,timer,expired=false
+  let timer,expired=false,phase='render'
+  const start=Date.now()
+  mark('start '+path)
   const capture=async()=>{
-    session=await page.context().newCDPSession(page)
-    try{
+    await page.evaluate(async()=>{await document.fonts.ready;await new Promise(done=>requestAnimationFrame(()=>requestAnimationFrame(()=>done(true))))})
+    phase='capture'
+    {
       if(expired)return
-      const {data}=await session.send('Page.captureScreenshot',{format:'png'})
+      const {data}=await cdp.send('Page.captureScreenshot',{format:'png'})
       if(expired)return
+      phase="png"
       const png=Buffer.from(data,'base64')
       assert.ok(png.length>8 && png.toString('ascii',1,4)==='PNG')
+      phase='write'
       writeFileSync(path,png)
+      mark('saved '+path+' bytes='+png.length+' ms='+(Date.now()-start))
       console.log('captured',path,png.length)
-    }finally{await session.detach()}
+    }
   }
   try{
     await Promise.race([capture(),new Promise((_,reject)=>{
       timer=setTimeout(()=>{expired=true;reject(Error(path+' CDP timeout'))},ms)
     })])
   }catch(error){
+    mark('capture-error '+path+' '+phase+' '+(expired?'timeout':diagnose(error))+' ms='+(Date.now()-start))
     shotErrors.push(path+': '+error.message)
     console.error('capture failed',path,error.message)
-    if(expired && session)void session.detach().catch(()=>{})
+
   }finally{clearTimeout(timer)}
 }
 try {
@@ -188,7 +200,7 @@ try {
  const port=await pickFreePort()
  const env={...process.env}
  delete env.ELECTRON_RUN_AS_NODE
- child=spawn(electron,['--user-data-dir='+process.env.TEMP+'/joint-chat','--remote-debugging-port='+port,'fixture-main.cjs'],{env,windowsHide:true,stdio:['ignore','pipe','inherit']})
+ child=spawn(electron,['--disable-backgrounding-occluded-windows','--disable-renderer-backgrounding','--user-data-dir='+process.env.TEMP+'/joint-chat','--remote-debugging-port='+port,'fixture-main.cjs'],{env,windowsHide:true,stdio:['ignore','pipe','inherit']})
  const lines=createInterface({input:child.stdout})
  lines.on('line',line=>{console.log(line);if(line.trim()==='fixture-ready false')visible=false})
  const connected=await connectToApp(port)
@@ -197,7 +209,7 @@ try {
  console.log('CDP ready',page.url())
  page.on('pageerror',e=>console.log('page error',e.message.slice(0,300)))
  page.on('console',m=>{if(['error','warning'].includes(m.type()))console.log(m.text().slice(0,240))})
- const cdp=await page.context().newCDPSession(page)
+ cdp=await page.context().newCDPSession(page)
  await cdp.send('Emulation.setDeviceMetricsOverride',{width:1280,height:900,deviceScaleFactor:1,mobile:false})
  await page.goto('http://127.0.0.1:5197/fixtures.html?id=native-chat/pane/actions/Chat295:sample',{timeout:150000})
  await page.waitForFunction(()=>document.documentElement.dataset.fixtureState!=='loading' && !!document.documentElement.dataset.fixtureState,null,{timeout:90000})
@@ -274,14 +286,17 @@ try {
  assert.deepEqual(after.activeUrls,['https://example.org/browser?joint=1#page'])
  assert.ok(after.pages.includes('https://example.org/chat?q=1#part'))
  assert.equal(after.reveals,2)
+ mark('browser-behavior-passed')
  assert.deepEqual(shotErrors,[])
  mark('browser-assertions')
 }catch(e){
+  mark('failed '+diagnose(e))
   mark('failure-line-'+(String(e.stack).match(/fixture-run\.mjs:(\d+)/)?.[1]??'unknown'))
   console.error(e)
   if(page)await shot('diagnostic.png',5000)
   process.exitCode=1
 }finally{
+  if(cdp)await cdp.detach().catch(error=>{mark('detach-error '+diagnose(error));process.exitCode=1})
   if(page)await page.close().catch(()=>{})
   await browser?.close().catch(()=>{})
   if(child && child.exitCode===null)child.kill()
@@ -289,6 +304,9 @@ try {
 }
 ORCAEOF
 git diff --quiet HEAD
-timeout 900 node fixture-run.mjs
+code=0
+timeout 900 node fixture-run.mjs || code=$?
+echo "fixture-run=$code" >> "$PAIR_DIR/exits.txt"
+if test "$code" != 0; then exit "$code"; fi
 git diff --quiet HEAD --
 test "$(git rev-parse HEAD^{tree})" = "$EXPECTED_TREE"

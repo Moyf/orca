@@ -1,4 +1,4 @@
-name: Joint AF Windows verification
+name: AF focused menu and two direct files
 on:
   push:
     branches: [verify/right-panel-fa6f6668]
@@ -6,9 +6,9 @@ permissions:
   contents: read
 jobs:
   joint:
-    if: github.repository == 'Moyf/orca' && github.event.before == 'f41681494f5c6d20a98826f29ab4e83a53f66e34' && github.run_attempt == 1
+    if: github.repository == 'Moyf/orca' && github.event.before == 'b42f7110797c4c168b6922446f9d32d8289f6d37' && github.run_attempt == 1
     runs-on: windows-latest
-    timeout-minutes: 150
+    timeout-minutes: 50
     env:
       ORCA_BACKGROUND_LAUNCH: '1'
       RAYON_NUM_THREADS: '2'
@@ -16,9 +16,11 @@ jobs:
       CARGO_BUILD_JOBS: '2'
       CMAKE_BUILD_PARALLEL_LEVEL: '2'
       NODE_OPTIONS: --max-old-space-size=6144
-      JOINT_PREVIOUS: f41681494f5c6d20a98826f29ab4e83a53f66e34
+      JOINT_PREVIOUS: b42f7110797c4c168b6922446f9d32d8289f6d37
       BASE: 1151b7af792814cc18a6f543058eddbb28764bfb
       CANDIDATE: ceae71da42ff944d6745d1a2953464424a39fa08
+      PAIR_FILES: src/renderer/src/components/right-sidebar/layout/right-sidebar-split-state.test.ts|src/renderer/src/runtime/workspace-layout/intents/layout-owner-pending-tabs.test.ts
+      PAIR_SIDE: focused
       EXPECTED_TREE: 34ed8228073dcd5e4acf26d4d2b9985b4f44c56d
     steps:
       - run: |
@@ -46,7 +48,7 @@ jobs:
         id: ready
         run: |
           if ((node -v) -ne 'v24.24.0' -or (pnpm -v) -ne '12.18.0' -or (bun -v) -ne '1.5.0') { throw 'Version drift' }
-          if ((git rev-parse HEAD^1) -ne $env:JOINT_PREVIOUS -or (git rev-parse HEAD^2) -ne $env:CANDIDATE -or (git rev-parse "$env:CANDIDATE^{tree}") -ne $env:EXPECTED_TREE -or (git rev-parse "$env:BASE^{tree}") -ne 'e30a6fc0e726965740994c749259b1455e91c681') { throw 'Tree drift' }
+          if ((git rev-parse HEAD^1) -ne $env:JOINT_PREVIOUS -or (git rev-parse HEAD^1^2) -ne $env:CANDIDATE -or (git rev-parse "$env:CANDIDATE^{tree}") -ne $env:EXPECTED_TREE -or (git rev-parse "$env:BASE^{tree}") -ne 'e30a6fc0e726965740994c749259b1455e91c681') { throw 'Tree drift' }
           if ((git log -1 --format=%P $env:CANDIDATE) -ne '55a8a547854038074888d371fd71af0552208292 b23bfc24f927f656aee9755139a854b8aa2a37e6' -or (git merge-base "$env:CANDIDATE^1" "$env:CANDIDATE^2") -ne $env:BASE) { throw 'Parent drift' }
           git diff --quiet $env:BASE $env:CANDIDATE -- .github tests/e2e package.json pnpm-lock.yaml config/scripts/test-runtime config/vitest.config.ts
           if ($LASTEXITCODE) { throw 'Unexpected verification or dependency change' }
@@ -54,7 +56,7 @@ jobs:
           if ($LASTEXITCODE) { throw 'Invalid whitespace' }
           git log -1 --format='%H %T %P' $env:CANDIDATE | Tee-Object "$env:PAIR_DIR/identity.txt"
           Copy-Item .github/panel-pair.mjs $env:RUNNER_TEMP
-          foreach ($side in 'gate','ui') {
+          foreach ($side in 'focused') {
             git worktree add --detach "$env:RUNNER_TEMP/$side" $env:CANDIDATE
             if ($LASTEXITCODE) { throw 'Cannot isolate candidate' }
             if ((git -C "$env:RUNNER_TEMP/$side" rev-parse HEAD) -ne $env:CANDIDATE -or (git -C "$env:RUNNER_TEMP/$side" status --porcelain)) {throw 'Dirty input'}
@@ -63,171 +65,63 @@ jobs:
           $canonical=node -p "require('node:fs').realpathSync.native(process.argv[1])" $tmp.FullName
           if (!$canonical -or $canonical.Contains('~')) {throw 'Short path'}
           foreach ($key in 'TEMP','TMP','TMPDIR') { "$key=$canonical" >> $env:GITHUB_ENV }
-      - name: Install frozen packages on clean gate tree
+      - name: Frozen dependencies for the focused subset
         id: install
-        working-directory: ${{ runner.temp }}/gate
+        working-directory: ${{ runner.temp }}/focused
         run: |
           pnpm install --frozen-lockfile
           $code=$LASTEXITCODE
           "install=$code" >> "$env:PAIR_DIR/exits.txt"
           exit $code
-      - name: Check all three merged locales and original values
-        if: ${{ !cancelled() && steps.ready.outcome == 'success' }}
-        working-directory: ${{ runner.temp }}/gate
+      - name: Two targeted files only
+        working-directory: ${{ runner.temp }}/focused
+        timeout-minutes: 15
         run: |
-          node "$env:GITHUB_WORKSPACE/.github/joint-select.mjs" locales
+          $files=$env:PAIR_FILES.Split('|')
+          if ($files.Count -ne 2 -or ($files -join ' ').Length -gt 6000) { throw 'Invalid scope' }
+          foreach ($f in $files) { if (!(Test-Path -LiteralPath $f)) {throw 'Missing test'} }
+          $files | Set-Content "$env:PAIR_DIR/selected.txt"
+          $first=$null
+          pnpm test @files --maxWorkers=2 --reporter=../panel-pair.mjs 2>&1 | ForEach-Object {
+            if (!$first -and "$_" -match '(ERR_PNPM_[A-Z_]+|ELIFECYCLE|ENOENT|EACCES|ENOSPC|EPERM|ETIMEDOUT|MODULE_NOT_FOUND|ERR_MODULE_NOT_FOUND|SyntaxError|TypeError|RangeError|ReferenceError|AssertionError|command line is too long|timed out|cannot find module|failed to load)') {
+              $first=$Matches[1]
+              $first | Set-Content "$env:PAIR_DIR/direct-first.txt"
+            }
+          }
           $code=$LASTEXITCODE
-          "locales=$code" >> "$env:PAIR_DIR/exits.txt"
-          exit $code
-      - name: AF direct selection via check-changed buildTasks
+          "direct=$code" >> "$env:PAIR_DIR/exits.txt"
+          $report=Get-Content "$env:PAIR_DIR/focused-cases.json" -Raw | ConvertFrom-Json
+          $report.totals | ConvertTo-Json
+          if ($code) {exit $code}
+          foreach ($i in 0,1) {
+            $rows=@($report.rows | Where-Object file -eq $files[$i])
+            if ($rows.Count -ne @(5,1)[$i] -or ($rows | Where-Object state -ne 'passed')) {throw 'Missing or unexpected cases'}
+          }
+          if ($report.totals.selected -ne 6 -or $report.suites.Count -or $report.unhandled.Count) {throw 'Incomplete focused report'}
+      - name: Hidden synthetic chat and browser menu
         if: ${{ !cancelled() && steps.install.outcome == 'success' }}
-        id: targets
-        working-directory: ${{ runner.temp }}/gate
-        run: |
-          node "$env:GITHUB_WORKSPACE/.github/joint-select.mjs"
-          $code=$LASTEXITCODE
-          "selection=$code" >> "$env:PAIR_DIR/exits.txt"
-          exit $code
-      - name: Verify selected files and case counts
-        if: ${{ !cancelled() && steps.targets.outcome == 'success' }}
-        working-directory: ${{ runner.temp }}/gate
-        run: |
-          $batches=Get-Content "$env:PAIR_DIR/batches.json" -Raw | ConvertFrom-Json
-          $exitCode=0
-          $i=0
-          foreach ($batch in $batches) {
-            $i++
-            $files=@($batch.files)
-            if(!$files.Count){throw 'Empty batch'}
-            $env:PAIR_SIDE="direct-$i"
-            pnpm test @files --maxWorkers=2 --reporter=../panel-pair.mjs *> $null
-            $code=$LASTEXITCODE
-            "direct-$i=$code" >> "$env:PAIR_DIR/exits.txt"
-            if ($code) {$exitCode=$code}
-            $path="$env:PAIR_DIR/direct-$i-cases.json"
-            if (!(Test-Path $path)) { $exitCode=1; continue }
-            $report=Get-Content $path -Raw | ConvertFrom-Json
-            $report.totals | ConvertTo-Json
-            foreach ($f in $files) {if (!($report.rows | Where-Object file -eq $f)) {$exitCode=1; Write-Host "Missing cases $f"}}
-          }
-          if (!$i) {throw 'No test batches'}
-          exit $exitCode
-      - name: Install separate synthetic UI workspace
-        id: ui
-        if: ${{ !cancelled() && steps.ready.outcome == 'success' }}
-        working-directory: ${{ runner.temp }}/ui
-        run: |
-          pnpm install --frozen-lockfile
-          $code=$LASTEXITCODE
-          "ui-install=$code" >> "$env:PAIR_DIR/exits.txt"
-          exit $code
-      - name: Hidden plugin with browser coexistence and restart
-        if: ${{ !cancelled() && steps.ui.outcome == 'success' }}
-        timeout-minutes: 30
-        working-directory: ${{ runner.temp }}/ui
-        env:
-          ORCA_E2E_SHUTDOWN_TIMING: '1'
-        run: |
-          pnpm run ensure:electron-runtime
-          $code=$LASTEXITCODE
-          "runtime=$code" >> "$env:PAIR_DIR/exits.txt"
-          if($code){exit $code}
-          $setup='tests/e2e/global-setup.ts'
-          $probe='tests/e2e/split-probe.spec.ts'
-          if(Test-Path $probe){throw 'Probe collision'}
-          $text=[IO.File]::ReadAllText((Resolve-Path $setup))
-          if (!$text.Contains("execSync('npx electron-vite build --mode e2e'") -or !(Test-Path config/scripts/desktop-build/execution/run-electron-vite-build.mjs)) { throw 'AF entry changed' }
-          try {
-            Copy-Item "$env:GITHUB_WORKSPACE/.github/joint-split.txt" $probe
-            $text=$text.Replace("execSync('npx electron-vite build --mode e2e'", "execSync('node config/scripts/desktop-build/execution/run-electron-vite-build.mjs --mode e2e'")
-            [IO.File]::WriteAllText((Resolve-Path $setup),$text)
-            pnpm exec playwright test --config tests/playwright.config.ts --project electron-headless --workers=1 --retries=0 tests/e2e/split-probe.spec.ts *> $null
-            $code=$LASTEXITCODE
-            "panel=$code" >> "$env:PAIR_DIR/exits.txt"
-          } finally {
-            git restore --source=HEAD --worktree -- $setup
-            Remove-Item -LiteralPath $probe
-          }
-          exit $code
-      - name: Hidden chat and browser menu CDP
-        if: ${{ !cancelled() && steps.ui.outcome == 'success' }}
-        working-directory: ${{ runner.temp }}/ui
+        working-directory: ${{ runner.temp }}/focused
+        timeout-minutes: 22
         shell: bash
         run: |
           code=0
-          bash "$GITHUB_WORKSPACE/.github/joint-chat.sh" > /dev/null 2>&1 || code=$?
+          bash "$GITHUB_WORKSPACE/.github/joint-chat.sh" 2>&1 | awk '/ERR_[A-Z_]+|Error:|ENOENT|EACCES|ENOSPC|EPERM|SyntaxError|TypeError|TimeoutError|ReferenceError|AssertionError/ && !seen {if(match($0,/ERR_[A-Z_]+|ENOENT|EACCES|ENOSPC|EPERM|SyntaxError|TypeError|TimeoutError|ReferenceError|AssertionError|Error:/)){print substr($0,RSTART,RLENGTH);seen=1}}' > "$PAIR_DIR/chat-first.txt" || code=$?
           echo "chat=$code" >> "$PAIR_DIR/exits.txt"
           exit "$code"
-      - name: Verify removal of all temporary fixtures
+      - name: Confirm clean candidate after temporary fixture removal
         if: ${{ !cancelled() && steps.ready.outcome == 'success' }}
-        working-directory: ${{ runner.temp }}/ui
+        working-directory: ${{ runner.temp }}/focused
         run: |
-          if ((git status --porcelain) -or (git write-tree) -ne $env:EXPECTED_TREE -or (git rev-parse HEAD) -ne $env:CANDIDATE) {throw 'UI workspace polluted'}
-          'ui-clean=0' >> "$env:PAIR_DIR/exits.txt"
-      - name: Full AF changed gate on pristine tree
-        id: gate
-        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
-        working-directory: ${{ runner.temp }}/gate
-        timeout-minutes: 65
-        run: |
-          if ((git status --porcelain) -or (git write-tree) -ne $env:EXPECTED_TREE -or (git rev-parse HEAD) -ne $env:CANDIDATE) {throw 'Gate workspace polluted'}
-          $url=node -p "require('url').pathToFileURL(process.argv[1]).href" "$env:GITHUB_WORKSPACE/.github/joint-reporter.mjs"
-          $env:NODE_OPTIONS+=" --import=$url"
-          pnpm check:changed --base=$env:BASE --maxWorkers=2 2>&1 | ForEach-Object {
-            if ("$_" -match '^(✓|✗) [\w .(),:/-]+$|^check:changed: \d+ changed file') { "$_" | Tee-Object -Append "$env:PAIR_DIR/gate-summary.txt" }
-          }
-          $code=$LASTEXITCODE
-          "gate=$code" >> "$env:PAIR_DIR/exits.txt"
-          "code=$code" >> $env:GITHUB_OUTPUT
-          if ((git status --porcelain) -or (git write-tree) -ne $env:EXPECTED_TREE) {throw 'Dirty gate exit'}
-          exit $code
-      - name: Audit gate selection and identify failed suites
-        id: failures
-        if: ${{ !cancelled() && steps.gate.outputs.code != '' }}
-        run: |
-          $reports=@(Get-ChildItem "$env:PAIR_DIR/gate-*-cases.json" | ForEach-Object { Get-Content $_.FullName -Raw | ConvertFrom-Json })
-          if (!$reports.Count) {throw 'No pre-truncation gate evidence'}
-          $failed=@(@($reports.rows | Where-Object state -eq 'failed' | ForEach-Object file) + @($reports.suites | Where-Object file | ForEach-Object file) | Sort-Object -Unique)
-          if ('${{ steps.gate.outputs.code }}' -ne '0' -and $failed.Count) {
-            foreach ($f in $failed) {
-              if ($f -notmatch '^[\w.@/-]+\.test\.[cm]?[jt]sx?$' -or $f.Contains('..')) {throw 'Unexpected path'}
-              git cat-file -e "${env:BASE}:$f"
-              if ($LASTEXITCODE) { "No baseline counterpart $f" >> "$env:PAIR_DIR/unmatched.txt" }
-              else { $f >> "$env:PAIR_DIR/paired-files.txt" }
-            }
-            if (Test-Path "$env:PAIR_DIR/paired-files.txt") {
-              $files=@(Get-Content "$env:PAIR_DIR/paired-files.txt")
-              "PAIR_FILES=$($files -join '|')" >> $env:GITHUB_ENV
-              'pair=yes' >> $env:GITHUB_OUTPUT
-            }
-          }
-          $selected=Get-Content "$env:PAIR_DIR/selected.json" -Raw | ConvertFrom-Json
-          foreach ($f in $selected) { if ($f -notin @($reports | ForEach-Object { $_.selection })) {throw 'Missing gate selection'} }
-          if ($reports.unhandled | Where-Object {$_}) {throw 'Unattributed exceptions'}
-      - name: Baseline matching failed files
-        if: ${{ !cancelled() && steps.failures.outputs.pair == 'yes' }}
-        run: |
-          git worktree add --detach "$env:RUNNER_TEMP/base" $env:BASE
-          if ($LASTEXITCODE -or (git -C "$env:RUNNER_TEMP/base" rev-parse HEAD) -ne $env:BASE) {throw 'Base missing'}
-          ./.github/panel-side.ps1 -Side base
-      - name: Integrated matching failed files
-        if: ${{ !cancelled() && steps.failures.outputs.pair == 'yes' }}
-        run: |
-          git worktree add --detach "$env:RUNNER_TEMP/head" $env:CANDIDATE
-          if ($LASTEXITCODE -or (git -C "$env:RUNNER_TEMP/head" rev-parse HEAD) -ne $env:CANDIDATE) {throw 'Candidate missing'}
-          ./.github/panel-side.ps1 -Side head
-      - name: Compare scrubbed errors without changing original status
-        if: ${{ !cancelled() && steps.failures.outputs.pair == 'yes' }}
-        run: node .github/panel-pair.mjs compare-pair
+          if ((git status --porcelain) -or (git write-tree) -ne $env:EXPECTED_TREE -or (git rev-parse HEAD) -ne $env:CANDIDATE) {throw 'Workspace polluted'}
+          'clean=0' >> "$env:PAIR_DIR/exits.txt"
+          foreach ($png in 'menu.png','browser.png','failure.png') {if (!(Test-Path "$env:PAIR_DIR/$png")) {throw "Missing $png"}}
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: joint-af-ceae71da
+          name: focused-af-ceae71da
           retention-days: 7
           if-no-files-found: error
           path: |
             ${{ runner.temp }}/JointEvidence/*.json
             ${{ runner.temp }}/JointEvidence/*.txt
             ${{ runner.temp }}/JointEvidence/*.png
-            ${{ runner.temp }}/panel-evidence/*.png
-            ${{ runner.temp }}/split-timing.jsonl
