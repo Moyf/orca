@@ -24244,6 +24244,7 @@
         "title": "拖放以附加到此聊天",
         "subtitle": "檔案會以代理程式可讀取的路徑新增到你的訊息。"
       },
+      "openInFloatingWorkspace": "在浮動工作區中開啟",
       "copyCode": "複製程式碼",
       "wrapLines": "自動換行",
       "disableLineWrap": "停用自動換行",
@@ -25708,7 +25709,8 @@
           "closeOthers": "關閉其他",
           "muteTab": "靜音",
           "unmuteTab": "取消靜音",
-          "moveToSplit": "移至分割窗格"
+          "moveToSplit": "移至分割窗格",
+          "openInFloatingWorkspace": "在浮動工作區中開啟"
         },
         "EditorFileTabContextMenu": {
           "closeOthers": "關閉其他"
