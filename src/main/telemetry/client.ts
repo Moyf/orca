@@ -16,7 +16,7 @@ import * as openPerformanceSummary from './open-performance-summary'
 import * as protectedMilestones from './protected-milestones'
 import { bindAgentHookTelemetrySession, syncFirstHookHeardListener } from './agent-hook-telemetry'
 import { experimentCohortProps } from './experiment-cohort-props'
-import { getCohortAtEmit } from './cohort-classifier'
+import { createAppOpenedSession } from './app-opened-session'
 import {
   isConsentEnvOverridden,
   resolveConsent,
@@ -26,7 +26,7 @@ import {
 import * as postHogStart from './posthog-client-start'
 import * as transport from './posthog-transport'
 import { captureOptOutThenOptOutSdk } from './opt-out-capture'
-import { flushPickerAccepts, rollUpPickerAccept } from './picker-accept-rollup'
+import { rollUpPickerAccept } from './picker-accept-rollup'
 import * as remote from './remote-outcome-rollup'
 import {
   resolveTrackedDashboardActive,
@@ -35,7 +35,7 @@ import {
   trackedDashboardActiveDays
 } from './agent-dashboard-active-days'
 import { commonPropsSchema, validate } from './validator'
-import { mergeAppOpenedProps, withAppOpenedSigningProvider } from './signing-provider'
+import { mergeAppOpenedProps } from './signing-provider'
 import { setRolloutInstallId } from '../updater/rollout/rollout-flags'
 import { createListenerSet } from '../../shared/collections/listener-set'
 
@@ -71,9 +71,7 @@ let stopObservingTeamCapabilities: (() => void) | null = null
 
 const telemetryAdmissionListeners = createListenerSet()
 
-// Banner resolution gates first app_opened; mark and emit atomically.
-let appOpenedTrackedThisSession = false
-let consentEpoch = 0
+const appOpened = createAppOpenedSession(track, () => storeRef, () => shuttingDown)
 
 export function initTelemetry(store: Store, scheduleStart: postHogStart.StartScheduler): void {
   // Retain Store even for contributor builds so opt-out persists.
@@ -86,8 +84,7 @@ export function initTelemetry(store: Store, scheduleStart: postHogStart.StartSch
   openPerformanceSummary.resetOpenPerformanceSummary()
   shuttingDown = false
   // Reset banner/app-open gating each launch, not once per install.
-  appOpenedTrackedThisSession = false
-  consentEpoch++
+  appOpened.reset()
   trackedDashboardActiveDays.clear()
   protectedMilestones.bindSession(store, enqueueCapture, isTelemetryEnabled)
   remote.bindRemoteOutcomeSession(store, activeInstallId, track)
@@ -284,10 +281,7 @@ export async function setOptIn(via: OptInVia, optedIn: boolean): Promise<void> {
     return
   }
   optOutPending ||= !optedIn
-  if (!optedIn) {
-    consentEpoch++
-  }
-  const epoch = consentEpoch
+  const epoch = appOpened.beginConsentChange(optedIn)
   void (!optedIn && openPerformanceSummary.clearOpenPerformanceSummary())
   void (!optedIn && syncFirstHookHeardListener())
   void (!optedIn && remote.clearRemoteOutcomes())
@@ -307,13 +301,13 @@ export async function setOptIn(via: OptInVia, optedIn: boolean): Promise<void> {
       await client.optIn()
     }
     // Settings opt-in also starts an observable session that needs an adoption denominator.
-    if (epoch !== consentEpoch || shuttingDown) {
+    if (!appOpened.isCurrent(epoch)) {
       return
     }
-    const pending = enqueueAppOpenedOnce()
+    const pending = appOpened.enqueueOnce()
     if (pending) {
       await pending
-      if (epoch !== consentEpoch || shuttingDown) {
+      if (!appOpened.isCurrent(epoch)) {
         return
       }
     }
@@ -343,22 +337,7 @@ export async function persistBannerAcknowledgeWithoutEmitting(): Promise<void> {
 }
 
 export function trackAppOpenedOnce(): void {
-  void enqueueAppOpenedOnce()
-}
-
-function enqueueAppOpenedOnce(): Promise<void> | void {
-  if (appOpenedTrackedThisSession) {
-    return
-  }
-  const epoch = consentEpoch
-  return withAppOpenedSigningProvider((signingProps) => {
-    if (epoch === consentEpoch && !shuttingDown && !appOpenedTrackedThisSession) {
-      // Repo count zero identifies the pre-repo cohort.
-      appOpenedTrackedThisSession = track('app_opened', { ...getCohortAtEmit(), ...signingProps })
-      flushPickerAccepts(Date.now(), storeRef, track)
-      remote.flushRemoteOutcomes()
-    }
-  })
+  void appOpened.enqueueOnce()
 }
 
 export async function shutdownTelemetry(): Promise<void> {
