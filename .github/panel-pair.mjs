@@ -29,7 +29,7 @@ function diagnostic(err) {
   const match = message.match(/^expected (.+) to (?:deeply equal|match object|equal|be) (.+)$/)
   const expected = err.expected ?? length?.[1] ?? include?.[2] ?? match?.[2]
   const actual = err.actual ?? length?.[2] ?? include?.[1] ?? match?.[1]
-  return {kind:tags.has(err.name)?err.name:'OtherError',locations:[...new Set(positions)],
+  return {calls:message.match(/Number of calls:\s*(\d+)/i)?.[1],calledWith:/to be called with|to have been called with/i.test(message),kind:tags.has(err.name)?err.name:'OtherError',locations:[...new Set(positions)],
     timeoutMs:timeout?Number(timeout[1]):null,expected:safeTokens(expected),actual:safeTokens(actual),diff,
     codes:[...new Set(message.split(/\W+/).filter(t=>tags.has(t)&&/^E[A-Z]+$/.test(t)))]}
 }
