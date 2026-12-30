@@ -32,6 +32,8 @@ vi.mock('../../../../crash-reporting/process-exits/expected-teardown-state', () 
  *  retires the agent's launch, as a launched agent's does. */
 class PaneRuntime extends OrcaRuntimeService {
   constructor(server: AgentHookServer) {
+    // Windows only accepts a hook process the host proved belongs to this pane.
+    server.setHookRootEvidenceReader(async () => ({ verdict: 'root', binding: 'pty-1' }))
     const deps = agentHookRuntimeDeps(server, { read: () => ({ kind: 'unobserved' }) }, () => ({}))
     super(null, undefined, {
       checkHookAgentPresence: deps.checkHookAgentPresence,
