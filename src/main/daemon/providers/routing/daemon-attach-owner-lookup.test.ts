@@ -21,6 +21,7 @@ import type {
   DaemonIdleRetirementResult
 } from '../adapter/daemon-pty-runtime-state'
 import { DaemonPtyRouter } from './daemon-pty-router'
+import * as exitProof from './daemon-legacy-exit-proof'
 
 const savedRow = { id: 'saved-pty', incarnationId: 'saved-incarnation', cwd: '/tmp', title: '' }
 const savedResult = {
@@ -229,9 +230,25 @@ describe('stable pane adoption after a stale owner inventory', () => {
     saved.expectBindingPreserved()
   })
 
+  it('keeps an idle legacy owner on Windows without a safe exit proof', async () => {
+    const platform = process.platform
+    try {
+      Object.defineProperty(process, 'platform', { value: 'win32' })
+      const idle = adapter(62)
+      const router = openRouter(adapter(64), idle)
+      await router.discoverLegacySessions()
+      expect(exitProof.supportsLegacyDaemonExitProof()).toBe(false)
+      expect(idle.requestIdleRetirement).not.toHaveBeenCalled()
+      expect(router.getLegacyAdapters()).toEqual([idle.provider])
+    } finally {
+      Object.defineProperty(process, 'platform', { value: platform })
+    }
+  })
+
   it.each(['owner', 'empty', 'superseded'] as const)(
     'discards a %s snapshot after a previously requested legacy retirement acknowledges',
     async (scenario) => {
+      vi.spyOn(exitProof, 'supportsLegacyDaemonExitProof').mockReturnValue(true)
       const current = adapter(64)
       const liveRows: PtyProcessInfo[] = []
       const legacy = adapter(63, liveRows)

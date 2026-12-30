@@ -4,11 +4,11 @@ import { getDefaultSettings } from '../../shared/orca-profiles/constants'
 import type { GlobalSettings } from '../../shared/settings/global-settings-types'
 import type { Store } from '../persistence/loading-store/store'
 
-const sdkLoad = vi.hoisted(() => Promise.withResolvers<void>())
+const sdk = vi.hoisted(() => ({ load: Promise.withResolvers<void>() }))
 const sentEvents: string[] = []
 
 vi.mock('posthog-node', async (importOriginal) => {
-  await sdkLoad.promise
+  await sdk.load.promise
   return importOriginal()
 })
 
@@ -51,6 +51,9 @@ function makeStore(): Store {
 }
 
 beforeEach(() => {
+  vi.resetModules()
+  sdk.load = Promise.withResolvers<void>()
+  sentEvents.length = 0
   for (const envVar of [
     'DO_NOT_TRACK',
     'ORCA_TELEMETRY_DISABLED',
@@ -70,6 +73,7 @@ beforeEach(() => {
 })
 
 afterEach(() => {
+  vi.restoreAllMocks()
   vi.unstubAllEnvs()
   vi.unstubAllGlobals()
 })
@@ -84,7 +88,7 @@ it('sends nothing tracked after an opt-out that is still waiting for the SDK to 
   const optOut = setOptIn('settings', false)
   expect(isTelemetryEnabled()).toBe(false)
   expect(track('telemetry_opted_in', { via: 'settings' })).toBe(false)
-  sdkLoad.resolve()
+  sdk.load.resolve()
   await optOut
   expect(store.getSettings().telemetry?.optedIn).toBe(false)
 
@@ -98,3 +102,33 @@ it('sends nothing tracked after an opt-out that is still waiting for the SDK to 
     'telemetry_opted_in'
   ])
 })
+
+it.each(['opt-out', 'shutdown'] as const)(
+  'does not send a delayed opt-in after %s while signing metadata loads',
+  async (boundary) => {
+    const signing = await import('./signing-provider')
+    const { initTelemetry, setOptIn, shutdownTelemetry } = await import('./client')
+    const started = Promise.withResolvers<void>()
+    const marker = Promise.withResolvers<void>()
+    vi.spyOn(signing, 'withAppOpenedSigningProvider').mockImplementationOnce(async (emit) => {
+      started.resolve()
+      await marker.promise
+      emit({ signing_provider: 'unsigned' })
+    })
+    sdk.load.resolve()
+    initTelemetry(makeStore(), () => {})
+    const enabling = setOptIn('settings', true)
+    await started.promise
+    if (boundary === 'shutdown') {
+      await shutdownTelemetry()
+    } else {
+      await setOptIn('settings', false)
+    }
+    marker.resolve()
+    await enabling
+    if (boundary === 'opt-out') {
+      await shutdownTelemetry()
+    }
+    expect(sentEvents).toEqual(boundary === 'opt-out' ? ['telemetry_opted_out'] : [])
+  }
+)

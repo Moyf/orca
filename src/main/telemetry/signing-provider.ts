@@ -74,12 +74,11 @@ export function mergeAppOpenedProps(
 
 export function withAppOpenedSigningProvider(
   emit: (extra: { signing_provider?: WindowsSigningProvider }) => void
-): void {
+): Promise<void> | void {
   if (process.platform === 'win32') {
-    void readWindowsSigningProvider().then((provider) =>
+    return readWindowsSigningProvider().then((provider) =>
       emit(provider ? { signing_provider: provider } : {})
     )
-    return
   }
   emit({})
 }

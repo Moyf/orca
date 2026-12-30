@@ -73,6 +73,7 @@ const telemetryAdmissionListeners = createListenerSet()
 
 // Banner resolution gates first app_opened; mark and emit atomically.
 let appOpenedTrackedThisSession = false
+let consentEpoch = 0
 
 export function initTelemetry(store: Store, scheduleStart: postHogStart.StartScheduler): void {
   // Retain Store even for contributor builds so opt-out persists.
@@ -86,6 +87,7 @@ export function initTelemetry(store: Store, scheduleStart: postHogStart.StartSch
   shuttingDown = false
   // Reset banner/app-open gating each launch, not once per install.
   appOpenedTrackedThisSession = false
+  consentEpoch++
   trackedDashboardActiveDays.clear()
   protectedMilestones.bindSession(store, enqueueCapture, isTelemetryEnabled)
   remote.bindRemoteOutcomeSession(store, activeInstallId, track)
@@ -282,6 +284,10 @@ export async function setOptIn(via: OptInVia, optedIn: boolean): Promise<void> {
     return
   }
   optOutPending ||= !optedIn
+  if (!optedIn) {
+    consentEpoch++
+  }
+  const epoch = consentEpoch
   void (!optedIn && openPerformanceSummary.clearOpenPerformanceSummary())
   void (!optedIn && syncFirstHookHeardListener())
   void (!optedIn && remote.clearRemoteOutcomes())
@@ -301,7 +307,16 @@ export async function setOptIn(via: OptInVia, optedIn: boolean): Promise<void> {
       await client.optIn()
     }
     // Settings opt-in also starts an observable session that needs an adoption denominator.
-    trackAppOpenedOnce()
+    if (epoch !== consentEpoch || shuttingDown) {
+      return
+    }
+    const pending = enqueueAppOpenedOnce()
+    if (pending) {
+      await pending
+      if (epoch !== consentEpoch || shuttingDown) {
+        return
+      }
+    }
     track('telemetry_opted_in', { via })
     telemetryAdmissionListeners.notify()
   } else if (client && !isConsentEnvOverridden()) {
@@ -328,11 +343,16 @@ export async function persistBannerAcknowledgeWithoutEmitting(): Promise<void> {
 }
 
 export function trackAppOpenedOnce(): void {
+  void enqueueAppOpenedOnce()
+}
+
+function enqueueAppOpenedOnce(): Promise<void> | void {
   if (appOpenedTrackedThisSession) {
     return
   }
-  withAppOpenedSigningProvider((signingProps) => {
-    if (!appOpenedTrackedThisSession) {
+  const epoch = consentEpoch
+  return withAppOpenedSigningProvider((signingProps) => {
+    if (epoch === consentEpoch && !shuttingDown && !appOpenedTrackedThisSession) {
       // Repo count zero identifies the pre-repo cohort.
       appOpenedTrackedThisSession = track('app_opened', { ...getCohortAtEmit(), ...signingProps })
       flushPickerAccepts(Date.now(), storeRef, track)
