@@ -59,6 +59,10 @@ for(const name of names){
      details.push({level:ann[1],file,line:Number(props.line),column:Number(props.col),rule,message:ann[3]})
      continue
    }
+   if(/: \d+ new finding\(s\) across \d+ changed file\(s\)\.$/.test(line)){
+     counts.push(line)
+     continue
+   }
    const rule=line.match(/(?:^|\s)([\w.@/-]+\([\w.@/-]+\))|^\s*(?:×|x|⚠|error\[)\s*([\w.@/-]+)[:\]]/)
    if(rule){pending={level:'error',rule:rule[1]||rule[2],message:line};details.push(pending)}
    const loc=file&&line.slice(line.indexOf(file)+file.length).match(/^:(\d+):(\d+)/)
@@ -67,7 +71,6 @@ for(const name of names){
      if(!pending)details.push(row)
      Object.assign(row,{file,line:+loc[1],column:+loc[2]});pending=null
    }
-   if(/new finding\(s\) across/.test(line))counts.push(line)
  }
  const exit=result.status
  const first=processError??details.find(d=>d.level==='error')??(exit!==0?(stderr[0]??stdout[0]??'no output'):null)

@@ -1,4 +1,4 @@
-name: AF telemetry lint and conditional acceptance
+name: AF app-opened session and conditional acceptance
 on:
   push:
     branches: [verify/right-panel-fa6f6668]
@@ -6,7 +6,7 @@ permissions:
   contents: read
 jobs:
   joint:
-    if: github.repository == 'Moyf/orca' && github.event.before == '724856f36b39ae5fb49503cc283f2a6ea84021d1' && github.run_attempt == 1
+    if: github.repository == 'Moyf/orca' && github.event.before == 'fca6cdfe7afa715b10fa0ffcb494f930c0f12ed6' && github.run_attempt == 1
     runs-on: windows-latest
     timeout-minutes: 150
     env:
@@ -16,11 +16,11 @@ jobs:
       CARGO_BUILD_JOBS: '2'
       CMAKE_BUILD_PARALLEL_LEVEL: '2'
       NODE_OPTIONS: --max-old-space-size=6144
-      JOINT_PREVIOUS: 724856f36b39ae5fb49503cc283f2a6ea84021d1
+      JOINT_PREVIOUS: fca6cdfe7afa715b10fa0ffcb494f930c0f12ed6
       PAIR_FILES: src/main/agent-hooks/server/testing/presence/server-signal-exit-keeps-resume.test.ts
       BASE: 1151b7af792814cc18a6f543058eddbb28764bfb
-      CANDIDATE: bf932dc805d497a03e800d390ed669035582fb4d
-      EXPECTED_TREE: 223ba9842888d6736b5f0b3df15ab6001c2f0e1f
+      CANDIDATE: 6525b98e976bb792d91029a0270fe1bc8b29aa46
+      EXPECTED_TREE: e986574a5f62d8b10982732dea7966bbd87ca556
     steps:
       - run: |
           git config --global core.autocrlf false
@@ -48,17 +48,18 @@ jobs:
         run: |
           if ((node -v) -ne 'v24.24.0' -or (pnpm -v) -ne '12.18.0' -or (bun -v) -ne '1.5.0') { throw 'Version drift' }
           if ((git rev-parse HEAD^1) -ne $env:JOINT_PREVIOUS -or (git rev-parse HEAD^2) -ne $env:CANDIDATE -or (git rev-parse "$env:CANDIDATE^{tree}") -ne $env:EXPECTED_TREE -or (git rev-parse "$env:BASE^{tree}") -ne 'e30a6fc0e726965740994c749259b1455e91c681') { throw 'Tree drift' }
-          if ((git log -1 --format=%P "$env:CANDIDATE^1^1^1^1") -ne '55a8a547854038074888d371fd71af0552208292 b23bfc24f927f656aee9755139a854b8aa2a37e6' -or (git merge-base "$env:CANDIDATE^1^1^1^1^1" "$env:CANDIDATE^1^1^1^1^2") -ne $env:BASE) { throw 'Parent drift' }
-          if ((git rev-parse "$env:CANDIDATE^1^1^1^1") -ne 'ceae71da42ff944d6745d1a2953464424a39fa08') {throw 'Wrong revision parent'}
-          if ((git rev-parse "$env:CANDIDATE^1^1^1") -ne '462ed14557f0affd8782ea32aabcd1ab283c18b0') {throw 'Unexpected first revision'}
+          if ((git log -1 --format=%P "$env:CANDIDATE^1^1^1^1^1") -ne '55a8a547854038074888d371fd71af0552208292 b23bfc24f927f656aee9755139a854b8aa2a37e6' -or (git merge-base "$env:CANDIDATE^1^1^1^1^1^1" "$env:CANDIDATE^1^1^1^1^1^2") -ne $env:BASE) { throw 'Parent drift' }
+          if ((git rev-parse "$env:CANDIDATE^1^1^1^1^1") -ne 'ceae71da42ff944d6745d1a2953464424a39fa08') {throw 'Wrong revision parent'}
+          if ((git rev-parse "$env:CANDIDATE^1^1^1^1") -ne '462ed14557f0affd8782ea32aabcd1ab283c18b0') {throw 'Unexpected first revision'}
           git diff --quiet $env:BASE $env:CANDIDATE -- .github tests/e2e package.json pnpm-lock.yaml config/scripts/test-runtime config/vitest.config.ts
           if ($LASTEXITCODE) { throw 'Unexpected verification or dependency change' }
           git diff --check $env:BASE $env:CANDIDATE
           if ($LASTEXITCODE) { throw 'Invalid whitespace' }
           git log -1 --format='%H %T %P' $env:CANDIDATE | Tee-Object "$env:PAIR_DIR/identity.txt"
           Copy-Item .github/panel-pair.mjs $env:RUNNER_TEMP
-          if ((git rev-parse "$env:CANDIDATE^1") -ne 'e31e78008757d8cea2d0989842b0205a42e56c7b' -or (git diff --name-only e31e78008757d8cea2d0989842b0205a42e56c7b $env:CANDIDATE) -ne 'src/main/telemetry/client-opt-out-during-sdk-load.test.ts') {throw 'Revision drift'}
-          if ((git rev-parse "$env:CANDIDATE^1^1") -ne 'd5c88b1a7204acef2e6a290810d2876f203165e2') {throw 'Unexpected signal parent'}
+          if ((git rev-parse "$env:CANDIDATE^1^1") -ne 'e31e78008757d8cea2d0989842b0205a42e56c7b' -or (git diff --name-only e31e78008757d8cea2d0989842b0205a42e56c7b bf932dc805d497a03e800d390ed669035582fb4d) -ne 'src/main/telemetry/client-opt-out-during-sdk-load.test.ts') {throw 'Revision drift'}
+          if ((git rev-parse "$env:CANDIDATE^1^1^1") -ne 'd5c88b1a7204acef2e6a290810d2876f203165e2') {throw 'Unexpected signal parent'}
+          if ((git rev-parse "$env:CANDIDATE^1") -ne 'bf932dc805d497a03e800d390ed669035582fb4d' -or ((git diff --name-only bf932dc805d497a03e800d390ed669035582fb4d $env:CANDIDATE) -join ',') -ne 'src/main/telemetry/app-opened-session.ts,src/main/telemetry/client.ts') {throw 'Unexpected session changes'}
           git worktree add --detach "$env:RUNNER_TEMP/head" $env:CANDIDATE
           if ($LASTEXITCODE -or (git -C "$env:RUNNER_TEMP/head" rev-parse HEAD) -ne $env:CANDIDATE -or (git -C "$env:RUNNER_TEMP/head" status --porcelain)) {throw 'Invalid candidate'}
           $tmp=New-Item -ItemType Directory "$env:RUNNER_TEMP/OrcaJointVerification"
@@ -240,7 +241,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: lint-af-bf932dc8
+          name: session-af-6525b98e
           retention-days: 7
           if-no-files-found: error
           path: |
