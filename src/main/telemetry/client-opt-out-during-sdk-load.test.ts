@@ -119,11 +119,7 @@ it.each(['opt-out', 'shutdown'] as const)(
     initTelemetry(makeStore(), () => {})
     const enabling = setOptIn('settings', true)
     await started.promise
-    if (boundary === 'shutdown') {
-      await shutdownTelemetry()
-    } else {
-      await setOptIn('settings', false)
-    }
+    await (boundary === 'shutdown' ? shutdownTelemetry() : setOptIn('settings', false))
     marker.resolve()
     await enabling
     if (boundary === 'opt-out') {
