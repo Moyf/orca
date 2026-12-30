@@ -1,4 +1,4 @@
-name: AF signal ownership and static diagnostics
+name: AF telemetry lint and conditional acceptance
 on:
   push:
     branches: [verify/right-panel-fa6f6668]
@@ -6,7 +6,7 @@ permissions:
   contents: read
 jobs:
   joint:
-    if: github.repository == 'Moyf/orca' && github.event.before == '4ba49d11f60cb6c3eb1aced7d84163eef4d23fdd' && github.run_attempt == 1
+    if: github.repository == 'Moyf/orca' && github.event.before == '724856f36b39ae5fb49503cc283f2a6ea84021d1' && github.run_attempt == 1
     runs-on: windows-latest
     timeout-minutes: 150
     env:
@@ -16,11 +16,11 @@ jobs:
       CARGO_BUILD_JOBS: '2'
       CMAKE_BUILD_PARALLEL_LEVEL: '2'
       NODE_OPTIONS: --max-old-space-size=6144
-      JOINT_PREVIOUS: 4ba49d11f60cb6c3eb1aced7d84163eef4d23fdd
+      JOINT_PREVIOUS: 724856f36b39ae5fb49503cc283f2a6ea84021d1
       PAIR_FILES: src/main/agent-hooks/server/testing/presence/server-signal-exit-keeps-resume.test.ts
       BASE: 1151b7af792814cc18a6f543058eddbb28764bfb
-      CANDIDATE: e31e78008757d8cea2d0989842b0205a42e56c7b
-      EXPECTED_TREE: 37cfdead7ccd07511ae9570d41c33d7fd71d6635
+      CANDIDATE: bf932dc805d497a03e800d390ed669035582fb4d
+      EXPECTED_TREE: 223ba9842888d6736b5f0b3df15ab6001c2f0e1f
     steps:
       - run: |
           git config --global core.autocrlf false
@@ -48,60 +48,31 @@ jobs:
         run: |
           if ((node -v) -ne 'v24.24.0' -or (pnpm -v) -ne '12.18.0' -or (bun -v) -ne '1.5.0') { throw 'Version drift' }
           if ((git rev-parse HEAD^1) -ne $env:JOINT_PREVIOUS -or (git rev-parse HEAD^2) -ne $env:CANDIDATE -or (git rev-parse "$env:CANDIDATE^{tree}") -ne $env:EXPECTED_TREE -or (git rev-parse "$env:BASE^{tree}") -ne 'e30a6fc0e726965740994c749259b1455e91c681') { throw 'Tree drift' }
-          if ((git log -1 --format=%P "$env:CANDIDATE^1^1^1") -ne '55a8a547854038074888d371fd71af0552208292 b23bfc24f927f656aee9755139a854b8aa2a37e6' -or (git merge-base "$env:CANDIDATE^1^1^1^1" "$env:CANDIDATE^1^1^1^2") -ne $env:BASE) { throw 'Parent drift' }
-          if ((git rev-parse "$env:CANDIDATE^1^1^1") -ne 'ceae71da42ff944d6745d1a2953464424a39fa08') {throw 'Wrong revision parent'}
-          if ((git rev-parse "$env:CANDIDATE^1^1") -ne '462ed14557f0affd8782ea32aabcd1ab283c18b0') {throw 'Unexpected first revision'}
+          if ((git log -1 --format=%P "$env:CANDIDATE^1^1^1^1") -ne '55a8a547854038074888d371fd71af0552208292 b23bfc24f927f656aee9755139a854b8aa2a37e6' -or (git merge-base "$env:CANDIDATE^1^1^1^1^1" "$env:CANDIDATE^1^1^1^1^2") -ne $env:BASE) { throw 'Parent drift' }
+          if ((git rev-parse "$env:CANDIDATE^1^1^1^1") -ne 'ceae71da42ff944d6745d1a2953464424a39fa08') {throw 'Wrong revision parent'}
+          if ((git rev-parse "$env:CANDIDATE^1^1^1") -ne '462ed14557f0affd8782ea32aabcd1ab283c18b0') {throw 'Unexpected first revision'}
           git diff --quiet $env:BASE $env:CANDIDATE -- .github tests/e2e package.json pnpm-lock.yaml config/scripts/test-runtime config/vitest.config.ts
           if ($LASTEXITCODE) { throw 'Unexpected verification or dependency change' }
           git diff --check $env:BASE $env:CANDIDATE
           if ($LASTEXITCODE) { throw 'Invalid whitespace' }
           git log -1 --format='%H %T %P' $env:CANDIDATE | Tee-Object "$env:PAIR_DIR/identity.txt"
           Copy-Item .github/panel-pair.mjs $env:RUNNER_TEMP
-          if ((git rev-parse "$env:CANDIDATE^1") -ne 'd5c88b1a7204acef2e6a290810d2876f203165e2' -or (git diff --name-only d5c88b1a7204acef2e6a290810d2876f203165e2 $env:CANDIDATE) -ne 'src/main/agent-hooks/server/testing/presence/server-signal-exit-keeps-resume.test.ts') {throw 'Revision drift'}
-          foreach ($side in 'base','head') {
-            $ref=if ($side -eq 'base') {$env:BASE} else {$env:CANDIDATE}
-            git worktree add --detach "$env:RUNNER_TEMP/$side" $ref
-            if ($LASTEXITCODE -or (git -C "$env:RUNNER_TEMP/$side" rev-parse HEAD) -ne $ref -or (git -C "$env:RUNNER_TEMP/$side" status --porcelain)) {throw 'Invalid pair'}
-          }
+          if ((git rev-parse "$env:CANDIDATE^1") -ne 'e31e78008757d8cea2d0989842b0205a42e56c7b' -or (git diff --name-only e31e78008757d8cea2d0989842b0205a42e56c7b $env:CANDIDATE) -ne 'src/main/telemetry/client-opt-out-during-sdk-load.test.ts') {throw 'Revision drift'}
+          if ((git rev-parse "$env:CANDIDATE^1^1") -ne 'd5c88b1a7204acef2e6a290810d2876f203165e2') {throw 'Unexpected signal parent'}
+          git worktree add --detach "$env:RUNNER_TEMP/head" $env:CANDIDATE
+          if ($LASTEXITCODE -or (git -C "$env:RUNNER_TEMP/head" rev-parse HEAD) -ne $env:CANDIDATE -or (git -C "$env:RUNNER_TEMP/head" status --porcelain)) {throw 'Invalid candidate'}
           $tmp=New-Item -ItemType Directory "$env:RUNNER_TEMP/OrcaJointVerification"
           $canonical=node -p "require('node:fs').realpathSync.native(process.argv[1])" $tmp.FullName
           if (!$canonical -or $canonical.Contains('~')) {throw 'Short path'}
           foreach ($key in 'TEMP','TMP','TMPDIR') { "$key=$canonical" >> $env:GITHUB_ENV }
-      - name: Record unmodified AF signal control
-        id: control
-        run: |
-          pwsh -NoProfile -File .github/panel-side.ps1 -Side base
-          $code=$LASTEXITCODE
-          "base-signal=$code" >> "$env:PAIR_DIR/exits.txt"
-          $status=Get-Content "$env:PAIR_DIR/base-status.json" -Raw | ConvertFrom-Json
-          if ($status.stage -ne 'finished' -or $status.testExit -ne $code -or $code -notin 0,1) {throw 'Incomplete control'}
-          if ($code) {Write-Warning 'Original AF control failed. See base-cases.json.'}
-          exit 0
-      - name: Verify revised signal file with unchanged assertions
-        id: signal
-        if: ${{ !cancelled() && steps.ready.outcome == 'success' }}
-        run: |
-          pwsh -NoProfile -File .github/panel-side.ps1 -Side head
-          $code=$LASTEXITCODE
-          "head-signal=$code" >> "$env:PAIR_DIR/exits.txt"
-          exit $code
-      - name: Compare nine cases and retain original exits
-        if: ${{ !cancelled() && steps.ready.outcome == 'success' }}
-        run: |
-          node .github/panel-pair.mjs compare-pair
-          if ($LASTEXITCODE) {throw 'Missing report'}
-          foreach ($side in 'base','head') {
-            $report=Get-Content "$env:PAIR_DIR/$side-cases.json" -Raw | ConvertFrom-Json
-            if ($report.totals.selected -ne 9 -or $report.suites.Count -or $report.unhandled.Count -or ($report.totals.passed+$report.totals.failed) -ne 9) {throw 'Incomplete pair'}
-            if ($side -eq 'head' -and $report.totals.passed -ne 9) {throw 'Signal regression'}
-          }
-      - name: Build gate prerequisites
+      - name: Install frozen candidate dependencies and build gate prerequisites
         id: prereq
-        if: ${{ !cancelled() && steps.ready.outcome == 'success' }}
         working-directory: ${{ runner.temp }}/head
         run: |
-          $status=Get-Content "$env:PAIR_DIR/head-status.json" -Raw | ConvertFrom-Json
-          if ($status.installExit -ne 0) {throw 'Dependencies missing'}
+          pnpm install --frozen-lockfile
+          $code=$LASTEXITCODE
+          "install=$code" >> "$env:PAIR_DIR/exits.txt"
+          if ($code) {exit $code}
           $env:ORCA_CODE_QUALITY_BASE=$env:BASE
           pnpm run build:packages
           $code=$LASTEXITCODE
@@ -116,10 +87,18 @@ jobs:
           "static=$code" >> "$env:PAIR_DIR/exits.txt"
           if ((git status --porcelain) -or (git write-tree) -ne $env:EXPECTED_TREE) {throw 'Dirty preflight'}
           exit $code
-      - name: Require all three candidate checks
+      - name: Require nine passing candidate signal cases after both static gates
         id: install
+        working-directory: ${{ runner.temp }}/head
+        env:
+          PAIR_SIDE: head
         run: |
-          'preflight=0' >> "$env:PAIR_DIR/exits.txt"
+          pnpm test $env:PAIR_FILES --maxWorkers=2 --reporter=../panel-pair.mjs *> $null
+          $code=$LASTEXITCODE
+          "head-signal=$code" >> "$env:PAIR_DIR/exits.txt"
+          if ($code) {exit $code}
+          $report=Get-Content "$env:PAIR_DIR/head-cases.json" -Raw | ConvertFrom-Json
+          if ($report.totals.selected -ne 9 -or $report.totals.passed -ne 9 -or $report.suites.Count -or $report.unhandled.Count) {throw 'Incomplete signal file'}
       - name: Original Windows failures plus regressions and both feature files
         id: targeted
         working-directory: ${{ runner.temp }}/head
@@ -261,7 +240,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: signal-af-e31e7800
+          name: lint-af-bf932dc8
           retention-days: 7
           if-no-files-found: error
           path: |
