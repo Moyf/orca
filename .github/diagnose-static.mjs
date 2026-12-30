@@ -20,13 +20,20 @@ const tasks=buildTasks(root,plan,{files,mergeBase,maxWorkers:2,bun:()=>'bun',tra
 
 import {spawnSync} from 'node:child_process'
 import {stripVTControlCharacters} from 'node:util'
-const names=['oxlint','changed-code quality']
+import {createRequire} from 'node:module'
+const version=createRequire(path.join(root,'package.json'))('oxfmt/package.json').version
+if(version!=='0.82.0')throw Error('Formatter version drift')
+const names=['format','oxlint','changed-code quality']
 const env={...process.env,ORCA_BACKGROUND_LAUNCH:'1',ORCA_CODE_QUALITY_BASE:mergeBase}
 const save=(name,data)=>writeFileSync(path.join(process.env.PAIR_DIR,name+'.json'),JSON.stringify(data,null,2))
 for(const name of names){
  const task=tasks.find(t=>t.name===name)
  if(!task||task.steps.length!==1)throw Error('Static plan drift')
  const [{program,args}]=task.steps
+ if(name==='format'){
+   if(args[1]!=='--check'||args[2]!=='--no-error-on-unmatched-pattern'||files.length!==68||JSON.stringify(args.slice(3))!==JSON.stringify(files))throw Error('Format scope drift')
+   save('format-scope',{version,inputs:files,flags:args.slice(1,3)})
+ }
  const start=Date.now()
  const result=spawnSync(program,args,{cwd:root,env,windowsHide:true,timeout:30*60000,maxBuffer:64*1024*1024,encoding:'utf8'})
 
