@@ -142,6 +142,38 @@ app.on('window-all-closed',()=>app.quit())
 app.whenReady().then(async()=>{
   global.win=new BrowserWindow({show:false,width:1280,height:900,useContentSize:true,webPreferences:{backgroundThrottling:false}})
   global.win.on('show',()=>{console.error('Unexpected visible window');app.exit(2)})
+  const wc=global.win.webContents
+  const fs=require('node:fs'),path=require('node:path')
+  const out=file=>path.join(process.env.PAIR_DIR,file)
+  const record=(stage)=>fs.appendFileSync(out('native.txt'),Date.now()+' '+stage+' visible='+global.win.isVisible()+' throttled='+wc.getBackgroundThrottling()+' captured='+wc.isBeingCaptured()+' frames='+frames+'\n')
+  let frames=0
+  wc.beginFrameSubscription(false,()=>{frames++})
+  record('subscribed')
+  wc.on('console-message',async(event,level,message)=>{
+    const text=event.message??message
+    if(typeof text!=='string'||!text.startsWith('joint-image '))return
+    const {kind,name,rects}=JSON.parse(text.slice(12))
+    if(!['menu.png','browser.png','failure.png'].includes(name)||!['native','cdp'].includes(kind))return
+    const key=kind+'-'+name
+    record('start '+key)
+    try{
+      if(global.win.isVisible())throw Error('visible')
+      const img=kind==='native'?await wc.capturePage(undefined,{stayHidden:true}):require('electron').nativeImage.createFromPath(out('raw-'+name))
+      if(img.isEmpty())throw Error('empty')
+      if(kind==='native')fs.writeFileSync(out(key),img.toPNG())
+      const {width,height}=img.getSize()
+      const spans=rects.map(([x,y,w,h])=>{
+        if(x<0||y<0||w<2||h<2||x+w>width||y+h>height)return 0
+        const b=img.crop({x,y,width:w,height:h}).toBitmap()
+        let lo=255,hi=0
+        for(let i=0;i<b.length;i+=4){const l=(b[i]+b[i+1]+b[i+2])/3;lo=Math.min(lo,l);hi=Math.max(hi,l)}
+        return Math.round(hi-lo)
+      })
+      record('saved '+key+' size='+width+'x'+height+' spans='+spans.join(','))
+      const ok=!global.win.isVisible()&&spans.length>0&&spans.every(n=>n>=4)
+      console.log('joint-ack '+key+' '+(ok?'ok':'blank'))
+    }catch(error){record('failed '+key+' '+error.name);console.log('joint-ack '+key+' error')}
+  })
   await global.win.loadURL('about:blank')
   console.log('fixture-ready',global.win.isVisible())
   global.win.webContents.setWindowOpenHandler(()=>({action:'deny'}))
@@ -164,36 +196,74 @@ function diagnose(error){
  return name+' '+tag+' line='+(String(error.stack).match(/fixture-run\.mjs:(\d+)/)?.[1]??'unknown')
 }
 const shotErrors=[]
+const ack=new Map()
+const inspect=async(kind,name,rects)=>{
+  const key=kind+'-'+name
+  const answer=new Promise(resolve=>ack.set(key,resolve))
+  await page.evaluate(data=>console.log('joint-image '+JSON.stringify(data)),{kind,name,rects})
+  return answer
+}
 async function shot(path,ms=30000){
-  let timer,expired=false,phase='render'
+  let timer,expired=false,phase='render',session
   const start=Date.now()
-  mark('start '+path)
+  const note=s=>mark(path+' '+s+' ms='+(Date.now()-start))
   const capture=async()=>{
+    session=await page.context().newCDPSession(page)
     await page.evaluate(async()=>{await document.fonts.ready;await new Promise(done=>requestAnimationFrame(()=>requestAnimationFrame(()=>done(true))))})
+    const read=()=>page.evaluate(name=>{
+      const toast=name==='failure.png'
+      const all=Array.from(document.querySelectorAll(toast?'[data-sonner-toast]':'[role="menuitem"]'))
+      const nodes=all.filter(n=>n.checkVisibility({checkOpacity:true,checkVisibilityCSS:true})&&n.textContent.includes(toast?'Unable to open URL':name==='browser.png'?'Open in Floating Workspace':''))
+      const rects=nodes.map(n=>{
+        const range=document.createRange(); range.selectNodeContents(n.querySelector('[data-title]')??n)
+        const r=range.getBoundingClientRect()
+        return [Math.floor(r.left),Math.floor(r.top),Math.ceil(r.width),Math.ceil(r.height)]
+      })
+      return {visibility:document.visibilityState,rects}
+    },path)
+    const before=await read()
+    note('render '+before.visibility+' count='+before.rects.length)
+    const diag=path==='diagnostic.png'
+    if(!diag)assert.equal(before.rects.length,path==='menu.png'?7:1)
     phase='capture'
-    {
+    if(expired)return
+    const native=diag?Promise.resolve('ok'):inspect('native',path,before.rects).then(r=>{note('native '+r);return r})
+    const pending=session.send('Page.captureScreenshot',{format:'png'}).then(({data})=>{
       if(expired)return
-      const {data}=await cdp.send('Page.captureScreenshot',{format:'png'})
-      if(expired)return
-      phase="png"
       const png=Buffer.from(data,'base64')
       assert.ok(png.length>8 && png.toString('ascii',1,4)==='PNG')
-      phase='write'
       writeFileSync(path,png)
-      mark('saved '+path+' bytes='+png.length+' ms='+(Date.now()-start))
-      console.log('captured',path,png.length)
-    }
+      writeFileSync(process.env.PAIR_DIR+'/raw-'+path,png)
+      note('cdp saved')
+      return diag?'ok':inspect('cdp',path,before.rects)
+    })
+    const heartbeat=setTimeout(()=>{
+      if(expired)return
+      void cdp.send('Runtime.evaluate',{expression:'1'}).then(()=>note('control-responsive'),()=>note('control-error'))
+      void session.send('Runtime.evaluate',{expression:'1'}).then(()=>note('capture-session-responsive'),()=>note('capture-session-error'))
+    },1000)
+    try{
+      const [a,b]=await Promise.all([native,pending])
+      if(expired)return
+      phase='visibility'
+      const after=await read()
+      note('post '+after.visibility+' count='+after.rects.length)
+      if(!diag)assert.equal(after.rects.length,before.rects.length)
+      assert.equal(a,'ok')
+      assert.equal(b,'ok')
+    }finally{clearTimeout(heartbeat)}
   }
   try{
     await Promise.race([capture(),new Promise((_,reject)=>{
       timer=setTimeout(()=>{expired=true;reject(Error(path+' CDP timeout'))},ms)
     })])
   }catch(error){
-    mark('capture-error '+path+' '+phase+' '+(expired?'timeout':diagnose(error))+' ms='+(Date.now()-start))
+    note('capture-error '+phase+' '+(expired?'timeout':diagnose(error)))
     shotErrors.push(path+': '+error.message)
-    console.error('capture failed',path,error.message)
-
-  }finally{clearTimeout(timer)}
+  }finally{
+    clearTimeout(timer)
+    if(session)void session.detach().then(()=>note('detached'),()=>note('detach-error'))
+  }
 }
 try {
  await vite.listen()
@@ -202,7 +272,7 @@ try {
  delete env.ELECTRON_RUN_AS_NODE
  child=spawn(electron,['--disable-backgrounding-occluded-windows','--disable-renderer-backgrounding','--user-data-dir='+process.env.TEMP+'/joint-chat','--remote-debugging-port='+port,'fixture-main.cjs'],{env,windowsHide:true,stdio:['ignore','pipe','inherit']})
  const lines=createInterface({input:child.stdout})
- lines.on('line',line=>{console.log(line);if(line.trim()==='fixture-ready false')visible=false})
+ lines.on('line',line=>{const match=line.match(/^joint-ack ([a-z.-]+) (ok|blank|error)$/);if(match)ack.get(match[1])?.(match[2]);console.log(line);if(line.trim()==='fixture-ready false')visible=false})
  const connected=await connectToApp(port)
  browser=connected.browser
  page=connected.page

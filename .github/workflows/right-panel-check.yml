@@ -1,4 +1,4 @@
-name: AF focused menu and two direct files
+name: Windows hidden capture and fixture diagnostics
 on:
   push:
     branches: [verify/right-panel-fa6f6668]
@@ -6,7 +6,7 @@ permissions:
   contents: read
 jobs:
   joint:
-    if: github.repository == 'Moyf/orca' && github.event.before == 'b42f7110797c4c168b6922446f9d32d8289f6d37' && github.run_attempt == 1
+    if: github.repository == 'Moyf/orca' && github.event.before == '4fccb7c8a6657be5616071372bf3fda7d94714a9' && github.run_attempt == 1
     runs-on: windows-latest
     timeout-minutes: 50
     env:
@@ -16,10 +16,10 @@ jobs:
       CARGO_BUILD_JOBS: '2'
       CMAKE_BUILD_PARALLEL_LEVEL: '2'
       NODE_OPTIONS: --max-old-space-size=6144
-      JOINT_PREVIOUS: b42f7110797c4c168b6922446f9d32d8289f6d37
+      JOINT_PREVIOUS: 4fccb7c8a6657be5616071372bf3fda7d94714a9
       BASE: 1151b7af792814cc18a6f543058eddbb28764bfb
       CANDIDATE: ceae71da42ff944d6745d1a2953464424a39fa08
-      PAIR_FILES: src/renderer/src/components/right-sidebar/layout/right-sidebar-split-state.test.ts|src/renderer/src/runtime/workspace-layout/intents/layout-owner-pending-tabs.test.ts
+      PAIR_FILES: src/main/runtime/session-lifecycle/projection/restart-agent-pane-in-place.diagnose.test.ts|src/main/runtime/terminal/recovery/terminal-usage-limit-spent-host.diagnose.test.ts
       PAIR_SIDE: focused
       EXPECTED_TREE: 34ed8228073dcd5e4acf26d4d2b9985b4f44c56d
     steps:
@@ -48,7 +48,7 @@ jobs:
         id: ready
         run: |
           if ((node -v) -ne 'v24.24.0' -or (pnpm -v) -ne '12.18.0' -or (bun -v) -ne '1.5.0') { throw 'Version drift' }
-          if ((git rev-parse HEAD^1) -ne $env:JOINT_PREVIOUS -or (git rev-parse HEAD^1^2) -ne $env:CANDIDATE -or (git rev-parse "$env:CANDIDATE^{tree}") -ne $env:EXPECTED_TREE -or (git rev-parse "$env:BASE^{tree}") -ne 'e30a6fc0e726965740994c749259b1455e91c681') { throw 'Tree drift' }
+          if ((git rev-parse HEAD^1) -ne $env:JOINT_PREVIOUS -or (git rev-parse HEAD^1^1^2) -ne $env:CANDIDATE -or (git rev-parse "$env:CANDIDATE^{tree}") -ne $env:EXPECTED_TREE -or (git rev-parse "$env:BASE^{tree}") -ne 'e30a6fc0e726965740994c749259b1455e91c681') { throw 'Tree drift' }
           if ((git log -1 --format=%P $env:CANDIDATE) -ne '55a8a547854038074888d371fd71af0552208292 b23bfc24f927f656aee9755139a854b8aa2a37e6' -or (git merge-base "$env:CANDIDATE^1" "$env:CANDIDATE^2") -ne $env:BASE) { throw 'Parent drift' }
           git diff --quiet $env:BASE $env:CANDIDATE -- .github tests/e2e package.json pnpm-lock.yaml config/scripts/test-runtime config/vitest.config.ts
           if ($LASTEXITCODE) { throw 'Unexpected verification or dependency change' }
@@ -73,31 +73,34 @@ jobs:
           $code=$LASTEXITCODE
           "install=$code" >> "$env:PAIR_DIR/exits.txt"
           exit $code
-      - name: Two targeted files only
+      - name: Instrumented synthetic copies only
         working-directory: ${{ runner.temp }}/focused
         timeout-minutes: 15
         run: |
           $files=$env:PAIR_FILES.Split('|')
-          if ($files.Count -ne 2 -or ($files -join ' ').Length -gt 6000) { throw 'Invalid scope' }
-          foreach ($f in $files) { if (!(Test-Path -LiteralPath $f)) {throw 'Missing test'} }
-          $files | Set-Content "$env:PAIR_DIR/selected.txt"
-          $first=$null
-          pnpm test @files --maxWorkers=2 --reporter=../panel-pair.mjs 2>&1 | ForEach-Object {
-            if (!$first -and "$_" -match '(ERR_PNPM_[A-Z_]+|ELIFECYCLE|ENOENT|EACCES|ENOSPC|EPERM|ETIMEDOUT|MODULE_NOT_FOUND|ERR_MODULE_NOT_FOUND|SyntaxError|TypeError|RangeError|ReferenceError|AssertionError|command line is too long|timed out|cannot find module|failed to load)') {
-              $first=$Matches[1]
-              $first | Set-Content "$env:PAIR_DIR/direct-first.txt"
+          $started=[DateTime]::UtcNow
+          if ($files.Count -ne 2) {throw 'Scope drift'}
+          foreach ($f in $files) {if(Test-Path $f){throw 'Fixture collision'}}
+          try {
+            node "$env:GITHUB_WORKSPACE/.github/diagnose-fixtures.mjs"
+            if ($LASTEXITCODE) {throw 'Prepare failed'}
+            $files | Set-Content "$env:PAIR_DIR/selected.txt"
+            $first=$null
+            pnpm test @files --maxWorkers=2 --reporter=../panel-pair.mjs 2>&1 | ForEach-Object {
+              if (!$first -and "$_" -match '(ERR_PNPM_[A-Z_]+|ELIFECYCLE|ENOENT|EACCES|ENOSPC|EPERM|ETIMEDOUT|MODULE_NOT_FOUND|ERR_MODULE_NOT_FOUND|SyntaxError|TypeError|RangeError|ReferenceError|AssertionError|timed out|cannot find module|failed to load)') {
+                $first=$Matches[1]
+                $first | Set-Content "$env:PAIR_DIR/direct-first.txt"
+              }
             }
+            $code=$LASTEXITCODE
+            "instrumented=$code ms=$(([DateTime]::UtcNow-$started).TotalMilliseconds)" >> "$env:PAIR_DIR/exits.txt"
+            $report=Get-Content "$env:PAIR_DIR/focused-cases.json" -Raw | ConvertFrom-Json
+            $report.totals | ConvertTo-Json
+            if ($code) {exit $code}
+            if ($report.totals.selected -ne 7 -or $report.totals.passed -ne 7 -or $report.suites.Count -or $report.unhandled.Count) {throw 'Missing diagnostic cases'}
+          } finally {
+            foreach ($f in $files) {if(Test-Path -LiteralPath $f){Remove-Item -LiteralPath $f}}
           }
-          $code=$LASTEXITCODE
-          "direct=$code" >> "$env:PAIR_DIR/exits.txt"
-          $report=Get-Content "$env:PAIR_DIR/focused-cases.json" -Raw | ConvertFrom-Json
-          $report.totals | ConvertTo-Json
-          if ($code) {exit $code}
-          foreach ($i in 0,1) {
-            $rows=@($report.rows | Where-Object file -eq $files[$i])
-            if ($rows.Count -ne @(5,1)[$i] -or ($rows | Where-Object state -ne 'passed')) {throw 'Missing or unexpected cases'}
-          }
-          if ($report.totals.selected -ne 6 -or $report.suites.Count -or $report.unhandled.Count) {throw 'Incomplete focused report'}
       - name: Hidden synthetic chat and browser menu
         if: ${{ !cancelled() && steps.install.outcome == 'success' }}
         working-directory: ${{ runner.temp }}/focused
@@ -114,11 +117,11 @@ jobs:
         run: |
           if ((git status --porcelain) -or (git write-tree) -ne $env:EXPECTED_TREE -or (git rev-parse HEAD) -ne $env:CANDIDATE) {throw 'Workspace polluted'}
           'clean=0' >> "$env:PAIR_DIR/exits.txt"
-          foreach ($png in 'menu.png','browser.png','failure.png') {if (!(Test-Path "$env:PAIR_DIR/$png")) {throw "Missing $png"}}
+          foreach ($png in 'menu.png','browser.png','failure.png','native-menu.png','native-browser.png','native-failure.png') {if (!(Test-Path "$env:PAIR_DIR/$png")) {throw "Missing $png"}}
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: focused-af-ceae71da
+          name: diagnostic-af-ceae71da
           retention-days: 7
           if-no-files-found: error
           path: |
