@@ -151,6 +151,7 @@ export type RuntimeMobileSessionAgentTab = {
   /** Host-registered agent; gate names beyond Claude/Codex on client registered-agents capability. */
   agent: StructuredAgentId
   /** The chat is a fork, so its title follows the fork mark. Old hosts omit it. */
+  sideChat?: true
   forked?: true
   /** The host appended this chat with no anchor and no client has placed it yet. A chat-scoped
    *  client, whose order omits its other tabs, appends it to the group's end. Old hosts omit it. */

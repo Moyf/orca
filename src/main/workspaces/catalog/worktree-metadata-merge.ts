@@ -1,3 +1,4 @@
+import { composeWorktreeId } from '#shared/worktree/id'
 import type { WorktreeMeta } from '../../../shared/worktree/meta-types'
 import type { GitWorktreeInfo, Worktree } from '../../../shared/worktree/types'
 import { DEFAULT_WORKSPACE_STATUS_ID } from '../../../shared/workspace/status/workspace-statuses'
@@ -17,7 +18,7 @@ export function mergeWorktree(
 ): Worktree {
   const branchShort = precomputed?.branchShort ?? git.branch.replace(/^refs\/heads\//, '')
   const creatorProvenance = normalizeWorkspaceCreatorProvenance(meta?.creatorProvenance)
-  const worktreeId = `${repoId}::${git.path}`
+  const worktreeId = composeWorktreeId(repoId, git.path)
   const automaticDisplayName =
     precomputed?.automaticDisplayName ??
     automaticWorktreeDisplayName({
@@ -50,6 +51,7 @@ export function mergeWorktree(
     ...(creatorProvenance ? { creatorProvenance } : {}),
     ...gitCheckoutFields(git),
     ...worktreeDisplayName(meta, branchShort, automaticDisplayName),
+    ...(meta?.labelIds !== undefined ? { labelIds: meta.labelIds } : {}),
     comment: meta?.comment || '',
     linkedIssue: meta?.linkedIssue ?? null,
     linkedPR: meta?.linkedPR ?? null,

@@ -8,7 +8,28 @@ import type {
 
 export type SessionOptionValue = string | boolean
 
+export type SessionModelSpeed =
+  | { id: 'fastMode' }
+  | { id: 'serviceTier'; choices: readonly { value: string; label: string }[] }
+
+export function sessionModelSpeed(
+  option: SessionOptionDescriptor | null | undefined
+): SessionModelSpeed | undefined {
+  if (!option?.settable || option.action) {
+    return undefined
+  }
+  if (option.id === 'fastMode' && option.kind.type === 'boolean') {
+    return { id: 'fastMode' }
+  }
+  return option.id === 'serviceTier' && option.kind.type === 'select'
+    ? { id: 'serviceTier', choices: option.kind.choices }
+    : undefined
+}
+
 export type SessionOptionSelectChoice = {
+  /** Catalog effort choices for composing a preset without changing the live session. */
+  modelEffort?: { choices: readonly { value: string; label: string }[]; defaultValue?: string }
+  modelSpeed?: SessionModelSpeed
   value: string
   label: string
   /** Text for a compact segment; `label` stays its accessible name. */
@@ -71,6 +92,8 @@ export type SessionOptionDescriptor = {
   activeValue?: string
   /** Model-pill display only: a provider fallback runs in place of currentValue, which stays the selection. */
   fallbackModel?: string
+  /** An observed answer alongside the checked selection, never a picker value. */
+  answeringModelLabel?: string
   /** Picker-only/flip-only PTY commands need action rows rather than invented absolute control states. */
   action?: { type: 'agent-picker' | 'toggle-command' }
 }
@@ -108,6 +131,7 @@ export function isDefaultServiceTier(
 }
 
 export type SessionOptionSetResult = {
+  accepted?: boolean
   snapshot: SessionOptionDescriptor[]
 }
 

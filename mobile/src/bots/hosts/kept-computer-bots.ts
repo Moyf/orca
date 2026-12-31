@@ -1,6 +1,7 @@
 // Each paired computer's last answers for Home, kept beside its servers' kept listings so a computer that
 // is down after a phone restart still lists its bots, dimmed.
 import * as z from 'zod'
+import { normalizeBotSidebarFolderState } from '../../../../src/shared/bots/bot-sidebar-folders'
 import type { BotGroup } from '../../../../src/shared/bots/groups/bot-group'
 import { normalizeBotFolderMirror } from '../../../../src/shared/bots/folders/bot-folder-mirror'
 import { normalizeBotSidebarView } from '../../../../src/shared/bots/sidebar/bot-sidebar-view'
@@ -46,6 +47,7 @@ const keptAnswerSchema = z.object({
       bots: z.array(phoneBotSchema),
       hideBotCreated: z.boolean(),
       view: z.unknown().transform(normalizeBotSidebarView),
+      botSidebarFolders: z.unknown().transform(normalizeBotSidebarFolderState),
       folders: z.unknown().optional().transform(normalizeBotFolderMirror),
       enabled: z.boolean(),
       takesCreate: z.boolean(),
@@ -75,6 +77,7 @@ function serializeComputer(pairedHostId: string, kept: KeptComputerBots): string
                 bots: entry.answer.bots,
                 hideBotCreated: entry.answer.hideBotCreated,
                 view: entry.answer.view,
+                botSidebarFolders: entry.answer.botSidebarFolders,
                 folders: entry.answer.folders,
                 enabled: entry.answer.enabled,
                 takesCreate: entry.answer.takesCreate,

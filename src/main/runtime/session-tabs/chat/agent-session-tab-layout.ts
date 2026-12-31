@@ -7,7 +7,10 @@ import { recordLayoutFallback } from '../../../../shared/workspace-layout/layout
 import { applyLayoutCommand } from '../../../../shared/workspace-layout/workspace-layout-commands'
 import { loadWorkspaceLayoutWithoutReport } from '../../../../shared/workspace-layout/persistence/workspace-layout-load'
 import { nameBasedLoadContext } from '../../../../shared/workspace-layout/persistence/workspace-layout-minted-ids'
-import type { CommandOf } from '../../../../shared/workspace-layout/workspace-layout-command-types'
+import type {
+  CommandOf,
+  NewGroupSplit
+} from '../../../../shared/workspace-layout/workspace-layout-command-types'
 import type { WorkspaceLayout } from '../../../../shared/workspace-layout/workspace-layout-model'
 import { saveWorkspaceLayout } from '../../../../shared/workspace-layout/persistence/workspace-layout-save'
 import type { WorkspaceSessionState } from '../../../../shared/workspace-session/workspace-session-state-types'
@@ -24,7 +27,12 @@ import { resolveChatTabActivation } from './agent-session-tab-identity'
 export type { SavedPartitionCacheOwner }
 
 /** Placement in the creating client's host-owned group/tab ids. */
-export type ChatTabPlacement = { groupId?: string; afterTabId?: string }
+export type ChatTabPlacement = {
+  groupId?: string
+  afterTabId?: string
+  index?: number
+  split?: NewGroupSplit
+}
 
 /** Saved layouts and window-owned publications resolve the same captured source placement. */
 export function resolveChatTabPlacement(
@@ -57,14 +65,20 @@ export function resolveChatTabPlacement(
     ? groups.find((group) => group.tabOrder.includes(after))?.id
     : undefined
   // Prefer an existing client group, then the anchor's, then the active group; otherwise open creates one.
-  const groupId = holds(placement?.groupId)
-    ? placement?.groupId
-    : (anchorGroupId ?? (holds(activeGroupId) ? activeGroupId : undefined))
+  const groupId =
+    placement?.split || holds(placement?.groupId)
+      ? placement?.groupId
+      : (anchorGroupId ?? (holds(activeGroupId) ? activeGroupId : undefined))
   const afterTabId =
     after && groups.some((group) => group.id === groupId && group.tabOrder.includes(after))
       ? after
       : undefined
-  return { groupId, afterTabId }
+  return {
+    groupId,
+    afterTabId,
+    index: placement?.index,
+    ...(placement?.split ? { split: placement.split } : {})
+  }
 }
 
 export type ChatTabChange =
@@ -121,7 +135,7 @@ export function chatTabLayoutCommand(
     tabId: openedTabId
   }
   // Only a real open needs a place: restoring replays every saved chat, most already in the layout.
-  const { groupId, afterTabId } = resolveChatTabPlacement(
+  const { groupId, afterTabId, index, split } = resolveChatTabPlacement(
     workspace?.groups ?? [],
     resolveVisibleActiveGroupId(activeGroupId, open, ownerPlacementVisibilityFor),
     placement,
@@ -131,7 +145,13 @@ export function chatTabLayoutCommand(
         : []
     )
   )
-  return { ...open, ...(groupId ? { groupId } : {}), ...(afterTabId ? { afterTabId } : {}) }
+  return {
+    ...open,
+    ...(groupId ? { groupId } : {}),
+    ...(afterTabId ? { afterTabId } : {}),
+    ...(split ? { split } : {}),
+    ...(index !== undefined && !afterTabId ? { index } : {})
+  }
 }
 
 export function loadChatTabLayout(

@@ -2,8 +2,8 @@ import { describe, expect, it } from 'vitest'
 import {
   clampRightSidebarSplitRatio,
   parseRightSidebarSecondaryTab
-} from '../../../../../shared/ui-chrome/right-sidebar-split'
-import { parseWindowChromeUIState } from '../../../../../shared/ui-chrome/window-chrome-ui-state'
+} from '#shared/ui-chrome/right-sidebar-split'
+import { parseWindowChromeUIState } from '#shared/ui-chrome/window-chrome-ui-state'
 import { pluginPanelNotShownReason } from '../../plugins/view/plugin-view-shown'
 import {
   pickDefaultSecondaryTab,

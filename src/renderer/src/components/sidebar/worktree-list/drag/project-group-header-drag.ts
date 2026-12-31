@@ -39,6 +39,7 @@ export function useProjectGroupHeaderDrag({
   onCommitRootProjectOrder,
   getScrollContainer,
   onWindowDrop,
+  allowSingleItemDrag = false,
   getWindowDropSource,
   placeDrag,
   floatingPreview = false,
@@ -308,7 +309,8 @@ export function useProjectGroupHeaderDrag({
         rootProjectHeaderKeys: rootDragRef.current.rootProjectHeaderKeys,
         projectGroupById: projectGroupByIdRef.current,
         sidebarProjectGroupHeaderIdsByBucket: sidebarProjectGroupHeaderIdsByBucketRef.current,
-        getScrollContainer: getContainerRef.current
+        getScrollContainer: getContainerRef.current,
+        allowSingleItemDrag
       })
       if (!session) {
         return null
@@ -317,7 +319,7 @@ export function useProjectGroupHeaderDrag({
       setSessionArmed(true)
       return session
     },
-    []
+    [allowSingleItemDrag]
   )
 
   return { state, onHandlePointerDown, sessionRef: dragSessionRef }

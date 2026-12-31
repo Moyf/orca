@@ -12,7 +12,6 @@ import { composeWorktreeHostIdentity } from '../../../src/shared/worktree/host-q
 import type {
   BotsListEndLine,
   Section,
-  WorkspaceListItem,
   Worktree
 } from '../worktree/workspace-list/workspace-list-types'
 import { resolveWorktreeHostId } from '../worktree/row-presentation/worktree-host-context-labels'
@@ -25,12 +24,15 @@ import {
   drawHostBotEntries,
   hostGroupHomeIdentities,
   type BotHostNames,
-  type DrawnBotEntry,
   type HostBotSectionInputs
 } from './host-bot-entries'
+import { pausedBotItems } from './host-bot-paused-rows'
+import type { DrawnBotEntry } from './drawn-bot-entry'
 import { lazyHostBotLineage } from './work/host-bot-worker-lines'
 import type { Translate } from '../i18n/mobile-i18n'
 import { capHostBotEntries, type HostBotsCap } from './host-bots-cap'
+import { buildMobileBotEntryRows } from './host-bot-folder-rows'
+import { EMPTY_BOT_SIDEBAR_FOLDER_STATE } from '../../../src/shared/bots/bot-sidebar-folders'
 
 export type { HostBotListing } from './host-bot-listing'
 
@@ -228,17 +230,24 @@ export function buildHostBotSections(inputs: HostBotSectionInputs): HostBotSecti
   const paused = searching ? [] : arranged.filter(isPaused)
   const active = paused.length > 0 ? arranged.filter((entry) => !isPaused(entry)) : arranged
   const sectionFolded = inputs.collapsedGroups.has(BOTS_GROUP_KEY)
-  const entryRows = sectionFolded ? [] : withBotDividers(active)
-  const pausedOpen = inputs.pausedOpen === true
-  const pausedItems =
-    sectionFolded || paused.length === 0
-      ? []
-      : [
-          pausedHeader(paused, pausedOpen),
-          ...(pausedOpen ? withBotDividers(paused).flatMap(({ items }) => items) : [])
-        ]
+  const now = Date.now()
+  const entryRows = sectionFolded
+    ? []
+    : buildMobileBotEntryRows({
+        arranged: active,
+        listings,
+        pairedHostId: inputs.pairedHostId,
+        folderState:
+          local?.kind === 'listed'
+            ? (local.botSidebarFolders ?? EMPTY_BOT_SIDEBAR_FOLDER_STATE)
+            : EMPTY_BOT_SIDEBAR_FOLDER_STATE,
+        folderFolds: inputs.botSidebarFolds ?? {},
+        hierarchy: !searching,
+        now
+      })
+  const pausedItems = sectionFolded ? [] : pausedBotItems(paused, inputs.pausedOpen === true)
   // A search shows every match.
-  const cap = searching ? null : capHostBotEntries(entryRows, Date.now())
+  const cap = searching ? null : capHostBotEntries(entryRows, now)
   const capped = cap ? { ...cap, data: [...cap.data, ...pausedItems] } : null
   return {
     sections: [
@@ -256,41 +265,6 @@ export function buildHostBotSections(inputs: HostBotSectionInputs): HostBotSecti
     ],
     listedIdentities,
     ...(capped ? { capped } : {})
-  }
-}
-
-/** Each bot or group after the first draws the divider above it. */
-function withBotDividers(
-  entries: readonly DrawnBotEntry[]
-): { entry: DrawnBotEntry; items: WorkspaceListItem[] }[] {
-  return entries.map((entry, index) => ({
-    entry,
-    items: entry.items.map((item, at) =>
-      index > 0 && at === 0
-        ? { row: item.row, view: { ...item.view, botDivider: true as const } }
-        : item
-    )
-  }))
-}
-
-/** The Paused section's header: how many, the first few faces, and what they need. */
-function pausedHeader(paused: readonly DrawnBotEntry[], open: boolean): WorkspaceListItem {
-  const first = paused[0].items[0]
-  return {
-    // The row it borrows is never drawn; not active, so the list's scroll never targets it.
-    row: { ...first.row, isActive: false },
-    view: {
-      sectionListKey: 'bots-paused',
-      botsPaused: {
-        count: paused.length,
-        open,
-        faces: paused.slice(0, 3).flatMap(({ items }) => {
-          const facts = items[0]?.view.botFacts
-          return facts ? [{ id: facts.botId, avatar: facts.avatar }] : []
-        }),
-        needs: paused.flatMap(({ preview }) => (preview ? [preview.needs] : []))
-      }
-    }
   }
 }
 

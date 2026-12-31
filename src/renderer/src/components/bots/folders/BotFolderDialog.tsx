@@ -1,3 +1,11 @@
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue
+} from '@/components/ui/select'
+import { preventOutsideDismissWhenDirty } from '@/lib/overlay-interaction/outside-dismiss-guard'
 import { createNonSecureContextUuid } from '../../../../../shared/identifiers/non-secure-context-uuid'
 import { useMemo, useState } from 'react'
 import { BotFolderMembers } from './BotFolderMembers'
@@ -20,7 +28,7 @@ import {
   isFolderNameTaken,
   type BotFolderAppearance
 } from './bot-folder-action'
-import { folderNameKey, type FolderLayout } from './bot-sidebar-folders'
+import { canParent, folderNameKey, type FolderLayout } from './bot-sidebar-folders'
 import { saveFolders, toggleBotFolder } from './bot-folder-storage'
 import type { BotSidebarSelectionEntry as Entry } from '../sidebar/ordering/use-bot-sidebar-selection'
 
@@ -42,6 +50,7 @@ export function BotFolderDialog({
 }) {
   const t = useTranslate()
   const folder = action.kind === 'new' ? null : action.folder
+  const [parentId, setParentId] = useState(folder?.parentId)
   const [name, setName] = useState(folder?.name ?? '')
   const [appearance, setAppearance] = useState<BotFolderAppearance>({
     icon: folder?.icon ?? 'Layers',
@@ -98,7 +107,16 @@ export function BotFolderDialog({
     try {
       saved = await saveFolders(
         (value) =>
-          applyBotFolderAction(value, { action, id, name, appearance, chosen, order, unfoldsHere }),
+          applyBotFolderAction(value, {
+            action,
+            id,
+            parentId,
+            name,
+            appearance,
+            chosen,
+            order,
+            unfoldsHere
+          }),
         { recoverOnCreate: creating }
       )
     } catch {
@@ -128,6 +146,7 @@ export function BotFolderDialog({
         size="confirm"
         scrollable
         busy={saving}
+        onInteractOutside={preventOutsideDismissWhenDirty(() => adding && chosen.length > 0)}
         onOpenAutoFocus={(event) => {
           // The closing menu takes the name's autofocus back; the first control here is the icon button.
           const nameField =
@@ -173,6 +192,26 @@ export function BotFolderDialog({
                 'Could not apply the change. Reopen the folder and try again.'
               )}
             </p>
+          )}
+          {naming && layout.folders.length > 0 && (
+            <Select
+              value={parentId ? `folder:${parentId}` : 'root'}
+              onValueChange={(v) => setParentId(v === 'root' ? undefined : v.slice(7))}
+            >
+              <SelectTrigger aria-label={t('bots.folders.parent', 'Parent folder')}>
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="root">{t('bots.folders.none', 'No folder')}</SelectItem>
+                {layout.folders
+                  .filter((f) => canParent(layout.folders, folder?.id ?? '', f.id))
+                  .map((f) => (
+                    <SelectItem key={f.id} value={`folder:${f.id}`}>
+                      {f.name}
+                    </SelectItem>
+                  ))}
+              </SelectContent>
+            </Select>
           )}
           {action.kind === 'icon' && (
             <BotFolderIconPicker

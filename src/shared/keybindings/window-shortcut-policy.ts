@@ -4,14 +4,10 @@ import {
   isKeybindingAllowedInTerminal,
   isKeybindingPotentialTerminalConflict
 } from './effective'
-import {
-  digitFromInput,
-  keybindingMatchesAction,
-  keybindingMatchesInput,
-  matchKeybindingDigitIndex
-} from './matching'
+import { digitFromInput, keybindingMatchesAction, keybindingMatchesInput } from './matching'
 import { getKeybindingConflictIdentity, keybindingConflictIdentityForParsed } from './matching-key'
 import { parseKeybinding } from './parser'
+import { resolveIndexShortcut } from './window-index-shortcuts'
 import type {
   KeybindingActionId,
   KeybindingMatchOptions,
@@ -52,6 +48,7 @@ export type WindowShortcutAction =
   | { type: 'switchRecentTab' }
   | { type: 'jumpToWorktreeIndex'; index: number }
   | { type: 'jumpToTabIndex'; index: number }
+  | { type: 'jumpToBotIndex'; index: number }
   | { type: 'worktreeHistoryNavigate'; direction: 'back' | 'forward' }
   | { type: 'dictationKeyDown' }
 
@@ -266,27 +263,9 @@ export function resolveWindowShortcutAction(
     return { type: 'switchRecentTab' }
   }
 
-  // Ranges have separate conflict scopes and may share a chord; workspace-first preserves deterministic historical precedence.
-  const worktreeIndex = matchKeybindingDigitIndex(
-    'workspace.selectByIndex',
-    input,
-    platform,
-    keybindings,
-    options
-  )
-  if (worktreeIndex !== null) {
-    return { type: 'jumpToWorktreeIndex', index: worktreeIndex }
-  }
-
-  const tabIndex = matchKeybindingDigitIndex(
-    'tab.selectByIndex',
-    input,
-    platform,
-    keybindings,
-    options
-  )
-  if (tabIndex !== null) {
-    return { type: 'jumpToTabIndex', index: tabIndex }
+  const indexShortcut = resolveIndexShortcut(input, platform, keybindings, options)
+  if (indexShortcut) {
+    return indexShortcut
   }
 
   if (keybindingMatchesAction('tab.openQuickCommandsMenu', input, platform, keybindings, options)) {
@@ -351,6 +330,8 @@ export function getWindowShortcutActionId(action: WindowShortcutAction): Keybind
       return 'workspace.selectByIndex'
     case 'jumpToTabIndex':
       return 'tab.selectByIndex'
+    case 'jumpToBotIndex':
+      return 'bot.selectByIndex'
   }
 }
 

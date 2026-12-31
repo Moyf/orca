@@ -42,6 +42,7 @@ export function AgentLaunchSetupSelectFooter({
   density = 'model',
   effortSlot,
   onEdit,
+  footerAction,
   children
 }: {
   entry: AgentPickerEntry
@@ -56,6 +57,7 @@ export function AgentLaunchSetupSelectFooter({
   /** The column beside the models; effort and speed go there, so the tray holds only the rest. */
   effortSlot?: HTMLElement | null
   onEdit: (edit: AgentPickerEdit) => void
+  footerAction?: ReactNode
   children?: ReactNode
 }): React.JSX.Element | null {
   if (density === 'switcher') {
@@ -65,6 +67,7 @@ export function AgentLaunchSetupSelectFooter({
           {...{ entry, currentModel, optionWriteInFlight, onEdit }}
           optionRows={installed ? optionRows : []}
           alwaysShow
+          footerAction={footerAction}
         />
       </div>
     )
@@ -137,6 +140,7 @@ function AgentLaunchSetupOptionBar({
   optionRows,
   currentModel,
   alwaysShow,
+  footerAction,
   optionWriteInFlight,
   onEdit
 }: {
@@ -144,6 +148,7 @@ function AgentLaunchSetupOptionBar({
   optionRows: readonly SessionOptionDescriptor[]
   currentModel: string | undefined
   alwaysShow?: boolean
+  footerAction?: ReactNode
   optionWriteInFlight?: boolean
   onEdit: (edit: AgentPickerEdit) => void
 }): React.JSX.Element | null {
@@ -175,6 +180,7 @@ function AgentLaunchSetupOptionBar({
           onAction={() => {}}
         />
       </div>
+      {footerAction}
     </div>
   )
 }

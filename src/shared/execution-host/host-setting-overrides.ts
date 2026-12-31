@@ -7,6 +7,14 @@ import { parsePredictiveEchoMode } from '../terminal/predictive-echo/settings'
  * A setting the host reads for its own work (like workspaceDir) belongs in HostOwnedSettings instead. */
 export type HostSettingOverrides = {
   displayLabel?: string
+  /** Sidebar identity color for this host; absent means "auto". */
+  markColor?: string
+  /** One-character override of the derived monogram. */
+  monogram?: string
+  /** Optional SVG glyph used by the sidebar host presentation. */
+  sidebarIcon?: string
+  /** `default` keeps the existing server glyph and label. */
+  sidebarDisplayMode?: string
   terminalRemotePredictiveEcho?: PredictiveEchoMode
 }
 
@@ -30,7 +38,7 @@ export function getHostSettingOverride(
 export function getHostSettingOverride(
   settings: HostSettingsSlice | null | undefined,
   hostId: ExecutionHostId,
-  key: 'displayLabel'
+  key: Exclude<HostSettingOverrideKey, 'terminalRemotePredictiveEcho'>
 ): string | undefined
 export function getHostSettingOverride(
   settings: HostSettingsSlice | null | undefined,
@@ -47,6 +55,31 @@ export function getHostSettingOverride(
   return normalize(entry[key])
 }
 
+/** `host override ?? client default`. Unknown hosts and cleared overrides fall back. */
+export function getEffectiveHostSetting(
+  settings: HostSettingsSlice | null | undefined,
+  hostId: ExecutionHostId,
+  key: 'terminalRemotePredictiveEcho',
+  clientDefault: PredictiveEchoMode
+): PredictiveEchoMode
+export function getEffectiveHostSetting(
+  settings: HostSettingsSlice | null | undefined,
+  hostId: ExecutionHostId,
+  key: Exclude<HostSettingOverrideKey, 'terminalRemotePredictiveEcho'>,
+  clientDefault: string
+): string
+export function getEffectiveHostSetting(
+  settings: HostSettingsSlice | null | undefined,
+  hostId: ExecutionHostId,
+  key: HostSettingOverrideKey,
+  clientDefault: string
+): string {
+  if (key === 'terminalRemotePredictiveEcho') {
+    return getHostSettingOverride(settings, hostId, key) ?? clientDefault
+  }
+  return getHostSettingOverride(settings, hostId, key) ?? clientDefault
+}
+
 /** Return the updated override map; empty/whitespace clears instead of persisting blanks. */
 export function setHostSettingOverride<K extends HostSettingOverrideKey>(
   settings: HostSettingsSlice | null | undefined,
@@ -60,6 +93,10 @@ export function setHostSettingOverride<K extends HostSettingOverrideKey>(
     return clearHostSettingOverride(settings, hostId, key)
   }
   const current = settings?.hostSettingOverrides ?? {}
+  // Settings writes compare by identity, so a no-op keystroke must not allocate a new map.
+  if (current[hostId]?.[key] === normalized) {
+    return current
+  }
   return {
     ...current,
     [hostId]: { ...current[hostId], [key]: normalized }
@@ -84,6 +121,20 @@ export function clearHostSettingOverride(
   } else {
     next[hostId] = remaining
   }
+  return next
+}
+
+/** Drop every override for a removed host, so a reused id cannot inherit its appearance. */
+export function clearHostOverrides(
+  settings: HostSettingsSlice | null | undefined,
+  hostId: ExecutionHostId
+): Partial<Record<ExecutionHostId, HostSettingOverrides>> {
+  const current = settings?.hostSettingOverrides
+  if (!current?.[hostId]) {
+    return current ?? {}
+  }
+  const next = { ...current }
+  delete next[hostId]
   return next
 }
 

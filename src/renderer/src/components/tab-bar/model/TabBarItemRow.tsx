@@ -273,7 +273,10 @@ function TabBarItemRow({
         }}
         titleIsUserNamed={showsUserName}
         // Why: a chat records its provider, so its title or turn state must never re-identify it.
-        agent={agentTypeToIconAgent(nativeChat.agent)}
+        agent={
+          agentTypeToIconAgent(nativeChat.agent) ??
+          (nativeChat.agent && nativeChat.agent !== 'unknown' ? nativeChat.agent : null)
+        }
         isExpanded={false}
         onActivate={actions.activateAgentSession}
         onToggleExpand={() => {}}
@@ -282,6 +285,7 @@ function TabBarItemRow({
         // A tab the user named does not show the generated name, so neither does its failure.
         namingFailure={customLabel || chatNaming.userNamed ? null : namingFailure}
         fork={fork}
+        sideChat={chatNaming.sideChat}
         closable={!isBotChat}
         canPin={!ruledSideChat}
         isBotHome={ruledHome}

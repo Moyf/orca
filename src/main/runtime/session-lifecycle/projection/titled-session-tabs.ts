@@ -1,3 +1,4 @@
+import { structuredConversationIsSideChat } from '../../session-tabs/chat/structured-conversation-side-chat'
 import type { RuntimeStore } from '../../construction/runtime-store-contract'
 import { TEAMMATE_HOMES_SESSION_PARTITION } from '#shared/workspace-session/teammate-homes-session-partition'
 import type {
@@ -38,7 +39,12 @@ export function titledSessionTabs(
       ? ownerHomeName(hostOwnerName())
       : name
   }
-  const titled = titleStructuredConversationTabs(snapshot, named, structuredConversationForked)
+  const titled = titleStructuredConversationTabs(
+    snapshot,
+    named,
+    structuredConversationForked,
+    structuredConversationIsSideChat
+  )
   const pinned = projectTabsWithBotHomePins(store, titled, getProjectionHost(), {
     home,
     of

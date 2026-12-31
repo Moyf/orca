@@ -25,7 +25,8 @@ const PLAIN_CSS = ['src/renderer/*.css', 'src/shared/*.css']
 const VENDOR_CSS = [
   '@xterm/xterm/css/xterm.css',
   'katex/dist/katex.min.css',
-  'pdfjs-dist/web/pdf_viewer.css'
+  'pdfjs-dist/web/pdf_viewer.css',
+  'react-grab/styles.css'
 ]
 // Accepted baseline findings. pdf.js's sheet stays loaded once the lazy ImageViewer first opens,
 // and these anchor on viewer-only widgets (#34312). Existing `[attr] *` rules in main.css
@@ -43,7 +44,9 @@ const BASELINE = new Set([
   'src/renderer/src/assets/main.css (compiled): [data-workspace-board-card-pointer-dragging="true"] *',
   'src/renderer/src/assets/main.css (compiled): :root[data-workspace-board-pointer-dragging] *',
   'src/renderer/src/assets/main.css (compiled): [data-workspace-board-card-drag-preview="true"] *',
-  'src/renderer/src/assets/main.css (compiled): [data-worktree-sidebar-drag-preview="true"] *'
+  'src/renderer/src/assets/main.css (compiled): [data-worktree-sidebar-drag-preview="true"] *',
+  // react-grab is a dev-only overlay; its unread-indicator rule anchors on its own widget attribute.
+  'react-grab/styles.css: [data-react-grab-unread-indicator] *'
 ])
 const CSS_IMPORT =
   /(?:\bimport\s*(?:[\w*{}\s,]+?\bfrom\s*)?\(?|@import\s+(?:url\()?)\s*(?:['"]([^'"]+\.css)['"]|([^'"()\s]+\.css)\s*\))/g

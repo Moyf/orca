@@ -1,3 +1,4 @@
+import type { BotSidebarFolderState } from '../../../../src/shared/bots/bot-sidebar-folders'
 import type { ExpectedRuntimeSource } from '../../../../src/shared/remote-runtime/rpc/runtime-rpc-envelope'
 import * as z from 'zod'
 import { isRecord } from '../../../../src/shared/validation/record'
@@ -54,6 +55,7 @@ export type HostBotsRead =
       listedEpoch?: string
       hideBotCreated: boolean
       view: BotSidebarView
+      botSidebarFolders?: BotSidebarFolderState
       folders?: BotFolderMirror
       /** The host's Bots switch: off, it lists none and takes no new bot. */
       enabled: boolean

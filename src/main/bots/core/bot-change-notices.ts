@@ -22,7 +22,7 @@ const BOT_CHANGE_NOTICE_DELAY_MS = 500
 
 export type BotChangeNoticeDeps = {
   emit: (scope: BotChangeScope) => void
-  /** A host without bots has no reader for the notice. */
+  /** Ordinary bot changes need a local bot. */
   hasBots: () => boolean
   /** Counted for a notice that may move them, so no window re-reads the bot list for its badges; null
    *  when they can't be read. */
@@ -49,6 +49,11 @@ export class BotChangeNotices {
       return
     }
     this.enqueue(scope)
+  }
+
+  // A phone listing only relayed bots can still show this computer's folders.
+  foldersChanged(): void {
+    this.enqueue({ kinds: ['bot'] })
   }
 
   /** The owner is asked something: what is pending goes out now, not at the window's end. Once per

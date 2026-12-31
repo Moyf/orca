@@ -1,7 +1,7 @@
 import { mkdir, mkdtemp, readdir, readFile, rm, symlink, unlink, writeFile } from 'node:fs/promises'
 import type * as FsPromises from 'node:fs/promises'
 import { tmpdir } from 'node:os'
-import { join } from 'node:path'
+import { join, sep } from 'node:path'
 import { expect, it, vi } from 'vitest'
 import {
   getCanonicalClonePathLockKey,
@@ -202,7 +202,7 @@ it('preserves independent files placed at destination during active clone cancel
     const source = join(parent, 'source.git')
     await realGitExecFileAsync(['init', '--bare', source], { cwd: parent, hostGit: true })
     const retried = await controller.cloneForDevice('phone', 'op-retry', source, parent, 'incoming')
-    expect(retried.path).toBe(target)
+    expect(retried.path).toBe(target.split(sep).join('/'))
     expect(repos.map((r) => r.id)).toEqual([retried.id])
     // Once a clone has finished, cancel reports 'finished' so a phone in `lost` can exit cleanly.
     await expect(controller.cancelForDeviceWithOutcome('phone', 'op-retry')).resolves.toBe(

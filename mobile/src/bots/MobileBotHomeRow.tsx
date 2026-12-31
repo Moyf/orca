@@ -25,6 +25,7 @@ import { BotFace } from './avatars/BotFace'
 import { MobileBotAvatar } from './avatars/MobileBotAvatar'
 import { MobileBotFaceStack } from './avatars/MobileBotFaceStack'
 import { MobileConnectorSourceIcon } from './connectors/MobileConnectorSourceIcon'
+import { MobileBotGroupFoldButton } from './MobileBotFoldButton'
 import { MobileBotRowView } from './MobileBotRowView'
 import { MobileBotUpNextCount } from './MobileBotRowBadges'
 import type { MobileBotGroupRowFacts } from './host-bot-row-facts'
@@ -94,7 +95,9 @@ export function MobileBotHomeRow({
   const lineText =
     limitText ??
     askText ??
-    (line ? mobileBotRowLineText(line, now, t) : (bot.searchPurpose?.text ?? bot.statusLine))
+    (line
+      ? mobileBotRowLineText(line, now, t, intlLocale)
+      : (bot.searchPurpose?.text ?? bot.statusLine))
   // The line names who waits on an access answer, since nothing else on the row says it.
   const preview = down
     ? ''
@@ -125,6 +128,8 @@ export function MobileBotHomeRow({
       : null
   return (
     <MobileBotRowView
+      treeDepth={view.botTreeDepth}
+      divider={view.botDivider === true}
       avatar={
         <BotFace
           state={
@@ -159,6 +164,11 @@ export function MobileBotHomeRow({
               label={bot.host.label}
               healthLabel={bot.host.word}
             />
+          ) : null}
+          {bot.folderPath ? (
+            <Text numberOfLines={1} style={styles.folderPath}>
+              {bot.folderPath}
+            </Text>
           ) : null}
           {placeSource ? <MobileConnectorSourceIcon source={placeSource} size={12} /> : null}
         </>
@@ -210,6 +220,7 @@ export function MobileBotGroupRow({
   facts,
   isReadOnly,
   divider = false,
+  treeDepth = 0,
   onPress,
   onLongPress
 }: {
@@ -217,6 +228,7 @@ export function MobileBotGroupRow({
   facts: MobileBotGroupRowFacts
   isReadOnly: boolean
   divider?: boolean
+  treeDepth?: number
   onPress: () => void
   onLongPress?: () => void
 }) {
@@ -265,6 +277,8 @@ export function MobileBotGroupRow({
       active={item.isActive}
       dimmed={down}
       divider={divider}
+      treeDepth={treeDepth}
+      titleTrailing={<MobileBotGroupFoldButton facts={facts} name={item.displayName} />}
       disabled={isReadOnly}
       onPress={onPress}
       onLongPress={
@@ -280,6 +294,7 @@ export function MobileBotGroupRow({
 }
 
 const stylesSheet = themedStyleSheet((colors) => ({
+  folderPath: { ...type.meta, maxWidth: '50%', color: colors.textMuted },
   fold: {
     minWidth: 44,
     minHeight: 44,

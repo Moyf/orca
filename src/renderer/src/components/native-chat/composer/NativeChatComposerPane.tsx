@@ -1,3 +1,4 @@
+import { useComposerDockNotices } from './use-composer-dock-notices'
 import { useNativeChatComposerEditSession } from '../queue/editing/use-native-chat-composer-edit-session'
 import { useNativeChatComposerNotice } from './controls/use-native-chat-composer-notice'
 import { useNativeChatMobileHoldNotice } from '../host-access/use-native-chat-mobile-hold-notice'
@@ -5,6 +6,7 @@ import { forwardRef, useCallback, useContext, useLayoutEffect, useRef } from 're
 import { NativeChatMarkdownImageOwnerContext } from '../media/images/native-chat-markdown-image-owner'
 import { useNativeChatComposerCaret } from './editor/use-native-chat-composer-caret'
 import { useNativeChatComposerInterrupt } from './submit/use-native-chat-composer-interrupt'
+import { useNativeChatEscapeStop } from './submit/use-native-chat-escape-stop'
 import { useNativeChatContextUsageSummary } from '../usage/use-native-chat-context-usage-summary'
 import { useNativeChatDraft } from '../drafts/use-native-chat-draft'
 import { useNativeChatDraftEvents } from './editor/use-native-chat-draft-events'
@@ -34,7 +36,6 @@ import { useUploadNotices as useUp } from '../attachments/uploads/native-chat-up
 import type * as C from './native-chat-composer-types'
 import type { NativeChatComposerHandle as ComposerHandle } from '@/store/native-chat/mounted-composers/native-chat-composer-handle'
 
-/** Send through the chat’s structured transport or verified PTY route, with agent-aware autocomplete and image handling. */
 export const NativeChatComposerPane = forwardRef<ComposerHandle, C.NativeChatComposerProps>(
   function NativeChatComposerPane(
     {
@@ -52,6 +53,7 @@ export const NativeChatComposerPane = forwardRef<ComposerHandle, C.NativeChatCom
       afterStop,
       onStop,
       escapeStops = true,
+      turnId,
       onOptimisticSend,
       optimisticSendOutcome,
       onOptimisticSendCanceled,
@@ -71,7 +73,6 @@ export const NativeChatComposerPane = forwardRef<ComposerHandle, C.NativeChatCom
     },
     ref
   ): React.JSX.Element {
-    // Own drafts and attachments by pane/conversation so reconnect PTY replacement and UI mode changes cannot discard unsent input.
     const imeEnterGesture = useImeEnterGestureOwnership()
     const composingSubmissionRef = useRef<ImeDeferredSubmission | null>(null)
     const { draft, setDraft, flushDraftAppends } = useNativeChatDraft(
@@ -216,7 +217,6 @@ export const NativeChatComposerPane = forwardRef<ComposerHandle, C.NativeChatCom
       captureCopiedFiles: fileDrops.captureCopiedFiles,
       captureExternalPaths: fileDrops.captureExternalPaths,
       beginPendingImageAttachment: attachments.beginPendingImageAttachment,
-      // Settles into the scope cache, which outlives a composer a prompt card unmounted.
       resolvePendingImageAttachment: attachments.pendingChips.resolve,
       revealPendingImageAttachment: attachments.revealPendingImageAttachment,
       dropPendingImageAttachment: attachments.dropPendingImageAttachment,
@@ -339,6 +339,11 @@ export const NativeChatComposerPane = forwardRef<ComposerHandle, C.NativeChatCom
       onStop,
       resolveTarget
     })
+    const { escapeStopArmed, pressEscape } = useNativeChatEscapeStop({
+      canStop: isWorking && !isStopping && !inputOwnedByCard && hasPty && !!onStop && escapeStops,
+      turnKey: JSON.stringify([draftScopeKey, turnId]),
+      interrupt
+    })
 
     const open = mentions.autocomplete.mode !== 'none'
     const steerChord = useNativeChatSteerChordPreview(root, sendButton, steerHead, send, open)
@@ -361,7 +366,7 @@ export const NativeChatComposerPane = forwardRef<ComposerHandle, C.NativeChatCom
           ? chooseEditItem
           : goalMode.interceptPick(orcaCommands.interceptPick(dispatchPickerCommand)),
       dismissPicker: picker.dismiss,
-      interrupt: editSession?.cancel ?? (escapeStops ? interrupt : undefined),
+      interrupt: editSession?.cancel ?? (escapeStops ? pressEscape : undefined),
       send: sendDraft,
       hasAttachments: imageAttachments.length > 0 || fileDrops.preparingDrop,
       ...(!editSession && steerHead ? { steerHead } : {}),
@@ -390,12 +395,7 @@ export const NativeChatComposerPane = forwardRef<ComposerHandle, C.NativeChatCom
     const dict = Dictation.useNativeChatDictation(textareaRef, disabled)
     const contextUsage = useNativeChatContextUsageSummary(structuredTransport)
     const hasNotices = up.notices.length > 0
-    useLayoutEffect(() => {
-      const sibling = root.current?.parentElement
-      if (sibling?.hasAttribute('data-native-chat-composer-dock-sibling')) {
-        sibling.toggleAttribute('data-composer-has-notices', hasNotices)
-      }
-    }, [hasNotices])
+    useComposerDockNotices(root, hasNotices)
     return (
       <div
         ref={root}
@@ -417,7 +417,14 @@ export const NativeChatComposerPane = forwardRef<ComposerHandle, C.NativeChatCom
             attachmentEnvironmentId={structuredTransport?.runtimeEnvironmentId ?? undefined}
             terminalHost={structuredTransport ? undefined : imageOwner?.runtimeContext}
             {...sendButton}
-            {...{ isWorking, isStopping, afterStop, attachDisabled, imeEnterGesture }}
+            {...{
+              isWorking,
+              isStopping,
+              escapeStopArmed,
+              afterStop,
+              attachDisabled,
+              imeEnterGesture
+            }}
             composingSubmissionRef={composingSubmissionRef}
             {...Dictation.nativeChatDictationFieldProps(dict)}
             {...draftEvents}
@@ -435,6 +442,7 @@ export const NativeChatComposerPane = forwardRef<ComposerHandle, C.NativeChatCom
             onSteerPreview={steerChord.runPreview}
             onStop={interrupt}
             sessionOptionsSurface={sessionOptions.surface}
+            modelPresetScope={editSession ? undefined : sessionOptions.presetScope}
             sessionOptionsSnapshot={sessionOptions.snapshot}
             sessionOptionsPickerRequest={structuredTransport?.optionPickerRequest ?? null}
             harnessSwitch={structuredTransport?.harnessSwitch ?? null}

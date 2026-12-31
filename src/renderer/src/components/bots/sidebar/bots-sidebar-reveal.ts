@@ -1,8 +1,7 @@
 // "Reveal current" for the Bots section: unfold the path to the row, then scroll it into view
 // and flash it once the deepest row it can reach has mounted.
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
-import { toast } from 'sonner'
-import { translate } from '@/i18n/i18n'
+import { finishBotsRevealRename } from '../bots-sidebar-reveal-rename'
 import { useAppStore } from '@/store'
 import { useAppStoreFields } from '@/store/use-app-store-keys'
 import { handPendingRevealToBots } from '@/components/sidebar/worktree-list/navigation/pending-reveal-inputs'
@@ -12,20 +11,16 @@ import {
 } from '@/lib/workspace/navigation/scroll-to-current-workspace-status'
 import { revealElementInScrollContainer } from '@/components/sidebar/worktree-list/navigation/worktree-sidebar-reveal'
 import { readSidebarRevealTarget } from '@/components/sidebar/sidebar-reveal-target-state'
-import {
-  botWorkerLineRowKey,
-  sidebarRevealTargetKey
-} from '../../../../../shared/sidebar-list/sidebar-reveal-target'
+import { sidebarRevealTargetKey } from '../../../../../shared/sidebar-list/sidebar-reveal-target'
 import {
   findBotsRevealElement,
   planBotsRevealTarget,
   wantedDepth,
   type BotsRevealEntry
 } from './bots-sidebar-reveal-dom'
-import { botsFolded } from './reveal-bot-sidebar-row'
-import { BOTS_GROUP_KEY } from '#shared/sidebar-list/sections/group-keys'
 import { startBotsRevealGlow, type BotsRevealGlow } from './bots-sidebar-reveal-glow'
 import type { BotsRevealContextValue, BotsRevealRequest } from './bots-sidebar-reveal-context'
+import { unfoldBotSidebarEntry } from '../unfold-bot-sidebar-folders'
 import { seekDistantBotSidebarRow } from './rows/bot-sidebar-virtual-scroll'
 import type { BotHomeWorkersEntry } from './ordering/use-bot-sidebar-arrangement'
 
@@ -43,7 +38,6 @@ type LiveRequest = {
   settled: boolean
   sought: boolean
   frames: number[]
-  timers: number[]
 }
 
 /** The Bots section's side of "Reveal current": listens for the request, unfolds the path, and
@@ -73,7 +67,6 @@ export function useBotsSidebarReveal(
       return
     }
     entry.frames.forEach((frame) => window.cancelAnimationFrame(frame))
-    entry.timers.forEach((timer) => window.clearTimeout(timer))
     if (live.current === entry) {
       live.current = null
     }
@@ -87,23 +80,7 @@ export function useBotsSidebarReveal(
       const { request: finished, revealedDepth } = entry
       stop(entry)
       setRequest((current) => (current?.nonce === finished.nonce ? null : current))
-      if (!finished.beginRename) {
-        return
-      }
-      if (finished.target.worker && revealedDepth === 3) {
-        const { worker } = finished.target
-        useAppStore.getState().setRenamingWorktreeId({
-          worktreeId: worker.id,
-          rowKey: botWorkerLineRowKey(worker.identity)
-        })
-      } else {
-        toast.info(
-          translate(
-            'sidebar.revealCurrent.renameUnlisted',
-            'This workspace isn’t listed in the sidebar right now, so it can’t be renamed there.'
-          )
-        )
-      }
+      finishBotsRevealRename(finished, revealedDepth)
     },
     [stop]
   )
@@ -222,11 +199,7 @@ export function useBotsSidebarReveal(
       const store = useAppStore.getState()
       const folds = keyboardBot ? store.collapsedGroups : undefined
       const plan = planBotsRevealTarget(target, entriesRef.current, folds, detail?.keepFolds)
-      for (const key of plan.toUnfold) {
-        if (key === BOTS_GROUP_KEY ? botsFolded(store) : store.collapsedGroups.has(key)) {
-          store.toggleCollapsedGroup(key)
-        }
-      }
+      unfoldBotSidebarEntry(target.entryKey, new Set(plan.toUnfold))
       stop(live.current)
       nonceRef.current += 1
       const next: BotsRevealRequest = {
@@ -248,23 +221,30 @@ export function useBotsSidebarReveal(
         // Nothing lists under a down host's row, and a bot-only target needs nothing below it.
         settled: plan.wanted === 1,
         sought: false,
-        frames: [],
-        timers: []
+        frames: []
       }
       live.current = entry
-      entry.timers.push(
-        window.setTimeout(() => {
-          attempt(entry, true)
-          finish(entry)
-        }, BOTS_REVEAL_MAX_WAIT_MS)
-      )
       setRequest(next)
     }
     window.addEventListener(SCROLL_TO_CURRENT_WORKSPACE_REVEAL_REQUEST_EVENT, onRequest)
     return () => {
       window.removeEventListener(SCROLL_TO_CURRENT_WORKSPACE_REVEAL_REQUEST_EVENT, onRequest)
     }
-  }, [attempt, finish, stop])
+  }, [stop])
+
+  useEffect(() => {
+    const entry = live.current
+    if (!request || !entry || entry.request.nonce !== request.nonce) {
+      return
+    }
+    const expiry = window.setTimeout(() => {
+      if (live.current === entry) {
+        attempt(entry, true)
+        finish(entry)
+      }
+    }, BOTS_REVEAL_MAX_WAIT_MS)
+    return () => window.clearTimeout(expiry)
+  }, [request, attempt, finish])
 
   const pending = useAppStoreFields(['activeView', 'pendingRevealWorktree'], (state) =>
     state.activeView === 'terminal' ? state.pendingRevealWorktree : null

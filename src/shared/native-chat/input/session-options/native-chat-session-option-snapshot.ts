@@ -3,28 +3,32 @@ import { unlistedModelLabel } from '../../../agent-session/options/model-catalog
 import { classifyAgentModels } from '../../../agent-session/options/model-catalog/legacy-agent-models'
 import type {
   AgentSessionOptionCatalog,
-  CatalogMidSessionApply,
   CatalogModel,
   CatalogOption
 } from '../../../agent-session/options/catalog-providers/agent-session-option-catalog-types'
+import { sessionModelSpeed } from '../native-chat-session-options'
 import type {
   NativeChatLiveOptionTransport,
   SessionOptionDescriptor,
   SessionOptionSelectChoice,
   SessionOptionValueSource
 } from '../native-chat-session-options'
-import {
-  isFlipOnlyMidSession,
-  type NativeChatSessionOptionRecord,
-  type TrackedNativeChatSessionOption
+import type {
+  NativeChatSessionOptionRecord,
+  TrackedNativeChatSessionOption
 } from './native-chat-session-option-state'
 import {
   nativeChatListlessModellessOptions,
   nativeChatOptionsWithoutModel
 } from './native-chat-session-option-values-without-model'
 import { disambiguateModelChoiceLabels } from './native-chat-model-choice-labels'
+import {
+  actionForApply,
+  settableState,
+  type NativeChatSessionOptionMode
+} from './native-chat-session-option-policy'
 
-export type NativeChatSessionOptionMode = 'draft' | 'live'
+export type { NativeChatSessionOptionMode } from './native-chat-session-option-policy'
 
 function choiceWithCurrent(
   choices: readonly SessionOptionSelectChoice[],
@@ -36,45 +40,6 @@ function choiceWithCurrent(
     result.push({ value: current, label: current })
   }
   return result
-}
-
-function settableState(args: {
-  mode: NativeChatSessionOptionMode
-  liveTransport: NativeChatLiveOptionTransport
-  apply: { launchArgs?: unknown; composedIntoModel?: true; midSession?: CatalogMidSessionApply }
-  composedModelApply?: { midSession?: CatalogMidSessionApply }
-}): Pick<SessionOptionDescriptor, 'settable' | 'disabledReason'> {
-  if (args.mode === 'draft') {
-    return args.apply.launchArgs || args.apply.composedIntoModel
-      ? { settable: true }
-      : { settable: false, disabledReason: 'available-after-session-start' }
-  }
-  if (args.liveTransport === 'agent-session') {
-    return { settable: true }
-  }
-  if (args.apply.composedIntoModel && args.composedModelApply?.midSession?.kind === 'command') {
-    return { settable: true }
-  }
-  const midSession = args.apply.midSession
-  return midSession && midSession.kind !== 'unsupported'
-    ? { settable: true }
-    : { settable: false, disabledReason: 'set-when-session-starts' }
-}
-
-function actionForApply(
-  apply: { midSession?: CatalogMidSessionApply },
-  tracked: TrackedNativeChatSessionOption | undefined,
-  mode: NativeChatSessionOptionMode,
-  liveTransport: NativeChatLiveOptionTransport
-): SessionOptionDescriptor['action'] {
-  if (mode !== 'live' || liveTransport === 'agent-session') {
-    return undefined
-  }
-  if (apply.midSession?.kind === 'agent-picker') {
-    return { type: 'agent-picker' }
-  }
-  // Unknown flip-only options need actions; tracked baselines permit absolute On/Off controls.
-  return isFlipOnlyMidSession(apply.midSession) && !tracked ? { type: 'toggle-command' } : undefined
 }
 
 function optionDescriptor(args: {
@@ -227,6 +192,7 @@ export type NativeChatShownModel = {
  *  Values and controls arrive apart, so a caller decides which model's controls apply. */
 export function nativeChatSessionOptionDescriptors(args: {
   agent: string
+  fastModeRestricted?: boolean
   catalog: AgentSessionOptionCatalog
   models: readonly CatalogModel[]
   /** Listed rows legacy folding classifies, so a stable catalog is classified once; defaults to models.
@@ -246,13 +212,35 @@ export function nativeChatSessionOptionDescriptors(args: {
   // Legacy rows fold away like the launch picker's; a picker opens the section when the chat is on one.
   const { legacy, hidden } = classifyAgentModels(agent, args.legacyInventory ?? models)
   const labels = disambiguateModelChoiceLabels(models)
-  const modelChoices = models.map(({ id, description, hidden: outsideScope }, index) => ({
-    value: id,
-    label: labels[index] ?? id,
-    ...(description ? { description } : {}),
-    ...(legacy.has(id) ? { legacy: true as const } : {}),
-    ...((outsideScope || hidden.has(id)) && id !== model.currentId ? { hidden: true as const } : {})
-  }))
+  const describe = (option: CatalogOption, current = true) =>
+    optionDescriptor({
+      option,
+      tracked: current ? args.values[option.id] : undefined,
+      mode,
+      liveTransport,
+      modelIsCliDefault: args.modelIsCliDefault,
+      composedModelApply: catalog.modelApply
+    })
+  const modelChoices = models.map(({ id, description, options, hidden: outsideScope }, index) => {
+    const speed = options.find(
+      ({ id }) => id === 'serviceTier' || (id === 'fastMode' && !args.fastModeRestricted)
+    )
+    const modelSpeed = speed && sessionModelSpeed(describe(speed, id === model.currentId))
+    const effort = options.find((option) => option.id === 'effort')?.kind
+    return {
+      ...(modelSpeed ? { modelSpeed } : {}),
+      ...(effort?.type === 'select'
+        ? { modelEffort: { choices: effort.choices, defaultValue: effort.defaultValue } }
+        : {}),
+      value: id,
+      label: labels[index] ?? id,
+      ...(description ? { description } : {}),
+      ...(legacy.has(id) ? { legacy: true as const } : {}),
+      ...((outsideScope || hidden.has(id)) && id !== model.currentId
+        ? { hidden: true as const }
+        : {})
+    }
+  })
   const modelAction = actionForApply(catalog.modelApply, model.tracked, mode, liveTransport)
   const snapshot: SessionOptionDescriptor[] =
     models.length === 0
@@ -277,14 +265,7 @@ export function nativeChatSessionOptionDescriptors(args: {
           }
         ]
   for (const option of args.controls) {
-    const descriptor = optionDescriptor({
-      option,
-      tracked: args.values[option.id],
-      mode,
-      liveTransport,
-      modelIsCliDefault: args.modelIsCliDefault,
-      composedModelApply: catalog.modelApply
-    })
+    const descriptor = describe(option)
     if (descriptor) {
       snapshot.push(descriptor)
     }

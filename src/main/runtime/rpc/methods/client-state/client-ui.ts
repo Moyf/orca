@@ -10,6 +10,8 @@ import {
 } from '../../../../../shared/jira/jira-saved-filters'
 import { JiraSavedFilterMutationParam } from '../../../../../shared/rpc-contract/jira/jira-saved-filter-params'
 import {
+  mergePairedCollapsedGroups,
+  sharedCollapsedGroups,
   omitPairingLocalUiFields,
   type PairingLocalUiField
 } from '../../../../../shared/remote-runtime/pairing/pairing-local-ui-fields'
@@ -59,7 +61,10 @@ function uiForCaller(
     ...state,
     trustedOrcaHooks: context.runtime.parts.commands.getCommittedTrustedOrcaHooks()
   }
-  const ui = omitPairingLocalUiFields(committedState)
+  const ui = {
+    ...omitPairingLocalUiFields(committedState),
+    collapsedGroups: sharedCollapsedGroups(state.collapsedGroups)
+  }
   // Presence tells the phone this host shares the filter; older hosts omit it, preserving the phone's local value.
   return isHostOwnPhone(context)
     ? { ...ui, hideWorkspacesFromOtherDevices: state.hideWorkspacesFromOtherDevices === true }
@@ -298,10 +303,16 @@ export const CLIENT_UI_METHODS = [
           ? { hideWorkspacesFromOtherDevices: params.hideWorkspacesFromOtherDevices }
           : {}
       // Why: the wire schema keeps workspaceHostScope a plain string for older clients; drop unknown scopes.
-      const { workspaceHostScope, ...uiUpdates } = omitPairingLocalUiFields(params)
+      const { workspaceHostScope, collapsedGroups, ...uiUpdates } = omitPairingLocalUiFields(params)
       // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: keys match PersistedUIState (ui-state-schema-parity-checks.ts); wider wire values such as host-id lists are not narrowed here.
       const updates = {
         ...uiUpdates,
+        ...(collapsedGroups && {
+          collapsedGroups: mergePairedCollapsedGroups(
+            context.runtime.parts.commands.getUIState().collapsedGroups,
+            collapsedGroups
+          )
+        }),
         ...(isWorkspaceHostScope(workspaceHostScope) ? { workspaceHostScope } : {}),
         ...ownPhoneFilter
       } as Partial<PersistedUIState>

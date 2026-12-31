@@ -144,14 +144,16 @@ export function useTaskPageRepoSelection(
           gitlabInstalled: preflightStatusCurrent && preflightStatus?.glab?.installed === true,
           linearConnected: linearConnected === true
         },
-        defaultTaskSource
+        defaultTaskSource,
+        settings
       ),
     [
       defaultTaskSource,
       linearConnected,
       preferredVisibleTaskProviders,
       preflightStatusCurrent,
-      preflightStatus?.glab?.installed
+      preflightStatus?.glab?.installed,
+      settings
     ]
   )
   const localizedOptions = recomputeOn([languageRevision], readLocalizedOptions)

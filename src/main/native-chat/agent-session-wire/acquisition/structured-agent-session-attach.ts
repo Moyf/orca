@@ -1,4 +1,5 @@
 import type { AgentSessionConversationView } from '../../../../shared/agent-session/lifecycle/leases/agent-session-conversation-view'
+import type { MovedChat } from '../../agent-session-journal/forks/chat-move-file'
 import type { JournalSqlForkCopy } from '../../agent-session-journal/forks/journal-sql-fork-copy'
 import type { NativeCopyOrigin } from '../../agent-session-journal/context-epochs/journal-history-origin'
 import { activeProviderContext } from '../../../../shared/agent-session/conversation-context/agent-session-provider-context'
@@ -20,7 +21,6 @@ import type { AgentSessionAccountHome } from '../../../../shared/agent-session/l
 import type {
   AgentSessionExecutionLocation,
   AgentSessionLaunchArgs,
-  AgentSessionLaunchEnv,
   AgentSessionRecord
 } from '../../../../shared/agent-session/lifecycle/agent-session-record'
 import {
@@ -54,6 +54,7 @@ export type AgentSessionAttachParams = {
   /** Retain native in params because fingerprints include it. */
   runtimeKind: 'native'
   /** Host-only create defaults; remote schemas reject these. */
+  move?: MovedChat
   fork?: {
     sessionId: string
     itemId: string
@@ -65,6 +66,7 @@ export type AgentSessionAttachParams = {
     /** A portable fork's name; a native one names the chat through `adopt`. */
     conversationName?: string
   }
+  sideChat?: AgentSessionRecord['sideChat']
   options?: Readonly<Record<string, string>>
   /** Exclude tab placement from conversation identity/fingerprints. */
   surfaceTabId?: string
@@ -79,6 +81,7 @@ export type AgentSessionAttachParams = {
     /** Omit only for exact replay of an already-imported journal. */
     transcriptPath?: string
     source?: AdoptedTranscriptSource
+    historyOrigin?: NativeCopyOrigin
     /** The source conversation's title; derived, so not part of the attach fingerprint. */
     conversationName?: string
   }
@@ -91,7 +94,6 @@ export type AgentSessionAttachAuthority = {
   handoffOperationId: string | null
   probe: AgentSessionOwnerProbe
   launchArgs?: AgentSessionLaunchArgs
-  launchEnv?: AgentSessionLaunchEnv
 }
 
 /** Exclude transient spawn/probe evidence and re-resolved defaults so unknown-outcome retries still replay. */
@@ -242,13 +244,13 @@ export function reserveRequestFor(input: {
     location: params.location,
     provider: params.provider,
     accountHome: params.accountHome,
+    ...(params.sideChat ? { sideChat: params.sideChat } : {}),
     ...(params.options ? { options: params.options, models: input.models } : {}),
     ...(params.envelope.expectedRuntimeFence === null && params.surfaceTabId
       ? { surfaceTabId: params.surfaceTabId }
       : {}),
     ...(params.hostTab === false ? { hostTab: false as const } : {}),
     ...(authority.launchArgs ? { launchArgs: authority.launchArgs } : {}),
-    ...(authority.launchEnv ? { launchEnv: authority.launchEnv } : {}),
     ...(authority.launchDirectory ? { launchDirectory: authority.launchDirectory } : {}),
     ...(params.adopt
       ? {

@@ -17,6 +17,7 @@ import {
   toggleVisibleHostRow
 } from '../../../../../../shared/workspace-view/workspace-host-visibility'
 import { getSidebarHostHealthLabel, type SidebarHostOption } from './sidebar-host-options'
+import { HostMark } from '../../host-mark/HostMark'
 import { relayedWslHostMetadata } from './sidebar-relayed-wsl-host-metadata'
 import { optionRowClass, OptionRowValue } from './OptionRowValue'
 import { useBoundedHostRows } from '../../../host-picker/use-bounded-host-rows'
@@ -163,10 +164,14 @@ export function SidebarHostScopeMenuSection({
               className="min-h-11 items-start py-1.5"
               style={icon ? { height: 'auto' } : undefined}
             >
-              <span className="flex min-w-0 flex-col gap-0.5">
-                <span className="truncate">{translateHostDisplayLabel(host, t)}</span>
-                <span className="text-[11px] font-normal text-muted-foreground">
-                  {getHostMetadata(host, t)}
+              <span className="flex min-w-0 flex-1 items-start gap-2">
+                {/* Why: sit on the name's line, like the checkmark, not between both lines. */}
+                <HostMark mark={host.mark} className="mt-px" />
+                <span className="flex min-w-0 flex-col gap-0.5">
+                  <span className="truncate">{translateHostDisplayLabel(host, t)}</span>
+                  <span className="text-[11px] font-normal text-muted-foreground">
+                    {getHostMetadata(host, t)}
+                  </span>
                 </span>
               </span>
             </DropdownMenuCheckboxItem>

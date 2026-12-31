@@ -19,3 +19,9 @@ it('asks when the team rule arrives after the launch options were built', () => 
   const own = claudeStructuredPermissionOptions('own')
   expect(allowedClaudeLaunchOptions(own)).toBe(own)
 })
+
+it('refuses a saved unsupported read-only mode before allowing a Claude launch', () => {
+  expect(() => claudeStructuredPermissionOptions('read-only')).toThrow(
+    'Claude does not support the read-only permission mode.'
+  )
+})

@@ -89,9 +89,13 @@ export class WorkerThreadChildProcessHost {
     return isHelper(this.host.current) && this.host.current.stalled
   }
 
-  /** Starts or reuses the worker; false while it cannot run. After a failed start, false until a replacement answers. */
-  available(): boolean {
-    return this.ensureWorker() && (this.startFailures === 0 || this.workerAnswered)
+  /** Starts or reuses the worker; false while it cannot run, including during an idle retirement or after it failed to start. */
+  available(allowStart = true): boolean {
+    return (
+      (allowStart || this.host.current !== null) &&
+      this.ensureWorker() &&
+      (this.startFailures === 0 || this.workerAnswered)
+    )
   }
 
   /** True once the worker has loaded its entry; false if it can't start or dies first. */
@@ -346,8 +350,8 @@ export function spawnProviderOwnerOnWorkerThread(
 }
 
 /** True when a spawn now would reach a live worker; callers that must not fail can spawn locally instead. */
-export function canSpawnOnWorkerThread(): boolean {
-  return shared().available()
+export function canSpawnOnWorkerThread(host?: WorkerThreadChildProcessHost): boolean {
+  return (host ?? shared()).available(!workerDisabled())
 }
 
 export const queryWindowsDiscovery = (

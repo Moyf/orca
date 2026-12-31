@@ -1,3 +1,5 @@
+import { getBotSidebarMemberships } from '#shared/bots/bot-sidebar-folder-rows'
+import { botSidebarEntryKey } from '../hosts/bot-sidebar-entry-keys'
 import { translate } from '@/i18n/i18n'
 import { botRefKey } from '@/lib/bot-hosts'
 import type { Bot } from '../../../../../shared/bot-types'
@@ -68,10 +70,12 @@ export function withUnlistedMembers(bots: readonly Bot[], group: BotGroup | unde
 }
 
 /** The group's members by host-qualified key, local ones first as saved, then remote ones. */
-export function groupMemberKeys(group: BotGroup): string[] {
+export function groupMemberKeys(group: BotGroup, keyOf = botRefKey): string[] {
   return [
-    ...group.members.map((member) => botRefKey({ hostId: group.hostId, id: member.botId })),
-    ...(group.remoteMembers ?? []).map(remoteMemberRefKey)
+    ...group.members.map((member) => keyOf({ hostId: group.hostId, id: member.botId })),
+    ...(group.remoteMembers ?? []).map((member) =>
+      keyOf({ hostId: toRuntimeExecutionHostId(member.environmentId), id: member.botId })
+    )
   ]
 }
 
@@ -121,4 +125,12 @@ export function remoteRoster(
       ? [(({ computer: _computer, joinedAfter: _joinedAfter, ...rest }) => rest)(kept)]
       : []
   })
+}
+
+export function sidebarMemberships(groups: readonly BotGroup[]) {
+  return getBotSidebarMemberships(
+    new Map(
+      groups.map((group) => [botSidebarEntryKey(group), groupMemberKeys(group, botSidebarEntryKey)])
+    )
+  )
 }

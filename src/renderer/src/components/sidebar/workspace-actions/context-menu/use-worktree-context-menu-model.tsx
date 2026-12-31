@@ -34,6 +34,7 @@ import type { MenuAnchorPoint } from '@/components/ui/dropdown-menu-point-anchor
 import { CLOSE_ALL_CONTEXT_MENUS_EVENT } from '@/lib/overlay-interaction/close-all-context-menus'
 import { getWorktreeContextMenuBatchLabels } from './workspace-batch-action-labels'
 import { useTranslate } from '@/i18n/use-translate'
+import { useWorktreeLabelMenu } from '../../workspace-labels/use-worktree-label-menu'
 import { appStoreActions } from '@/store/actions'
 
 const EMPTY_WORKSPACE_STATUSES: readonly WorkspaceStatusDefinition[] = []
@@ -75,12 +76,10 @@ export function useWorktreeContextMenuModel({
   const deleteState = useAppStoreKey('deleteStateByWorktreeId', (states) =>
     getDeleteStateForWorktreeHost(worktree, states)
   )
-  // Delete stays tied to the checkout that opened the menu, including after a same-key replacement.
   const [openedDeleteTarget, setOpenedDeleteTarget] = useState<OpenedWorktreeDeleteTarget | null>(
     null
   )
   const menuOpen = openedDeleteTarget !== null
-  // Capture Option/Alt at menu open so Developer visibility cannot move items under the pointer.
   const [developerMenuRevealed, setDeveloperMenuRevealed] = useState(false)
   const [menuPoint, setMenuPoint] = useState<MenuAnchorPoint>({ x: 0, y: 0 })
   const [contextWorktrees, setContextWorktrees] = useState<readonly Worktree[]>(
@@ -173,7 +172,6 @@ export function useWorktreeContextMenuModel({
   const deletingSubtree = lineageMenuActions.targets.some(
     (item) => getDeleteStateForWorktreeHost(item, deleteStateByWorktreeId)?.isDeleting
   )
-  const contextDeletePending = isMultiContext ? deletingContext : deletingSubtree
   const contextWorkspaceStatus = useMemo(
     () => getSharedWorkspaceStatus(statusAssignableWorktrees, statusesForWorktree),
     [statusAssignableWorktrees, statusesForWorktree]
@@ -207,7 +205,6 @@ export function useWorktreeContextMenuModel({
     activeContextWorktrees,
     data: menuData
   })
-  const validParentWorktreeId = validParent?.id ?? null
 
   const setMenuOpenState = useCallback(
     (open: boolean) => {
@@ -225,7 +222,6 @@ export function useWorktreeContextMenuModel({
           : null
       )
       if (!open) {
-        // Why: the reveal is per-open, so a later plain right-click can't inherit it.
         setDeveloperMenuRevealed(false)
       }
       onOpenChange?.(open)
@@ -331,7 +327,6 @@ export function useWorktreeContextMenuModel({
 
   const handleCloseAutoFocus = useCallback(
     (event: Event) => {
-      // Suppress Radix focus restoration to a hidden trigger that can scroll the virtual list after Sleep/Delete.
       event.preventDefault()
       if (pendingParentPickerRef.current) {
         window.setTimeout(openPendingParentPicker, 0)
@@ -353,13 +348,14 @@ export function useWorktreeContextMenuModel({
 
   return {
     ...commands,
+    ...useWorktreeLabelMenu({ activeContextWorktrees, menuOpen, updateWorktreeMeta }),
     showsUnread,
     activeContextWorktrees,
     batchDeleteWorktrees,
     browserTabsByWorktree,
     children,
     contentClassName,
-    contextDeletePending,
+    contextDeletePending: isMultiContext ? deletingContext : deletingSubtree,
     contextMenuOpenedAtRef,
     contextWorkspaceStatus,
     createGroupDialogOpen,
@@ -400,7 +396,7 @@ export function useWorktreeContextMenuModel({
     subtreeSleepableWorktrees,
     suppressOpeningPointerEvent,
     tabsByWorktree,
-    validParentWorktreeId,
+    validParentWorktreeId: validParent?.id ?? null,
     worktree,
     workspaceStatuses
   }

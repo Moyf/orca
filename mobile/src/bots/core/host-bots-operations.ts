@@ -13,6 +13,7 @@ import { salvagedOptional, salvagingArray } from '../../../../src/shared/validat
 import { workspaceKeyOfRow } from '../../../../src/shared/workspace/identity/workspace-scope'
 import { bindDeferredRpcOperation, defineRpcOperation } from '../../transport/rpc/rpc-operation'
 import { rpcResultVariant } from '../../transport/rpc/rpc-operation-result-reader'
+import { normalizeBotSidebarFolderState } from '../../../../src/shared/bots/bot-sidebar-folders'
 import { normalizeBotFolderMirror } from '../../../../src/shared/bots/folders/bot-folder-mirror'
 import { normalizeBotSidebarView } from '../../../../src/shared/bots/sidebar/bot-sidebar-view'
 import { CONNECTOR_SOURCES } from '../../../../src/shared/connectors/external-conversation-link'
@@ -50,6 +51,7 @@ export const phoneBotSchema = z.looseObject({
   teamsCompanies: BotSchema.shape.teamsCompanies,
   telegramBots: BotSchema.shape.telegramBots,
   larkApps: BotSchema.shape.larkApps,
+  pluginAccounts: BotSchema.shape.pluginAccounts,
   google: BotSchema.shape.google,
   lookAround: BotSchema.shape.lookAround,
   tidyUp: BotSchema.shape.tidyUp,
@@ -124,7 +126,9 @@ export const botsListRead = bindDeferredRpcOperation(
           hideBotCreatedWorkspaces: z.boolean().optional(),
           // The host's Bot options; a host from before them lists in its saved order.
           botSidebarView: z.unknown().optional(),
+          // The host's Bot folders; older hosts send none.
           botSidebarFolders: z.unknown().optional(),
+          botSidebarFolderMirror: z.unknown().optional(),
           // Each bot's waits still waiting, for its row's line; older hosts send none.
           waits: z.unknown().optional(),
           // Each bot's visible Needs you count; hosts before items on phones send none.
@@ -145,7 +149,10 @@ export const botsListRead = bindDeferredRpcOperation(
           ...(listing.botsEnabled && listing.bots.incomplete ? { incomplete: true as const } : {}),
           hideBotCreated: listing.hideBotCreatedWorkspaces !== false,
           view: normalizeBotSidebarView(listing.botSidebarView),
-          folders: normalizeBotFolderMirror(listing.botSidebarFolders),
+          botSidebarFolders: normalizeBotSidebarFolderState(listing.botSidebarFolders),
+          folders: normalizeBotFolderMirror(
+            listing.botSidebarFolderMirror ?? listing.botSidebarFolders
+          ),
           waits: botWaitsSchema.catch({}).parse(listing.waits ?? {}),
           needsYou: botNeedsYouSchema.catch({}).parse(listing.needsYou ?? {}),
           connectorStatus: listing.connectorStatus,
@@ -299,6 +306,7 @@ export const pairedServerAsksServersRead = bindDeferredRpcOperation(
 // What a bot row's line reads of a thread's link; a link it can't read is dropped, not its folder.
 const botRowLinkSchema = z.looseObject({
   source: z.enum(CONNECTOR_SOURCES),
+  appName: z.string().optional(),
   externalId: z.string().optional(),
   bot: z.object({ botId: z.string(), kind: z.enum(['bot', 'bot-chat']) }).optional(),
   sessionId: z.string(),

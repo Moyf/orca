@@ -1,8 +1,5 @@
 import { useCallback, useState } from 'react'
-import type {
-  OrcaHooks,
-  RepoHookSettings
-} from '../../../../../shared/workspace-setup/orca-yaml-hook-types'
+import type { OrcaHooks } from '../../../../../shared/workspace-setup/orca-yaml-hook-types'
 import type {
   Project,
   ProjectHostSetup,
@@ -17,6 +14,7 @@ import { getRepoExecutionHostId, type ExecutionHostId } from '../../../../../sha
 import { useShallow } from '@/store/shallow'
 import { getRepoHostIdentity } from '#shared/repository/repo-host-identity'
 import { RepositoryHooksSection } from './hooks/RepositoryHooksSection'
+import type { UpdateHookSettings } from './hooks/use-repository-hook-settings-draft'
 import { RepositoryMcpSection } from './mcp/RepositoryMcpSection'
 import { WorktreeSymlinksSection } from './worktrees/WorktreeSymlinksSection'
 import { SparsePresetSettingsSection } from './worktrees/SparsePresetSettingsSection'
@@ -35,6 +33,7 @@ import { ProjectConfigurationSections } from './project/ProjectConfigurationSect
 import { ProjectSettingsHub, type ProjectSettingsSubpage } from './project/ProjectSettingsHub'
 import { ProjectSettingsSubpageView } from './project/ProjectSettingsSubpageView'
 import { RepositoryIdentitySearchRows } from './RepositoryIdentitySearchRows'
+import { isTaskIntegrationVisible } from '#shared/work-items/task-providers'
 import { useCopiedOrcaYamlTemplate } from './use-copied-orca-yaml-template'
 import { RepositoryWorkspaceCleanupSection } from './workspace-cleanup/RepositoryWorkspaceCleanupSection'
 import { getProjectRuntimeSessionSummary } from './runtime/repository-runtime-session-summary'
@@ -111,6 +110,7 @@ export function RepositoryPane({
   const searchQuery = useAppStoreKey('settingsSearchQuery')
   const settings = useAppStoreKey('settings')
   const worktreeVisibilityDefaultsByHost = useAppStoreKey('worktreeVisibilityDefaultsByHost')
+  const jiraVisible = isTaskIntegrationVisible(settings, 'jira')
   const repoOwnerSettings = settings
     ? {
         ...settings,
@@ -150,10 +150,8 @@ export function RepositoryPane({
   // Project-name search navigates to the project; it must not hide child controls that omit the name.
   const forceFullPaneForRepoMatch = matchesRepositoryIdentitySearch(searchQuery, repo)
 
-  const updateSelectedRepoHookSettings = (nextSettings: RepoHookSettings) =>
-    updateSelectedRepo(repo.id, {
-      hookSettings: nextSettings
-    })
+  const updateSelectedRepoHookSettings: UpdateHookSettings = (_settings, change) =>
+    updateSelectedRepo(repo.id, change)
 
   const refreshRepoWorktrees = useCallback(
     (repoId: string) =>
@@ -174,7 +172,7 @@ export function RepositoryPane({
     projectRuntime: projectRuntimeEntries,
     removeProject: removeProjectEntry,
     sidebarVisibility: sidebarVisibilityEntry
-  } = getRepositoryPaneSearchMetadata(repo, { isLocalWindowsProject }, t)
+  } = getRepositoryPaneSearchMetadata(repo, { isLocalWindowsProject, jiraVisible }, t)
 
   const hooksSection =
     hooksSupported &&

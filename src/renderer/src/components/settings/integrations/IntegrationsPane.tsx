@@ -1,3 +1,5 @@
+import { useAppStoreKey } from '@/store/use-app-store-keys'
+import { appStoreActions } from '@/store/actions'
 import { useState } from 'react'
 import { Collapsible } from '../../ui/collapsible'
 import { IntegrationRowOpen } from '../../integrations/presentation/integration-card-shell'
@@ -20,6 +22,12 @@ import { useIntegrationProviderStatusRefresh } from '../../../runtime/hosts/obse
 import { SettingsGroup } from '../section-layout/SettingsGroup'
 import { INTEGRATION_SETTING_TARGET_IDS } from './integrations-search'
 import { useTranslate } from '@/i18n/use-translate'
+import { toast } from 'sonner'
+import {
+  isTaskIntegrationVisible,
+  type TaskIntegrationProvider
+} from '#shared/work-items/task-providers'
+import { SettingsSwitchRow } from '../form-controls/SettingsFormControls'
 import type { SettingsHostScope } from '@/runtime/hosts/selection/settings-host-scope'
 import { SettingsHostBadge, settingsHostSentenceName } from '../host-scope/SettingsHostBadge'
 import { useScopeServerName } from '../../provider-accounts/use-provider-host-scope'
@@ -47,6 +55,47 @@ function ProviderRow({
     >
       <IntegrationRowOpen value={open}>{children}</IntegrationRowOpen>
     </Collapsible>
+  )
+}
+
+function TaskIntegrationRow({
+  directory,
+  provider,
+  label,
+  children
+}: {
+  directory: { expanded: string | null; setExpanded: (id: string | null) => void }
+  provider: TaskIntegrationProvider
+  label: string
+  children: React.ReactNode
+}): React.JSX.Element {
+  const t = useTranslate()
+  const visible = useAppStoreKey('settings', (value) => isTaskIntegrationVisible(value, provider))
+  const updateSettings = appStoreActions.updateSettingsOrThrow
+
+  return (
+    <ProviderRow {...directory} id={INTEGRATION_SETTING_TARGET_IDS[provider]}>
+      <SettingsSwitchRow
+        className="px-4"
+        label={label}
+        description={t(
+          'settings.integrations.taskProviderVisibility',
+          'Show this integration in Orca. Turning it off keeps your connection and settings.'
+        )}
+        checked={visible}
+        onChange={() => {
+          void updateSettings({ [`${provider}IntegrationVisible`]: !visible }).catch(() => {
+            toast.error(
+              t(
+                'settings.integrations.taskProviderVisibilityFailed',
+                'Could not save integration visibility.'
+              )
+            )
+          })
+        }}
+      />
+      {visible ? children : null}
+    </ProviderRow>
   )
 }
 
@@ -134,12 +183,20 @@ export function IntegrationsPane({
             'Browse tasks and start workspaces with linked issue details.'
           )}
         >
-          <ProviderRow {...directory} id={INTEGRATION_SETTING_TARGET_IDS.linear}>
+          <TaskIntegrationRow
+            directory={directory}
+            provider="linear"
+            label={t('settings.integrations.showLinear', 'Show Linear in Orca')}
+          >
             <LinearIntegrationCard hostScope={hostScope} />
-          </ProviderRow>
-          <ProviderRow {...directory} id={INTEGRATION_SETTING_TARGET_IDS.jira}>
+          </TaskIntegrationRow>
+          <TaskIntegrationRow
+            directory={directory}
+            provider="jira"
+            label={t('settings.integrations.showJira', 'Show Jira in Orca')}
+          >
             <JiraIntegrationCard hostScope={hostScope} />
-          </ProviderRow>
+          </TaskIntegrationRow>
         </SettingsGroup>
       </div>
     </IntegrationCardPresentationProvider>

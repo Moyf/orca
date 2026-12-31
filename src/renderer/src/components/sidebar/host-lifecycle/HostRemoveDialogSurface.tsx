@@ -25,8 +25,8 @@ import {
 import { RemovalUnsavedFilesNotice } from '../workspace-actions/deletion/RemovalUnsavedFilesNotice'
 import { confirmUnsavedDiscard } from '@/store/slices/worktrees/teardown/removed-workspace-unsaved-files'
 import { projectRemovalTargets } from '../workspace-actions/deletion/removal-unsaved-files'
+import { clearHostOverrides } from '#shared/execution-host/host-setting-overrides'
 import { ServerUnsavedTextsNotice } from './ServerUnsavedTextsNotice'
-import { clearHostRename } from './host-rename-remove'
 import type { HostRemovalTarget } from './host-rename-remove'
 import { SshHostAutomationsNotice } from './SshHostAutomationsNotice'
 import { resolveSshHostRemoval } from './ssh-host-remove-resolution'
@@ -140,7 +140,7 @@ function HostRemoveDialogBody({
   const dropOverridesForHost = (): void => {
     const state = useAppStore.getState()
     void state.updateSettings({
-      hostSettingOverrides: clearHostRename(state.settings, hostId)
+      hostSettingOverrides: clearHostOverrides(state.settings, hostId)
     })
   }
 

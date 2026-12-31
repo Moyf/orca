@@ -1,3 +1,4 @@
+import { isTaskIntegrationVisible } from '#shared/work-items/task-providers'
 import {
   getRuntimeEnvironmentsSearchEntry,
   getWebRuntimeEnvironmentsSearchEntry
@@ -46,6 +47,7 @@ export function buildSettingsNavigationMetadata(
     skillsPageAvailable = false,
     isDev = import.meta.env.DEV,
     showAgentDashboardExperiment = false,
+    taskIntegrationVisibility,
     isLinearConnected = false,
     accountSelfDeleteAvailable = false,
     mcpServersAvailable = false,
@@ -105,7 +107,9 @@ export function buildSettingsNavigationMetadata(
     optInOnlyExperiments: {
       agentDashboard: showAgentDashboardExperiment
     },
-    isLinearConnected,
+    taskIntegrationVisibility,
+    isLinearConnected:
+      isLinearConnected && isTaskIntegrationVisible(taskIntegrationVisibility, 'linear'),
     accountSelfDeleteAvailable,
     mcpServersAvailable,
     defaultWorktreeHostAvailable,

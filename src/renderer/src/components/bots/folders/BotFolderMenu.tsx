@@ -1,3 +1,4 @@
+import { groupPath } from '../bot-folder-groups'
 import { createLocalizedCatalog } from '@/i18n/localized-catalog'
 import { getRepoLucideIconOptions, RepoIconGlyph } from '../../repo/repo-icon'
 import { createContext, createElement, useContext, type CSSProperties } from 'react'
@@ -285,7 +286,9 @@ function FolderSubmenu({ keys }: { keys: readonly string[] }) {
     return null
   }
   const selected = new Set(keys)
-  const inFolder = menu.layout.folders.some((f) => f.keys.some((key) => selected.has(key)))
+  const nested = keys.some((k) => groupPath(menu.layout, k).length > 1)
+  const inFolder =
+    nested || menu.layout.folders.some((f) => f.keys.some((key) => selected.has(key)))
   return (
     <ContextMenuSub>
       <ContextMenuSubTrigger>
@@ -301,7 +304,7 @@ function FolderSubmenu({ keys }: { keys: readonly string[] }) {
           {inFolder && (
             <ContextMenuItem onSelect={() => menu.move(keys, null)}>
               <FolderMinus />
-              {t('bots.folders.none', 'No folder')}
+              {nested ? t('bots.folders.root', 'Top level') : t('bots.folders.none', 'No folder')}
             </ContextMenuItem>
           )}
           {menu.layout.folders.length > 0 && <ContextMenuSeparator className="mx-0" />}

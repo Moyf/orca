@@ -22,8 +22,6 @@ import { isMacUserAgent, isWindowsUserAgent } from '@/app-shell/platform/user-ag
 import { useLinearProviderConnected } from '@/lib/work-items/linear/useLinearProviderConnected'
 import { getClientCreationActionPolicy } from '@/lib/workspace/creation/surface-policy/client-creation-action-policy'
 import { isWebClientLocation } from '@/app-shell/platform/web-client-location'
-import { useSettingsNavigationWindowsHost } from './use-settings-navigation-windows-host'
-import { useWindowsTerminalCapabilityOwnerKey } from '../../../runtime/hosts/capabilities/useWindowsTerminalCapabilityOwnerKey'
 import { defaultScopeHost } from '@/runtime/hosts/selection/default-creation-host'
 import { wslHostDistroForTarget } from '@/runtime/provider-accounts/ownership/wsl-host-account-owner'
 import { useAppStore } from '@/store/index'
@@ -44,8 +42,10 @@ import {
 } from '@/runtime/native-chat/host-capabilities/structured-agent-session-host-capability'
 import { useBots, useBotsEnabled } from '@/lib/bot-catalog'
 import { useUiLanguageRevision } from '@/i18n/use-ui-language-revision'
+import { useSettingsNavigationHostCapabilities } from './use-settings-navigation-host-capabilities'
+import { runtimeTargetEnvironmentId } from '@/runtime/rpc/targets/runtime-client-target'
+import { useWindowsTerminalCapabilityOwnerKey } from '@/runtime/hosts/capabilities/useWindowsTerminalCapabilityOwnerKey'
 import { usePluginIconThemeStore } from '@/store/plugins/appearance/plugin-icon-themes'
-import { useMcpServersAvailable } from './use-mcp-servers-available'
 import {
   getOptInOnlyExperimentVisibility,
   type OptInOnlyExperimentVisibility
@@ -61,6 +61,7 @@ import { selectFloatingWorkspaceShortcutsActive } from '../../../store/slices/ke
 import type { RuntimeClientTarget } from '../../../../../shared/remote-runtime/host-catalog/runtime-client-target'
 import { useTranslate } from '@/i18n/use-translate'
 import type { SettingsNavSection } from '@/components/settings/navigation/settings-navigation-types'
+import { isTaskIntegrationVisible } from '#shared/work-items/task-providers'
 import { buildSettingsNavigationMetadata } from './build-settings-navigation-metadata'
 
 const NO_SETTINGS_NAV_SECTIONS: SettingsNavSection[] = []
@@ -82,6 +83,8 @@ export function useSettingsNavigationMetadata(
   const bots = useBots(botsEnabled)
   const projectHostSetupProjection = useProjectHostSetupProjection()
   const settings = useAppStoreKey('settings')
+  const jiraIntegrationVisible = isTaskIntegrationVisible(settings, 'jira')
+  const linearIntegrationVisible = isTaskIntegrationVisible(settings, 'linear')
   const optInOnlyExperiments = optInOnlyExperimentRows ?? getOptInOnlyExperimentVisibility(settings)
   const [managedBrowserCreationEnabled, mobileEmulatorCreationEnabled] =
     useAppStoreWithHostStatuses((state, statuses) => {
@@ -185,18 +188,17 @@ export function useSettingsNavigationMetadata(
     'remoteServerUpdates',
     (remoteServerUpdates) => remoteServerUpdates.size > 0
   )
-  const mcpServersAvailable = useMcpServersAvailable(
-    isWebClient ? { kind: 'local' } : runtimeTarget,
-    isWebClient ? undefined : pickedHost
+  const defaultHost = runtimeTarget
+  const windowsTerminalCapabilityOwnerKey = useWindowsTerminalCapabilityOwnerKey(
+    runtimeTargetEnvironmentId(pickedHost ?? defaultHost)
   )
-  const { isLocalWindowsHost, isWindowsTerminalHost } = useSettingsNavigationWindowsHost({
-    isWindows,
-    isWebClient,
-    runtimeTarget,
-    windowsTerminalCapabilityOwnerKey: useWindowsTerminalCapabilityOwnerKey(
-      settings?.activeRuntimeEnvironmentId
-    )
-  })
+  const { mcpServersAvailable, isLocalWindowsHost, isWindowsTerminalHost } =
+    useSettingsNavigationHostCapabilities({
+      defaultHost,
+      isWindows,
+      pickedHost,
+      windowsTerminalCapabilityOwnerKey
+    })
 
   return useMemo(
     () =>
@@ -224,6 +226,7 @@ export function useSettingsNavigationMetadata(
               isDev: import.meta.env.DEV,
               showAgentDashboardExperiment: optInOnlyExperiments.agentDashboard,
               isLinearConnected,
+              taskIntegrationVisibility: { jiraIntegrationVisible, linearIntegrationVisible },
               accountSelfDeleteAvailable,
               mcpServersAvailable,
               defaultWorktreeHostAvailable,
@@ -269,6 +272,8 @@ export function useSettingsNavigationMetadata(
       skillsPageAvailable,
       optInOnlyExperiments.agentDashboard,
       isLinearConnected,
+      jiraIntegrationVisible,
+      linearIntegrationVisible,
       accountSelfDeleteAvailable,
       mcpServersAvailable,
       defaultWorktreeHostAvailable,

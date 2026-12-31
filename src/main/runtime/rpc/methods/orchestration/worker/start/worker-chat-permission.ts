@@ -12,6 +12,7 @@ import {
   agentChatPermissionModes,
   savedChatPermissionMode
 } from '../../../../../../../shared/agent-launch/permissions/agent-chat-permission-support'
+import { OrchestrationError } from '../../../../../orchestration/orchestration-error'
 import { getStructuredAgentSessionHost } from '../../../../../../native-chat/agent-session-wire/host/structured-agent-session-registry'
 import {
   sessionCallerOf,
@@ -21,6 +22,21 @@ import {
 export type CoordinatorChatPermission = {
   agent: string
   mode: AgentChatPermissionChoice
+}
+
+export function workerStartInheritedChatPermission(
+  caller: OrchestrationEntryCaller | undefined,
+  terminalOnly: boolean
+): CoordinatorChatPermission | undefined {
+  const permission = snapshotCoordinatorChatPermission(caller)
+  if (terminalOnly && permission?.mode === 'read-only') {
+    throw new OrchestrationError(
+      'permission_denied',
+      'Read-only chats cannot delegate to a remote or existing terminal worker.',
+      { effectsApplied: false }
+    )
+  }
+  return terminalOnly ? undefined : permission
 }
 
 export function snapshotCoordinatorChatPermission(
@@ -44,11 +60,14 @@ export function snapshotCoordinatorChatPermission(
   const { adapter } = host.deps
   const launch = host.reads.childLaunchPermissionMode(sessionId)
   const requiresAcquisition = adapter.permissionModeRequiresAcquisition?.(sessionId, saved)
+  const running = adapter.runningPermissionMode?.(sessionId) ?? launch
+  if (record.permissionMode === 'read-only' || running === 'read-only') {
+    return { agent: record.provider, mode: 'read-only' }
+  }
   if (saved === 'own') {
     const pending = requiresAcquisition ?? (launch !== undefined && launch !== 'own')
     return { agent: record.provider, mode: pending ? 'ask' : saved }
   }
-  const running = adapter.runningPermissionMode?.(sessionId) ?? launch
   const pending = requiresAcquisition === true || (running !== undefined && running !== saved)
   return { agent: record.provider, mode: pending ? 'ask' : saved }
 }
@@ -59,6 +78,12 @@ export function workerChatPermissionMode(
   agent: TuiAgent,
   settings: AgentPermissionSettings
 ): AgentChatPermissionChoice | undefined {
+  if (parent?.mode === 'read-only') {
+    if (!agentChatPermissionModes(agent)?.modes.includes('read-only')) {
+      throw new OrchestrationError('permission_denied', 'This worker does not support Read only.')
+    }
+    return 'read-only'
+  }
   if (!parent || parent.agent === agent) {
     return parent?.mode
   }

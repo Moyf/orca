@@ -31,7 +31,7 @@ for(const name of names){
  if(!task||task.steps.length!==1)throw Error('Static plan drift')
  const [{program,args}]=task.steps
  if(name==='format'){
-   if(args[1]!=='--check'||args[2]!=='--no-error-on-unmatched-pattern'||files.length!==68||JSON.stringify(args.slice(3))!==JSON.stringify(files))throw Error('Format scope drift')
+   if(args[1]!=='--check'||args[2]!=='--no-error-on-unmatched-pattern'||files.length!==Number(env.FILE_COUNT)||JSON.stringify(args.slice(3).filter(a=>!a.startsWith('--threads=')))!==JSON.stringify(files))throw Error('Format scope drift')
    save('format-scope',{version,inputs:files,flags:args.slice(1,3)})
  }
  const start=Date.now()

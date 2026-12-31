@@ -1,10 +1,7 @@
-import type {
-  Section,
-  WorkspaceListItem,
-  Worktree
-} from '../worktree/workspace-list/workspace-list-types'
+import type { WorkspaceListItem, Worktree } from '../worktree/workspace-list/workspace-list-types'
 import type { Translate } from '../i18n/mobile-i18n'
-import type { BotSidebarEntryActivity } from '../../../src/shared/bots/sidebar/bot-sidebar-view'
+import type { MobileBotSidebarFold } from './bot-sidebar-fold-store'
+import type { DrawnBotEntry } from './drawn-bot-entry'
 import type { WorktreeStatus } from '../../../src/shared/worktree/row-display/worktree-status-rollup'
 import {
   LOCAL_EXECUTION_HOST_ID,
@@ -53,20 +50,11 @@ export type HostBotSectionInputs = {
   /** This phone's chat folds and worker paging steps, by \`botChatFoldKey\`. */
   chatFolds: Readonly<Record<string, BotChatFold>>
   chatSteps: Readonly<Record<string, number>>
+  botSidebarFolds?: Readonly<Record<string, MobileBotSidebarFold>>
   t: Translate
 }
 
-/** One bot or group of one host, drawn, before the one list arranges them. */
-export type DrawnBotEntry = {
-  entry:
-    | { kind: 'bot'; bot: { name: string; paused: boolean } }
-    | { kind: 'group'; group: { name: string } }
-  items: WorkspaceListItem[]
-  preview?: NonNullable<Section['botPreview']>[number]
-  activity: BotSidebarEntryActivity
-  /** Its agents or any workspace it lists are working or asking now, so a capped list keeps it. */
-  live: boolean
-}
+export type { DrawnBotEntry }
 
 /** A host's name and down word by id, for worker lines on another computer than their bot's. */
 export type BotHostNames = ReadonlyMap<ExecutionHostId, { label: string; offline?: string }>

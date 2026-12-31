@@ -39,6 +39,7 @@ export type KeybindingActionId =
   | 'workspace.delete'
   | 'workspace.openBoard'
   | 'workspace.selectByIndex'
+  | 'bot.selectByIndex'
   | 'voice.dictation'
   | 'view.tasks'
   | 'view.plugins'
@@ -87,6 +88,10 @@ export type KeybindingActionId =
   | 'tab.openQuickCommandsMenu'
   | 'browser.find'
   | 'chat.find'
+  | 'chat.openModelPicker'
+  | 'chat.modelPreset1'
+  | 'chat.modelPreset2'
+  | 'chat.modelPreset3'
   | 'chat.increaseEffort'
   | 'chat.decreaseEffort'
   | 'browser.back'
@@ -251,4 +256,6 @@ export type FindKeybindingConflictOptions = {
   relevantActionIds?: Iterable<KeybindingActionId>
   /** Include native interception for Settings writes, diagnostics and inherited defaults; saved overrides use scope-only checks. */
   includeMainProcessInterception?: boolean
+  /** Settings and save checks only; the inherited-defaults resolver must not drop tab chords for it. */
+  includeWorkspaceCapture?: boolean
 }

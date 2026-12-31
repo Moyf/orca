@@ -47,6 +47,7 @@ import {
 } from './use-integration-connection-status'
 import { i18n } from '@/i18n/i18n'
 import { useTranslate } from '@/i18n/use-translate'
+import { isTaskIntegrationVisible } from '#shared/work-items/task-providers'
 
 type TrackerConnectionState = { connected: boolean; checking: boolean }
 
@@ -150,6 +151,10 @@ export function ConnectIntegrationsList({
   defaultHost?: RuntimeClientTarget
 } = {}): React.JSX.Element {
   const t = useTranslate()
+  const linearVisible = useAppStoreKey('settings', (value) =>
+    isTaskIntegrationVisible(value, 'linear')
+  )
+  const jiraVisible = useAppStoreKey('settings', (value) => isTaskIntegrationVisible(value, 'jira'))
   const runtimeEnvironments = useAppStoreKey('runtimeEnvironments')
   const runtimeEnvironmentCatalogHydrated = useAppStoreKey('runtimeEnvironmentCatalogHydrated')
   const [hostChoice, setHostChoice] = useState<RuntimeClientTarget | null>(null)
@@ -221,7 +226,9 @@ export function ConnectIntegrationsList({
     taskToggle.whenTrackerDone === trackerDone &&
     taskToggle.whenReviewDone === reviewDone
   // Keep dedicated trackers discoverable until one connects, even when code-host issues already satisfy tasks.
-  const taskExpanded = taskToggleCurrent ? taskToggle.expanded : reviewDone && !trackerDone
+  const taskExpanded = taskToggleCurrent
+    ? taskToggle.expanded
+    : reviewDone && !trackerDone && (linearVisible || jiraVisible)
 
   return (
     <IntegrationCardPresentationProvider value="setup-guide">
@@ -296,8 +303,8 @@ export function ConnectIntegrationsList({
               <Trans
                 i18n={i18n}
                 defaults={t(
-                  'auto.components.feature.wall.ConnectIntegrationsList.codeHostTasksSummary',
-                  '<provider>{{provider}}</provider> issues available as tasks · add Linear or Jira if your team plans work there',
+                  'featureWall.integrations.codeHostTasksSummary',
+                  '<provider>{{provider}}</provider> issues available as tasks',
                   { provider: status.codeHostTaskProviderName }
                 )}
                 components={{ provider: <span className="font-semibold text-foreground" /> }}
@@ -312,16 +319,22 @@ export function ConnectIntegrationsList({
             })
           }
         >
-          <IntegrationCardGroup>
-            <LinearIntegrationCard
-              hostScope={cardHostScope}
-              pickedConnection={pickedIsDefault ? undefined : pickedLinear}
-            />
-            <JiraIntegrationCard
-              hostScope={cardHostScope}
-              pickedConnection={pickedIsDefault ? undefined : pickedJira}
-            />
-          </IntegrationCardGroup>
+          {linearVisible || jiraVisible ? (
+            <IntegrationCardGroup>
+              {linearVisible ? (
+                <LinearIntegrationCard
+                  hostScope={cardHostScope}
+                  pickedConnection={pickedIsDefault ? undefined : pickedLinear}
+                />
+              ) : null}
+              {jiraVisible ? (
+                <JiraIntegrationCard
+                  hostScope={cardHostScope}
+                  pickedConnection={pickedIsDefault ? undefined : pickedJira}
+                />
+              ) : null}
+            </IntegrationCardGroup>
+          ) : null}
           <p className="px-1 pt-0.5 text-[12px] leading-snug text-muted-foreground">
             {t(
               'auto.components.feature.wall.ConnectIntegrationsList.code_host_tasks_caption',

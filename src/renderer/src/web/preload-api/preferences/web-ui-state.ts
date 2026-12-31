@@ -18,7 +18,10 @@ import {
   type FeatureInteractionState
 } from '../../../../../shared/feature-education/interactions/feature-interactions'
 import type { FeatureInteractionId } from '../../../../../shared/feature-education/interactions/feature-interaction-catalog'
-import type { PairingLocalUiField } from '../../../../../shared/remote-runtime/pairing/pairing-local-ui-fields'
+import {
+  mergePairedCollapsedGroups,
+  type PairingLocalUiField
+} from '../../../../../shared/remote-runtime/pairing/pairing-local-ui-fields'
 import type { PersistedUIState } from '../../../../../shared/orca-profiles/persisted-ui-state-types'
 import { normalizeStatusBarUsageMode } from '../../../../../shared/status-bar/status-bar-usage-mode'
 import { normalizeStatusBarUsageFormat } from '../../../../../shared/status-bar/status-bar-usage-format'
@@ -105,6 +108,7 @@ export function mergeHostWebUIState(
     manuallyUnreadTurnsByPaneKey: local.manuallyUnreadTurnsByPaneKey,
     teammateActivityMarks: local.teammateActivityMarks,
     threadNotificationSnoozes: local.threadNotificationSnoozes,
+    threadRecords: local.threadRecords,
     wslMovedSectionCollapsed: local.wslMovedSectionCollapsed,
     hiddenWslMovedProjectKeys: local.hiddenWslMovedProjectKeys,
     usageMachine: local.usageMachine
@@ -112,8 +116,11 @@ export function mergeHostWebUIState(
   return {
     ...mergeWebUIState(local, incoming),
     ...pinned,
+    collapsedGroups: mergePairedCollapsedGroups(
+      local.collapsedGroups,
+      incoming.collapsedGroups ?? local.collapsedGroups
+    ),
     // Old hosts omit these fields; cached false values must not misclassify them or make strict ui.set reject writes.
-    statusBarCompactChangeNoticeDismissed: incoming.statusBarCompactChangeNoticeDismissed !== false,
     onboardingSettled: incoming.onboardingSettled !== false,
     localBaseRefSuggestionFirstSkipped: incoming.localBaseRefSuggestionFirstSkipped !== false
   }

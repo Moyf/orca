@@ -1,4 +1,5 @@
 import React from 'react'
+import { isTaskIntegrationVisible } from '#shared/work-items/task-providers'
 import { useAppStore } from '@/store'
 import { useAppStoreFields, useAppStoreKey } from '@/store/use-app-store-keys'
 import {
@@ -77,17 +78,23 @@ function SettingRow({
   )
 }
 
-/** One row over all three trackers; a partial set reads as mixed and a click turns all on. */
+function useVisibleTrackers() {
+  const jira = useAppStoreKey('settings', (s) => isTaskIntegrationVisible(s, 'jira'))
+  const linear = useAppStoreKey('settings', (s) => isTaskIntegrationVisible(s, 'linear'))
+  return TRACKERS.filter((id) => (id !== 'jira-issue' || jira) && (id !== 'linear-issue' || linear))
+}
+
 function IssuesRow(): React.JSX.Element {
   const t = useTranslate()
+  const trackers = useVisibleTrackers()
   const onCount = useAppStoreKey(
     'worktreeCardProperties',
-    (ids) => TRACKERS.filter((id) => ids.includes(id)).length
+    (ids) => trackers.filter((id) => ids.includes(id)).length
   )
   return (
     <DropdownMenuCheckboxItem
-      checked={onCount === TRACKERS.length ? true : onCount === 0 ? false : 'indeterminate'}
-      onCheckedChange={(next) => setCardProperties(TRACKERS, next === true)}
+      checked={onCount === trackers.length ? true : onCount === 0 ? false : 'indeterminate'}
+      onCheckedChange={(next) => setCardProperties(trackers, next === true)}
       onSelect={keepOpen}
     >
       {t('sidebar.cardDisplay.issues', 'Issues')}
@@ -121,6 +128,7 @@ export function WorktreeCardDisplayMenuItem({
   icon?: React.ReactNode
   preserveWorkspaceBoardOpen: boolean
 }): React.JSX.Element {
+  const trackers = useVisibleTrackers()
   const t = useTranslate()
   // Why: v1 (PR focused) draws the PR in its status lane, so a PR/MR row would toggle nothing there.
   const isV1Card = useAppStoreFields(
@@ -185,7 +193,7 @@ export function WorktreeCardDisplayMenuItem({
             data-workspace-board-preserve-open={boardAttr}
           >
             <Section label={t('sidebar.cardDisplay.trackers', 'Trackers')} first>
-              {TRACKERS.map((id) => (
+              {trackers.map((id) => (
                 <PropertyRow key={id} id={id} label={label} />
               ))}
             </Section>

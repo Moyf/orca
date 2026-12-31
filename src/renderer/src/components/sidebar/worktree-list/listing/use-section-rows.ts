@@ -39,11 +39,13 @@ import {
   toPendingCreationRefs
 } from './pending-worktree-creation-keys'
 import { selectEphemeralVmHostLifecycles } from '@/store/slices/ephemeral-vm/ephemeral-vm-lifecycle'
+import { resolveHostMarkAppearancesForState } from '../../host-mark/host-mark-appearances'
 
 const EMPTY_WORKSPACE_STATUSES: SectionRowsArgs['workspaceStatuses'] = []
 
 function createSidebarHostOptionsSelector() {
   let prev: Parameters<typeof buildSidebarHostOptions>[0] | undefined
+  let prevSshTargetGenerations: AppState['sshTargetGenerations'] | undefined
   let result: SidebarHostOption[] = []
   return (
     state: AppState,
@@ -63,6 +65,7 @@ function createSidebarHostOptionsSelector() {
       prev.settings === settings &&
       prev.runtimeStatusByEnvironmentId === statuses &&
       prev.runtimeEnvironments === state.runtimeEnvironments &&
+      prevSshTargetGenerations === state.sshTargetGenerations &&
       prev.hostLabelOverrides === hostLabelOverrides &&
       prev.wslHostStatuses === state.wslHostStatuses &&
       prev.wslHostsEnabled === wslHostsEnabled &&
@@ -72,6 +75,7 @@ function createSidebarHostOptionsSelector() {
       return result
     }
     prev = {
+      hostMarkAppearances: resolveHostMarkAppearancesForState(state),
       repos,
       sshTargetLabels: state.sshTargetLabels,
       sshConnectionStates: state.sshConnectionStates,
@@ -84,6 +88,7 @@ function createSidebarHostOptionsSelector() {
       wslHostServerFilesMissing,
       ephemeralVmHosts
     }
+    prevSshTargetGenerations = state.sshTargetGenerations
     const next = buildSidebarHostOptions(prev)
     if (!persistedUIValuesEqual(result.map(sidebarHostSemantics), next.map(sidebarHostSemantics))) {
       result = next
@@ -230,17 +235,14 @@ export function useSidebarSectionRows(args: SectionRowsArgs) {
     workspaceHostScope: args.workspaceHostScope,
     visibleWorkspaceHostIds: args.visibleWorkspaceHostIds
   })
-  const rowCollapsedGroups = useMemo(
+  const rowFolds = useMemo(
     () =>
       hostScopedGroups
         ? deferHostSectionCollapse(effectiveCollapsedGroups, hostSectionsMayDraw)
         : effectiveCollapsedGroups,
     [effectiveCollapsedGroups, hostScopedGroups, hostSectionsMayDraw]
   )
-  const rows: Row[] = useMemo(
-    () => rowPlan.render(rowCollapsedGroups),
-    [rowPlan, rowCollapsedGroups]
-  )
+  const rows: Row[] = useMemo(() => rowPlan.render(rowFolds), [rowPlan, rowFolds])
   const {
     workspaceHostOrder,
     orderedHostOptions,
@@ -262,6 +264,7 @@ export function useSidebarSectionRows(args: SectionRowsArgs) {
       // Why: projects/workspaces are the primary sidebar object; host sections are only an explicit host-filter view.
       preferProjectGrouping: true,
       getProjectGroupHostIds: rowPlan.getProjectGroupHostIds,
+      hostIdOf: rowPlan.occurrencePlan.hostIdOf,
       getProjectIconRepo: rowPlan.getProjectIconRepo
     })
     return hostScopedGroups
@@ -282,6 +285,7 @@ export function useSidebarSectionRows(args: SectionRowsArgs) {
     orderedHostOptions,
     workspaceHostOrder,
     rowPlan.getProjectGroupHostIds,
+    rowPlan.occurrencePlan.hostIdOf,
     rowPlan.getProjectIconRepo,
     rows
   ])

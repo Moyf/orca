@@ -132,7 +132,8 @@ export function stillDrops(release: PinRelease, { target, keys }: PinDrop): bool
 export function arrangePins<T extends { id: string; kind: string }>(
   rows: readonly (T | FolderRow<T>)[],
   all: readonly T[],
-  { keys, folded }: BotPins
+  { keys, folded }: BotPins,
+  depths?: ReadonlyMap<string, number>
 ) {
   const isFolder = (row: T | FolderRow<T>): row is FolderRow<T> => row.kind === 'folder'
   const byId = new Map([...all, ...rows.filter(isFolder)].map((row) => [row.id, row]))
@@ -147,11 +148,40 @@ export function arrangePins<T extends { id: string; kind: string }>(
     pinned.flatMap((row) => (isFolder(row) ? row.members.filter(({ id }) => !own.has(id)) : [row]))
   )
   const lifted = new Set([...own, ...[...reached].map(({ id }) => id)])
-  const top = (folded ? [] : pinned).flatMap((row) =>
-    isFolder(row) && !row.folder.folded
-      ? [row, ...row.members.filter(({ id }) => !own.has(id))]
-      : [row]
-  )
+  // Attach only rows already shown. Reading members to rebuild the subtree would expose
+  // folded group children, and would leave an open nested folder behind when lifting its parent.
+  const sections = new Map<string, (T | FolderRow<T>)[]>()
+  let active: { id: string; depth: number } | undefined
+  const ancestors: { id: string; depth: number }[] = []
+  for (const row of rows) {
+    const depth = isFolder(row) ? (row.depth ?? 0) : (depths?.get(row.id) ?? 0)
+    while (active && active.depth >= depth) {
+      active = ancestors.pop()
+    }
+    if (own.has(row.id)) {
+      if (active) {
+        ancestors.push(active)
+      }
+      active = { id: row.id, depth }
+      sections.set(row.id, [])
+    } else if (active) {
+      sections.get(active.id)!.push(row)
+      lifted.add(row.id)
+      if (isFolder(row)) {
+        for (const member of row.members) {
+          reached.add(member)
+        }
+      } else {
+        reached.add(row)
+      }
+    }
+  }
+  const top = (folded ? [] : pinned).flatMap((row) => {
+    if (!depths && isFolder(row) && !row.folder.folded) {
+      return [row, ...row.members.filter(({ id }) => !own.has(id))]
+    }
+    return [row, ...(sections.get(row.id) ?? [])]
+  })
   const shown = [...top, ...rows.filter(({ id }) => !lifted.has(id))]
   return {
     listed,

@@ -81,6 +81,7 @@ export function structuredStatusSummariesEqual(
     fieldsEqual(a.awaitsBlockingQuestion, b.awaitsBlockingQuestion, ['text']) &&
     stagedTargetSelectionsEqual(a.stagedTargetSelection, b.stagedTargetSelection) &&
     botLatestRequestsEqual(a.botLatestRequest, b.botLatestRequest) &&
+    a.sideChat?.sourceSessionId === b.sideChat?.sourceSessionId &&
     agentSessionForkNamingEqual(a.forkedFrom, b.forkedFrom) &&
     agentSessionBackgroundTasksEqual(a.backgroundTasks, b.backgroundTasks) &&
     structuredStatusChildrenEqual(a.children, b.children) &&

@@ -16,8 +16,9 @@ if(process.argv[2]==='locales'){
  let english
  for(const lang of ['en','zh','zh-Hant']){
   const file='src/renderer/src/i18n/locales/'+lang+'.json'
-  const [base,right,chat,head]=[mergeBase,'HEAD^1^1^1^1^1^1^1^1','HEAD^1^1^1^1^1^1^1^2','HEAD'].map(ref=>flat(JSON.parse(execFileSync('git',['show',ref+':'+file],{encoding:'utf8',maxBuffer:64*1024*1024}))))
+  const [base,right,chat,head]=[mergeBase,process.env.SPLIT,process.env.CHAT,'HEAD'].map(ref=>flat(JSON.parse(execFileSync('git',['show',ref+':'+file],{encoding:'utf8',maxBuffer:64*1024*1024}))))
   for(const parent of [base,right,chat])for(const [key,val] of Object.entries(parent))if(head[key]!==val)throw Error('Translation changed '+lang+' '+key)
+  if(Object.keys(chat).filter(k=>!(k in base)).length!==2||Object.keys(right).filter(k=>!(k in chat)).length!==14)throw Error('Translation ancestry')
   const added=Object.keys(head).filter(k=>!(k in base)).sort()
   if(added.length!==16 || (english && JSON.stringify(english)!==JSON.stringify(added)))throw Error('Locale key drift')
   english??=added

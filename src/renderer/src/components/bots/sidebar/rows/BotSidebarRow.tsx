@@ -8,6 +8,7 @@ import { WorktreeCardNotificationsMutedBadge } from '@/components/sidebar/worksp
 import { WorktreeTitleInlineRename } from '@/components/sidebar/workspace-card/identity/WorktreeTitleInlineRename'
 import { botStatusNeedsAttention } from '../../../../../../shared/bots/sidebar/bot-collapsed-preview'
 import type { WorktreeStatus } from '../../../../../../shared/worktree/row-display/worktree-status-rollup'
+import { useOpenThroughExit } from '@/hooks/use-open-through-exit'
 import { cn } from '@/lib/class-names'
 import { useAppStoreFields } from '@/store/use-app-store-keys'
 import { selectDrawsWorktreeCardV2 } from '@/store/appearance/worktree-card-style'
@@ -32,6 +33,7 @@ export type { BotSidebarRowSelection }
 /** One row of the Bots section, a bot's or a group's: picture, name and time, then its newest line. */
 export type BotSidebarRowProps = {
   entryKey: string
+  compact?: boolean
   /** The row's picture: a bot's avatar, or a group's member faces. */
   avatar: React.ReactNode
   name: string
@@ -121,6 +123,7 @@ export function BotSidebarRowPicture({
 export function BotSidebarRow({
   avatar,
   name,
+  compact = false,
   nameMark = null,
   windowBadge = null,
   entryKey,
@@ -153,6 +156,7 @@ export function BotSidebarRow({
   const [renameRequested, setRenameRequested] = useState(false)
   const [renaming, setRenaming] = useState(false)
   const [hoverOpen, setHoverOpen] = useState(false)
+  const detailsMounted = useOpenThroughExit(hoverOpen && !renaming)
   const v2ActivePaint = useAppStoreFields(
     ['settings', 'worktreeCardsIntroChoice'],
     selectDrawsWorktreeCardV2
@@ -192,8 +196,8 @@ export function BotSidebarRow({
           className={cn(
             BOT_SIDEBAR_ROW_CLASS_NAME,
             BOT_ROW_END_CLASS_NAME.card,
-            // Two lines' height, so a bot with no activity yet doesn't grow on its first.
-            'min-h-12',
+            // Only regular rows reserve space for the first activity line.
+            !compact && 'min-h-12',
             isWindowMarker
               ? WINDOW_MARKER_ROW_SURFACE_CLASS_NAME
               : !isActive && 'worktree-sidebar-card-hover',
@@ -243,7 +247,6 @@ export function BotSidebarRow({
             open={hoverOpen && !renaming}
             enabled={!renaming}
             onOpenChange={setHoverOpen}
-            closeDelay={120}
             trigger={
               <div
                 className={cn(
@@ -314,10 +317,11 @@ export function BotSidebarRow({
               align="start"
               sideOffset={8}
               variant="workspace-details"
+              motion="row"
               // Portal clicks still bubble to the row through React.
               onClick={(event) => event.stopPropagation()}
             >
-              {hoverOpen ? hoverDetails(keyboardFocus) : null}
+              {detailsMounted ? hoverDetails(keyboardFocus) : null}
             </HoverCardContent>
           </ActivityThreadHoverCardRoot>
         </div>

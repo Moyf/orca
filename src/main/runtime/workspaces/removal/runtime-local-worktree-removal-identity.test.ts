@@ -5,7 +5,8 @@ import { mkdir, mkdtemp, realpath, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { promisify } from 'node:util'
-import { afterEach, beforeEach, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, expect, it, onTestFinished, vi } from 'vitest'
+import * as windowsRemoval from '../../../git/worktrees/removal/windows-worktree-removal'
 import { installRealWorkerThreadChildProcesses } from '../../../worker-thread-child-process/worker-thread-child-process-real.test-fixtures'
 import { removeTree } from '#shared/file-write/windows-transient-lock-removal'
 import type { RemoveWorktreeResult } from '#shared/worktree/create-types'
@@ -624,6 +625,9 @@ it('rescues a replacement folder out of .orca-trash-* if post-rename verificatio
 })
 
 it('does not purge metadata or emit removed when a replacement checkout is registered after trash rename', async () => {
+  // Exercise trash recovery even where the native Windows backend deletes in place.
+  const backend = vi.spyOn(windowsRemoval, 'usesNativeWindowsRemoval').mockReturnValue(false)
+  onTestFinished(() => backend.mockRestore())
   const repoPath = join(scratchDir, 'repo')
   const worktreePath = join(scratchDir, 'checkout')
   await initRepo(repoPath)

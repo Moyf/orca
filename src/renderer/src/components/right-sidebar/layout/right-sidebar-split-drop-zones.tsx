@@ -1,7 +1,7 @@
 import React from 'react'
 import { useDroppable } from '@dnd-kit/core'
 import { SplitSquareVertical } from 'lucide-react'
-import type { ActiveRightSidebarTab } from '../../../../../shared/ui-chrome/ui-chrome-types'
+import type { ActiveRightSidebarTab } from '#shared/ui-chrome/ui-chrome-types'
 import { cn } from '@/lib/class-names'
 import { useTranslate } from '@/i18n/use-translate'
 

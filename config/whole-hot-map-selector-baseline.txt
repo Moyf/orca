@@ -77,11 +77,9 @@
 2 src/renderer/src/components/browser-pane/assemble-chrome/profile-routing/use-browser-page-cookie-import.ts:wildcard
 3 src/renderer/src/components/browser-pane/assemble-chrome/profile-routing/use-ssh-workspace-browser-route.ts:wildcard
 1 src/renderer/src/components/browser-pane/extension-side-panel/BrowserExtensionSidePanelDock.tsx:wildcard
-1 src/renderer/src/components/browser-pane/import/BrowserDataImportDialog.tsx:wildcard
 3 src/renderer/src/components/browser-pane/navigate/device-move/browser-page-device-move-item.tsx:wildcard
 1 src/renderer/src/components/browser-pane/navigate/device-move/browser-page-device-move.ts:wildcard
 1 src/renderer/src/components/browser-pane/page-prompts/browser-page-prompts.tsx:wildcard
-1 src/renderer/src/lib/browser/navigation/remote-browser-initial-open.ts:wildcard
 1 src/renderer/src/components/cmd-j/palette-live-status.tsx:agentStatusByPaneKey
 1 src/renderer/src/components/cmd-j/palette-live-status.tsx:browserTabsByWorktree
 1 src/renderer/src/components/cmd-j/palette-live-status.tsx:ptyIdsByTabId
@@ -246,7 +244,7 @@
 3 src/renderer/src/components/right-sidebar/source-control/sync/use-worktree-git-status-observation.ts:wildcard
 1 src/renderer/src/components/right-sidebar/source-control/sync/worktree-git-owner-target.ts:wildcard
 2 src/renderer/src/components/settings/agents/behavior/DeleteAgentHistoryWithWorkspaceSetting.tsx:wildcard
-2 src/renderer/src/components/settings/agents/launch/AgentLaunchSettingsCatalog.tsx:wildcard
+1 src/renderer/src/components/settings/agents/launch/AgentLaunchSettingsCatalog.tsx:wildcard
 1 src/renderer/src/components/settings/agents/launch/AgentLaunchSettingsSection.tsx:wildcard
 1 src/renderer/src/components/settings/appearance/AppearancePane.tsx:wildcard
 2 src/renderer/src/components/settings/bots/BotSettingsGroups.tsx:wildcard
@@ -295,9 +293,6 @@
 1 src/renderer/src/components/sidebar/chrome/SidebarTaskNavButton.tsx:wildcard
 1 src/renderer/src/components/sidebar/chrome/SidebarToolbar.tsx:wildcard
 1 src/renderer/src/components/sidebar/chrome/TabWindowSidebarHost.tsx:wildcard
-1 src/renderer/src/components/sidebar/chrome/WorkspaceBoardMovedHint.fixture.tsx:wildcard
-1 src/renderer/src/components/sidebar/chrome/WorkspaceBoardMovedHint.tsx:wildcard
-1 src/renderer/src/components/sidebar/chrome/use-workspace-board-moved-hint.ts:wildcard
 1 src/renderer/src/components/sidebar/hidden-projects/HiddenProjectsSectionSurface.tsx:wildcard
 2 src/renderer/src/components/sidebar/host-lifecycle/HostRemoveDialogSurface.tsx:wildcard
 2 src/renderer/src/components/sidebar/index.tsx:wildcard
@@ -356,7 +351,7 @@
 2 src/renderer/src/components/status-bar/plugins/PluginStatusBarItems.tsx:wildcard
 2 src/renderer/src/components/status-bar/usage/UsageMachine.fixture.tsx:wildcard
 1 src/renderer/src/components/status-bar/usage/use-owner-usage-rate-limits.ts:wildcard
-4 src/renderer/src/components/status-bar/usage/use-usage-host-options.ts:wildcard
+3 src/renderer/src/components/status-bar/usage/use-usage-host-options.ts:wildcard
 1 src/renderer/src/components/status-bar/workspace-storage/manager/use-workspace-space-manager-bindings.ts:agentStatusByPaneKey
 1 src/renderer/src/components/status-bar/workspace-storage/manager/use-workspace-space-manager-bindings.ts:browserTabsByWorktree
 1 src/renderer/src/components/status-bar/workspace-storage/manager/use-workspace-space-manager-bindings.ts:ptyIdsByTabId
@@ -364,7 +359,6 @@
 1 src/renderer/src/components/status-bar/workspace-storage/manager/use-workspace-space-manager-bindings.ts:tabsByWorktree
 1 src/renderer/src/components/status-bar/workspace-storage/manager/use-workspace-space-manager-bindings.ts:wildcard
 1 src/renderer/src/components/status-bar/workspace-storage/manager/use-workspace-space-manager-projection.ts:lastVisitedAtByWorktreeId
-1 src/renderer/src/components/tab-bar/browser-tabs/browser-tab-open-externally-item.tsx:wildcard
 1 src/renderer/src/components/tab-bar/create-entry/TabBarCreateEntry.tsx:wildcard
 1 src/renderer/src/components/tab-bar/create-entry/use-open-tab-search.ts:wildcard
 1 src/renderer/src/components/tab-bar/editor-tabs/EditorFileTabContextMenu.tsx:wildcard
@@ -482,6 +476,7 @@
 1 src/renderer/src/lib/browser-return-watch.ts:wildcard
 1 src/renderer/src/lib/browser/documents/file-preview.ts:wildcard
 1 src/renderer/src/lib/browser/navigation/browser-link-open.ts:wildcard
+1 src/renderer/src/lib/browser/navigation/remote-browser-initial-open.ts:wildcard
 1 src/renderer/src/lib/connector-connect-store.ts:wildcard
 1 src/renderer/src/lib/connector-host-state.ts:wildcard
 1 src/renderer/src/lib/editor/appearance/use-editor-typography.ts:wildcard

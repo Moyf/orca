@@ -16,7 +16,7 @@ export function readWindowFolds(
 ): WindowFolds {
   const main = windowKey === MAIN_WINDOW_KEY ? nativeSettings?.getUI() : undefined
   const ui = main ?? appWindowList.ui.get(windowKey)
-  const folders = main?.botSidebarFolders?.folders ?? []
+  const folders = main?.botSidebarFolderMirror?.folders ?? []
   return {
     collapsedGroups: [
       ...(ui?.collapsedGroups ?? []),

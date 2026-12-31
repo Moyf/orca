@@ -37,6 +37,7 @@ import { saveBotPins } from '../sidebar/ordering/bot-pins'
 import { SectionHeaderCollapseAffordance } from '@/components/sidebar/worktree-list/rows/SectionHeaderCollapseAffordance'
 import type { useBotSidebarList } from '../sidebar/use-bot-sidebar-list'
 import { BotFolderNeedsYou } from '../needs-you/BotFolderNeedsYou'
+import type { ReviewScope } from '../sharing/use-review-folder'
 import { BOT_ROW_END_CLASS_NAME, BotRowText } from '../sidebar/rows/BotRowText'
 import { BOT_SIDEBAR_ROW_CLASS_NAME } from '../sidebar/rows/BotSidebarRow'
 import type { BotSidebarSelectionEntry as Entry } from '../sidebar/ordering/use-bot-sidebar-selection'
@@ -51,14 +52,22 @@ function FolderActions({ row, context = false }: { row: FolderRow<Entry>; contex
   const { pins, manualOrder, edit, newBot } = menu
   const pinned = pins?.own?.has(row.id) === true
   // Pinned and unpinned folders each move among their own kind.
-  const rootIds = pinned ? pins.listed : menu.rootIds.filter((id) => !pins?.own?.has(id))
+  const rootIds = folder.parentId
+    ? menu.layout.folders.filter((f) => f.parentId === folder.parentId).map((f) => `folder:${f.id}`)
+    : pinned
+      ? pins.listed
+      : menu.rootIds.filter((id) => !pins?.own?.has(id))
   const index = rootIds.indexOf(row.id)
   const shift = (step: number) => {
     const target = rootIds[index + step]
     if (pinned) {
       pins.shift(row.id, step)
     } else if (target) {
-      void saveFolders((l) => reorderFolder(l, row.id, target, step > 0, manualOrder))
+      void saveFolders((l) =>
+        folder.parentId
+          ? reorderFolder(l, folder.id, target.slice(7))
+          : reorderFolder(l, row.id, target, step > 0, manualOrder)
+      )
     }
   }
   const Item = context ? ContextMenuItem : DropdownMenuItem
@@ -126,7 +135,7 @@ function PinnedNeedsYou({
 }: {
   members: Entry[]
   permissions: BotAskPanes
-  onReview: (review: FolderReview, pinned?: boolean) => void
+  onReview: (review: FolderReview, scope?: ReviewScope) => void
 }) {
   const t = useTranslate()
   const { count, waiting } = useFolderAttention(members, permissions, true)
@@ -134,7 +143,7 @@ function PinnedNeedsYou({
     <BotFolderNeedsYou
       name={t('auto.components.sidebar.worktree.list.groups.4aeefc5996', 'Pinned')}
       count={count}
-      onPress={() => onReview(waiting(), true)}
+      onPress={() => onReview(waiting(), 'pinned')}
     />
   ) : null
 }
@@ -145,7 +154,7 @@ export function BotPinnedHeader({
   onReview
 }: {
   list: ReturnType<typeof useBotSidebarList>
-  onReview: (review: FolderReview, pinned?: boolean) => void
+  onReview: (review: FolderReview, scope?: ReviewScope) => void
 }) {
   const t = useTranslate()
   const { pinned, permissions } = list
@@ -199,7 +208,11 @@ export function BotFolderRow({
   const elsewhere = poppedOutBotEntryKeys(members, useWindowOwnershipIndex())
   const unread = folder.folded && members.some((e) => e.home.isUnread)
   return (
-    <div data-bot-folder={folder.id} className={cn('rounded-lg', dragging && 'opacity-50')}>
+    <div
+      style={{ paddingInlineStart: Math.min(row.depth ?? 0, 8) * 12 }}
+      data-bot-folder={folder.id}
+      className={cn('rounded-lg', dragging && 'opacity-50')}
+    >
       <ContextMenu>
         <ContextMenuTrigger asChild>
           {/* A bot row's frame and two lines, so folders and bots share one height and left edge. */}

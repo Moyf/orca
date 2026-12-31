@@ -84,7 +84,9 @@ export function revealBotSidebarRow({
   if (!isCurrent()) {
     return cancel
   }
-  const unfolding = unfoldBotFolder(sidebarKey, () => !cancelled && isCurrent())
+  const unfolding =
+    !getList()?.hasAttribute('data-bot-window-chat-list') &&
+    unfoldBotFolder(sidebarKey, () => !cancelled && isCurrent())
   const store = useAppStore.getState()
   if (botsFolded(store)) {
     store.toggleCollapsedGroup(BOTS_GROUP_KEY)

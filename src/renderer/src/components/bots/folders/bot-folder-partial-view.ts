@@ -14,10 +14,15 @@ export function folderLayoutHere(
   collapsedGroups: ReadonlySet<string>
 ): FolderLayout {
   const here = new Set(entries.map(({ id }) => id))
-  const folders = layout.folders
-    .filter((folder) => folder.keys.some((key) => here.has(key)))
-    .map((folder) => ({ ...folder, folded: collapsedGroups.has(botFolderFoldKey(folder.id)) }))
-  return withFoldersShown(layout, folders)
+  const folders = layout.folders.filter((folder) => folder.keys.some((key) => here.has(key)))
+  const shown = withFoldersShown(layout, folders)
+  return {
+    ...shown,
+    folders: shown.folders.map((folder) => ({
+      ...folder,
+      folded: collapsedGroups.has(botFolderFoldKey(folder.id))
+    }))
+  }
 }
 
 /** The layout without the folders whose every listed member is in another window. Never saved. */
@@ -34,9 +39,22 @@ export function withoutFoldersElsewhere(
   return withFoldersShown(layout, folders)
 }
 
-function withFoldersShown({ loose }: FolderLayout, folders: BotFolder[]): FolderLayout {
-  const shown = new Set(folders.map(({ id }) => `folder:${id}`))
-  return { folders, loose: loose.filter((key) => !isFolderKey(key) || shown.has(key)) }
+function withFoldersShown(layout: FolderLayout, folders: BotFolder[]): FolderLayout {
+  // An ancestor may have no direct entries here, but still holds this window's subtree.
+  const byId = new Map(layout.folders.map((folder) => [folder.id, folder]))
+  const shown = new Set<string>()
+  for (const folder of folders) {
+    let id: string | undefined = folder.id
+    while (id && !shown.has(id)) {
+      shown.add(id)
+      id = byId.get(id)?.parentId
+    }
+  }
+  return {
+    ...layout,
+    folders: layout.folders.filter((folder) => shown.has(folder.id)),
+    loose: layout.loose.filter((key) => !isFolderKey(key) || shown.has(key.slice(7)))
+  }
 }
 
 /** `snapshotVisibleOrder` for a window that shows only some rows and folders: those are put in
@@ -57,13 +75,26 @@ export function snapshotPartialOrder(
   const root = inPlace(
     rootOrder(
       layout,
-      every.filter((key) => !placed.has(key))
+      every.filter(
+        (key) =>
+          !isFolderKey(key) &&
+          !placed.has(key) &&
+          (!layout.groupParents?.[key] || layout.explicitRoot?.includes(key))
+      )
     )
   )
   const byKey = new Map(layout.folders.map((folder) => [`folder:${folder.id}`, folder]))
-  const folders = root.filter(isFolderKey).map((key) => byKey.get(key)!)
-  return withFolderSlots(
-    folders.map((folder) => ({ ...folder, keys: inPlace(folder.keys) })),
-    root
-  )
+  const roots = root.filter(isFolderKey).map((key) => byKey.get(key)!)
+  // Root slots exclude nested folders. Keep every non-root record in its own slot, including
+  // offline descendants and folders excluded from this window's projection.
+  let index = 0
+  const folders = layout.folders.map((slot) => {
+    const folder = slot.parentId ? slot : roots[index++]!
+    const keys = inPlace(folder.keys)
+    if (keys.every((key, i) => key === folder.keys[i])) {
+      return folder
+    }
+    return { ...folder, followHostOrder: undefined, keys }
+  })
+  return withFolderSlots(folders, root, layout)
 }

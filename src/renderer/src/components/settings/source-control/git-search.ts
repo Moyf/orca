@@ -102,11 +102,11 @@ export const getDefaultCompareBaseSearchEntry = createLocalizedCatalog((): Setti
   ])
 }))
 
-export const getGitPaneSearchEntries = createLocalizedCatalog((): SettingsSearchEntry[] => [
+export const getGitPaneSearchEntries = (jiraVisible = true): SettingsSearchEntry[] => [
   getBranchPrefixSearchEntry(),
-  getJiraIssueKeyCasingSearchEntry(),
+  ...(jiraVisible ? [getJiraIssueKeyCasingSearchEntry()] : []),
   getKeepLocalMainUpToDateSearchEntry(),
   getSourceControlGroupOrderSearchEntry(),
   getDefaultCompareBaseSearchEntry(),
   ...getAutoRenameBranchSearchEntries()
-])
+]

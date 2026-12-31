@@ -113,7 +113,8 @@ export class SavedConversationTitlePublisher {
       const next = retitleStructuredConversationTabs(
         snapshot,
         names,
-        (sessionId) => !!nameStore?.getConversation(sessionId)?.forkedFrom
+        (sessionId) => !!nameStore?.getConversation(sessionId)?.forkedFrom,
+        (sessionId) => !!nameStore?.getConversation(sessionId)?.sideChat
       )
       if (next) {
         this.host.storeSnapshot(workspaceId, next)

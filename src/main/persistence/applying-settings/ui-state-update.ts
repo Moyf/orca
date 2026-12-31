@@ -10,6 +10,7 @@ import {
   clampWorkspaceBoardColumnWidth,
   clampWorkspaceBoardOpacity
 } from '../../../shared/workspace/status/workspace-statuses'
+import { normalizeWorkspaceLabels } from '#shared/workspace/labels/workspace-labels'
 import { normalizeUsagePercentageDisplay } from '../../../shared/agent-usage/display/usage-percentage-display'
 import { DEFAULT_ON_STATUS_BAR_FLAGS } from '../../../shared/status-bar/status-bar-defaults'
 import { normalizeStatusBarUsageMode } from '../../../shared/status-bar/status-bar-usage-mode'
@@ -166,6 +167,11 @@ export function updatePersistedUI(
       sanitizedUpdates.workspaceStatuses !== undefined
         ? normalizeWorkspaceStatuses(sanitizedUpdates.workspaceStatuses)
         : previousUI.workspaceStatuses,
+    workspaceLabels: normalizeWorkspaceLabels(
+      sanitizedUpdates.workspaceLabels !== undefined
+        ? sanitizedUpdates.workspaceLabels
+        : operations.state.ui?.workspaceLabels
+    ),
     workspaceBoardOpacity: clampWorkspaceBoardOpacity(
       sanitizedUpdates.workspaceBoardOpacity ?? operations.state.ui?.workspaceBoardOpacity
     ),

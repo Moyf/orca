@@ -8,8 +8,10 @@ import type {
   MobileBotChatLineFacts,
   MobileBotChatPagingFacts,
   MobileBotChatRowFacts,
+  MobileBotFolderRowFacts,
   MobileBotAvatarSource,
   MobileBotGroupRowFacts,
+  MobileBotMemberRowFacts,
   MobileBotRowFacts
 } from '../../bots/host-bot-row-facts'
 
@@ -56,6 +58,8 @@ export type WorktreeRowView = WorktreeHostContextView & {
   inFolderScanGroup?: boolean
   lineageChildCount?: number
   lineageCollapsed?: boolean
+  /** Newest activity among the rows this row's collapse hides in its section. */
+  hiddenActivityAt?: number
   /** The collapse key the shared builder gave this row's children; set only on a feed-built list. */
   lineageGroupKey?: string
   isLastLineageChild?: boolean
@@ -63,6 +67,14 @@ export type WorktreeRowView = WorktreeHostContextView & {
   botFacts?: MobileBotRowFacts
   /** Set on a group's hidden home row, which the Bots section draws as the room. */
   botGroupFacts?: MobileBotGroupRowFacts
+  /** A named Bot folder, drawn over its first visible descendant's row. */
+  botFolder?: MobileBotFolderRowFacts
+  /** A flat search hit's folder ancestors, unfolded when the row opens. */
+  botSidebarReveal?: { hostKey: string; folderIds: readonly string[] }
+  /** A second room membership, drawn as a compact link to the bot. */
+  botMember?: MobileBotMemberRowFacts
+  /** Indentation inside the Bots tree, in addition to a bot's chats' own depth. */
+  botTreeDepth?: number
   botWorkspace?: true
   /** A bot or group row after the first in the Bots list, which draws its own divider above. */
   botDivider?: true

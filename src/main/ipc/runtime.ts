@@ -1,3 +1,4 @@
+import { registerBotFolderChanges } from './bot-folder-changes'
 import type { RendererStatusPublication } from '../../shared/agent-status/renderer-status-publication'
 import { BrowserWindow, ipcMain } from 'electron'
 import type { OrcaRuntimeService } from '../runtime/orca-runtime'
@@ -19,7 +20,7 @@ import {
   DEFAULT_LAZY_RPC_METHOD_GROUPS,
   EAGER_RPC_METHODS
 } from '../runtime/rpc/methods/eager-rpc-method-registry'
-import { DesktopRuntimeSenderLifecycle } from './runtime-client/desktop-runtime-sender-lifecycle'
+import { DesktopRuntimeSenderLifecycle } from '../window/desktop-runtime-sender-lifecycle'
 import { windowOfSender } from '../window/app-window-registry'
 import { runWithWindowWriteAttribution } from '../observability/window-write-attribution'
 import { publishMobileProjectSections } from '../runtime/sidebar-inputs/catalog/mobile-project-sections-snapshot'
@@ -34,6 +35,7 @@ import { WindowAgentSenderDeltaEncoder } from '../../shared/orchestration/mailbo
 
 export function registerRuntimeHandlers(runtime: OrcaRuntimeService): void {
   warmBundledMobileWebBundle()
+  registerBotFolderChanges(runtime)
   const terminalFitHandlers = createRuntimeTerminalFitHandlers(runtime.parts.views)
   const senderDeltaEncoder = new WindowAgentSenderDeltaEncoder()
   const trackedSenderWindowIds = new Set<number>()

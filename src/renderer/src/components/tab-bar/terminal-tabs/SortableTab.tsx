@@ -3,7 +3,7 @@ import { useBotForWorkspace } from '@/lib/bots/workspaces/bot-workspace'
 import { ContextMenu, ContextMenuTrigger } from '@/components/ui/context-menu'
 import { chatPaneAddressTabId } from '../../../../../shared/agent-session/view/structured-agent-session-projection'
 import React, { useCallback, useEffect } from 'react'
-import { useLatchedOpen } from '@/app-shell/root-surfaces/use-latched-open'
+import { useLatchedOpen } from '@/hooks/use-latched-open'
 import { Minimize2 } from 'lucide-react'
 import { stripLeadingAgentTitleDecoration } from '../../../../../shared/agent-status/title/agent-title-decoration'
 import { getAgentLabel } from '@/lib/agent-catalog/agent-catalog'
@@ -34,6 +34,7 @@ import { useTerminalTabActivity } from './use-terminal-tab-activity'
 import { CLOSE_ALL_CONTEXT_MENUS_EVENT } from '@/lib/overlay-interaction/close-all-context-menus'
 
 import { useNativeChatNamingFailure } from '../session-actions/use-native-chat-naming-failure'
+import { SideChatMarkedName } from './SideChatMarkedName'
 import { ForkMarkedName } from '../../native-chat/fork/ForkMarkedName'
 import { forkMarkedNameText } from '../../native-chat/fork/fork-marked-name-text'
 
@@ -78,6 +79,7 @@ export default function SortableTab({
   canPin = true,
   isBotHome = false,
   canContinueInTerminal = true,
+  sideChat,
   identityIcon,
   identityDetail,
   unread = false,
@@ -202,7 +204,16 @@ export default function SortableTab({
   )
   const slotProps = useTabStripSlotProps(tab.id, isActive)
   const tabTitle = tab.customTitle ?? tab.title
-  const titleNode = fork ? <ForkMarkedName name={displayTitle} iconMark /> : displayTitle
+  const titleNode = sideChat ? (
+    <SideChatMarkedName
+      name={displayTitle}
+      mark={t('components.native-chat.currentSideChat.mark', 'btw')}
+    />
+  ) : fork ? (
+    <ForkMarkedName name={displayTitle} iconMark />
+  ) : (
+    displayTitle
+  )
   const tabRoot = (
     <div
       ref={setNodeRef}
@@ -219,7 +230,7 @@ export default function SortableTab({
       aria-label={identityDetail ? `${tabTitle}, ${identityDetail}` : undefined}
       {...attributes}
       {...dragListeners}
-      className={`w-full group relative flex items-center h-pill px-2 text-xs cursor-pointer select-none ${getDropIndicatorClasses(dropIndicator ?? null)} ${getTabRootStateClasses(isActive)}`}
+      className={`${fork || sideChat ? '@container/tab ' : ''}w-full group relative flex items-center h-pill px-2 text-xs cursor-pointer select-none ${getDropIndicatorClasses(dropIndicator ?? null)} ${getTabRootStateClasses(isActive)}`}
       onDoubleClick={(e) => {
         if (isEditing) {
           return

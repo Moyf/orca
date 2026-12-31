@@ -9,6 +9,7 @@ export type HostHeaderMenuAction =
   | 'wsl-start'
   | 'wsl-set-aside'
   | 'rename'
+  | 'appearance'
   | 'manage'
   | 'ssh-reconnect'
   | 'ssh-disconnect'
@@ -59,6 +60,10 @@ export function buildHostHeaderMenuModel(input: HostHeaderMenuInput): HostHeader
     actions.push('wsl-set-aside')
   }
   actions.push('rename')
+  // Local hosts render no tile, so a stored color there could never show.
+  if (input.kind !== 'local') {
+    actions.push('appearance')
+  }
 
   switch (input.kind) {
     case 'ssh':

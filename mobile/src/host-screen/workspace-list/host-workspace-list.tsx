@@ -1,6 +1,11 @@
 import { useCallback, useEffect, useMemo, useRef } from 'react'
-import { Platform, RefreshControl, SectionList, View } from 'react-native'
-import { useMobileBotsListParts } from '../../bots/use-mobile-bots-list-parts'
+import { Platform, SectionList, View } from 'react-native'
+import { RefreshControl } from '../../components/list/RefreshControl'
+import {
+  isBotsListRow,
+  useMobileBotsListParts,
+  withBotSidebarRevealOpen
+} from '../../bots/use-mobile-bots-list-parts'
 import type { MobileBotGroupEditor } from '../../bots/use-mobile-bot-group-editor'
 import { useOptionalHostProtocolGates } from '../../components/host-connection/host-protocol-gates-context'
 import { isComputerOff, isConnectionOutage } from '../../transport/connection/connection-health'
@@ -210,7 +215,7 @@ export function HostWorkspaceList({
       <FoldRow phase={folds.phaseOf(section, index)} reduced={reduced}>
         <View style={offline && rowStyles.worktreeRowDimmed}>
           {bots.groupRow(item, view, isReadOnly) ??
-            (!view.botFacts && !view.botChatLine && !view.botWorkspace ? (
+            (!isBotsListRow(view) ? (
               <FoldRow phase={simplePhase(section, index)} reduced={reduced}>
                 <SimpleWorkspaceRow
                   item={item}
@@ -224,7 +229,7 @@ export function HostWorkspaceList({
                   lastChild={isLastLineageChild(section.data, index)}
                   isReadOnly={isReadOnly}
                   unsavedName={unsavedRename(renameDrafts, hostId, item)}
-                  onPress={openRow}
+                  onPress={withBotSidebarRevealOpen(view, openRow)}
                   onLongPress={item.botHome === true ? undefined : setActionTarget}
                   onToggleLineage={isSearching ? undefined : toggleLineage}
                   swipe={
@@ -249,8 +254,8 @@ export function HostWorkspaceList({
                 hideRepo={groupBy === 'repo' && !view.showProjectName}
                 cardDetails={cardDetails}
                 agentActivityDisplayMode={agentActivityDisplayMode}
-                onPress={openRow}
-                onAgentPress={openRow}
+                onPress={withBotSidebarRevealOpen(view, openRow)}
+                onAgentPress={withBotSidebarRevealOpen(view, openRow)}
                 statusLive={statusLive && !view.hostContextHealthLabel}
                 // A bot's home goes through the bot's own delete, not the workspace menu.
                 onLongPress={item.botHome === true || view.botFacts ? undefined : setActionTarget}

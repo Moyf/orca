@@ -51,8 +51,6 @@ export const WorktreeCardProperties = lazyZodSchema(() =>
   z.array(WorktreeCardPropertyParam).transform((value) => normalizeWorktreeCardProperties(value))
 )
 
-// Plugin panels are open-ended `plugin:<publisher>.<id>/<panel>` keys, so the
-// schema validates their shape rather than enumerating them.
 export const RightSidebarTabParam = lazyZodSchema(() =>
   z.custom<StaticRightSidebarTab | `plugin:${string}`>(
     (value) =>
@@ -213,6 +211,7 @@ export const UiUpdateFields = lazyZodSchema(() =>
       showAgentModels: z.boolean().optional(),
       agentActivityDisplayMode: AgentActivityDisplayMode.optional(),
       workspaceStatuses: z.array(WorkspaceStatusDefinition).optional(),
+      workspaceLabels: z.unknown().optional(),
       workspaceBoardOpacity: z.number().finite().optional(),
       workspaceBoardColumnWidth: z.number().finite().optional(),
       sidebarBotsHeight: z.number().finite().nullable().optional(),
@@ -278,23 +277,15 @@ export const UiUpdateFields = lazyZodSchema(() =>
       browserImportHintHidden: z.boolean().optional(),
       mobileEmulatorTabIntroDismissed: z.boolean().optional(),
       mobileEmulatorAgentSetupDismissed: z.boolean().optional(),
-      projectOrderManualDefaultNoticeDismissed: z.boolean().optional(),
-      usagePercentageDisplayChangeNoticeDismissed: z.boolean().optional(),
-      statusBarCompactChangeNoticeDismissed: z.boolean().optional(),
       usageEmptyStateDismissed: z.boolean().optional(),
-      pluginsAlphaNoticeDismissed: z.boolean().optional(),
       codexTerminalServerIsolationNoticeSeen: z.boolean().optional(),
-      botFollowUpsChangeNoticeSeen: z.boolean().optional(),
       codexSharedSettingsNoticeSeen: z.boolean().optional(),
       localBaseRefSuggestionFirstSkipped: z.boolean().optional(),
-      worktreeCardsUpdateNoticeSeen: z.boolean().optional(),
       worktreeCardsIntroNoticeSeen: z.boolean().optional(),
       worktreeCardsV2IntroNoticeSeen: z.boolean().optional(),
       worktreeCardsMinimalDisplayIntroSeen: z.boolean().optional(),
       appRailIntroSeen: z.boolean().optional(),
-      speechModelUpdateNoticeSeen: z.boolean().optional(),
       claudeDiffPanelNoticeSeen: z.boolean().optional(),
-      claudeAccountSignInNoticeSeen: z.boolean().optional(),
       petVisible: z.boolean().optional(),
       petId: z.string().optional(),
       customPets: UnknownRecordArray.optional(),

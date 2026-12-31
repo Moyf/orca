@@ -68,6 +68,8 @@ const TOKEN_ROLES: Record<PluginAppThemeToken, string> = {
   '--split-divider': 'Divider between split tab groups',
   '--split-divider-hover': 'Split divider while hovered or dragged',
   '--chat-user-message': 'Your messages in chat; may be translucent, it paints over the chat',
+  '--chat-foreground-strong': 'Emphasized chat UI text and user message text',
+  '--chat-heading-foreground': 'Markdown headings in chat messages only',
   '--chat-bold-foreground': 'Bold text in chat messages',
   '--chat-muted-foreground':
     'Secondary chat text: tool rows, status lines, timestamps and hunk headers',
@@ -78,6 +80,9 @@ const TOKEN_ROLES: Record<PluginAppThemeToken, string> = {
     'Code blocks, tool output and diffs in chat; may be translucent, it paints over the chat',
   '--chat-selection': 'Selected text in chat; may be translucent, it paints over the chat',
   '--chat-selection-foreground': 'Text inside a chat selection',
+  '--chat-highlight':
+    'Highlighted (`==text==`) text in chat; may be translucent, it paints over the chat',
+  '--chat-highlight-foreground': 'Text on `--chat-highlight`',
   '--text-link': 'Links in Markdown previews, editors and agent chat',
   '--theme-accent-foreground':
     "Label on a fill of `--text-link` (the accent). Derived from the accent when omitted: near-black or white, whichever reads better. If no label reads on the accent, that fill uses Orca's accent instead; links keep the theme's",
@@ -109,6 +114,7 @@ const OMITTED_DESCRIPTIONS: Partial<Record<PluginAppThemeToken, string>> = {
   '--tab-inactive': 'transparent over `--tab-bar`',
   '--worktree-sidebar-active-border': 'a mix of `--worktree-sidebar-border`',
   '--chat-user-message': '`--foreground` mixed lightly into the chat background',
+  '--chat-heading-foreground': 'the surrounding message text color',
   '--chat-bold-foreground': 'the chat text color around it',
   '--chat-muted-foreground': '`--muted-foreground` as chat paints it',
   '--chat-inline-code': '`--foreground` at 6% light and 10% dark over the chat',
@@ -117,7 +123,10 @@ const OMITTED_DESCRIPTIONS: Partial<Record<PluginAppThemeToken, string>> = {
   '--chat-code-block': '`--foreground` mixed lightly into the chat background',
   '--chat-selection':
     "`--text-link` (else Orca's link blue) mixed into the chat background, up to 30% light and 40% dark, as deep as keeps selected text 4.5:1 (never under 15%)",
-  '--chat-selection-foreground': 'same as `--foreground`'
+  '--chat-selection-foreground': 'same as `--foreground`',
+  '--chat-highlight':
+    "`--text-link` (else Orca's link blue) mixed 35% light and 45% dark into the chat background",
+  '--chat-highlight-foreground': 'same as `--chat-foreground-strong`'
 }
 
 /** What an omitted token becomes, read back from the real derivation with every other token

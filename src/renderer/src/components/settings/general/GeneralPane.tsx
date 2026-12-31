@@ -46,6 +46,8 @@ import { getSettingsFileSearchEntry } from './settings-file-search'
 import { SettingsFileSetting } from './SettingsFileSetting'
 import { getGeneralSubPageTitle, type GeneralSubPage } from './general-sub-pages'
 import { useOpenInMenuDraft } from './OpenInMenuSetting'
+import { WorkspaceLabelsSettingsSection } from './WorkspaceLabelsSettingsSection'
+import { MoyFeaturesSettingsSection } from './MoyFeaturesSettingsSection'
 import { getRuntimeTargetHostId } from '@/runtime/rpc/targets/runtime-client-target'
 import { appStoreActions } from '@/store/actions'
 
@@ -313,6 +315,7 @@ function GeneralRootSettings({
           </SearchableSetting>
         </SettingsGroup>
       ) : null}
+      {showNavigation ? <WorkspaceLabelsSettingsSection /> : null}
       {showNavigation || matchesSettingsSearch(query, autoSaveEntries) ? (
         <SettingsGroup
           title={t('auto.components.settings.GeneralEditorSettingsSection.45c6e85c4d', 'Editor')}
@@ -345,6 +348,7 @@ function GeneralRootSettings({
           wslCapabilitiesLoading={wslCapabilitiesLoading}
         />
       ) : null}
+      <MoyFeaturesSettingsSection query={query} />
       {showNavigation && nestedSections.length > 0 ? (
         <SettingsGroup>
           {nestedSections.map(({ id, title, description }) => (

@@ -4,18 +4,11 @@ import {
   getRepoExecutionHostIdOrDefault,
   getWorktreeExecutionHostId,
   type ExecutionHostId,
-  type ExecutionHostKind,
   type ExecutionHostScope
 } from '../../execution-host/execution-host'
-import type {
-  ExecutionHostHealth,
-  ExecutionHostVmState
-} from '../../execution-host/execution-host-health'
-import type { RuntimeCompatVerdict } from '../../remote-runtime/protocol/protocol-compat'
-import type { RuntimeHostBlockedReason } from '../../remote-runtime/host-status/runtime-host-status'
-import type { SshConnectionStatus } from '../../remote-runtime/ssh/ssh-types'
 import type { Repo } from '../../repository/repo-types'
 import type { Row } from '../row-types'
+import type { HostSectionOption, HostSectionRow } from './host-section-row-types'
 import { getFolderWorkspaceHostId } from './folder-workspace-host-id'
 import {
   createEmittedPathTracker,
@@ -25,34 +18,9 @@ import {
 import { getProjectGroupExecutionHostIdForRows, getVisibleSidebarHostIds } from './host-filtering'
 import { summarizeHostRows } from './host-section-workspace-count'
 import { localizeProjectHeader, localizeRowsToHost } from './project-header-localization'
+import type { SidebarOccurrencePlan } from './sidebar-row-host'
 
-export type HostSectionOption = {
-  id: ExecutionHostId
-  kind: ExecutionHostKind
-  label: string
-  isDefaultLocalLabel?: boolean
-  detail: string
-  health: ExecutionHostHealth
-  // Keep skew direction to deep-link the appropriate client/server update guidance.
-  compatibility?: RuntimeCompatVerdict
-  // Why: a revoked pairing needs "Re-pair", not the update guidance a version block gets.
-  blockedReason?: RuntimeHostBlockedReason
-  // A VM-backed host's lifecycle explains suspended/waking/resume-failed without a transport fault.
-  vmState?: ExecutionHostVmState
-  connectionStatus?: SshConnectionStatus
-}
-
-export type HostHeaderRow = Omit<HostSectionOption, 'id'> & {
-  type: 'host-header'
-  key: string
-  hostId: ExecutionHostId
-  collapsed: boolean
-  collapsedHeaderKeys?: readonly string[]
-  count: number
-}
-
-export type HostSectionRow = Row | HostHeaderRow
-
+export type { HostHeaderRow, HostSectionOption, HostSectionRow } from './host-section-row-types'
 export function getRowHostId(row: Row, defaultHostId: ExecutionHostId): ExecutionHostId | null {
   switch (row.type) {
     case 'item':
@@ -104,6 +72,7 @@ export function addHostSectionRows(args: {
   preferProjectGrouping?: boolean
   /** Places a project group with no rows of its own in its projects' host sections. */
   getProjectGroupHostIds?: (groupId: string) => readonly ExecutionHostId[]
+  hostIdOf: SidebarOccurrencePlan['hostIdOf']
   /** The checkout whose icon a project header shared by every host draws. */
   getProjectIconRepo?: (sectionKey: string) => Repo | undefined
 }): HostSectionRow[] {
@@ -299,6 +268,7 @@ export function addHostSectionRows(args: {
       hostId: host.id,
       kind: host.kind,
       label: host.label,
+      sidebarAppearance: host.sidebarAppearance,
       isDefaultLocalLabel: host.isDefaultLocalLabel,
       detail: host.detail,
       health: host.health,
@@ -306,8 +276,9 @@ export function addHostSectionRows(args: {
       ...(host.blockedReason ? { blockedReason: host.blockedReason } : {}),
       ...(host.vmState ? { vmState: host.vmState } : {}),
       connectionStatus: host.connectionStatus,
+      ...(host.mark ? { mark: host.mark } : {}),
       collapsed,
-      ...summarizeHostRows(hostRows, collapsed && !args.forceCollapseHosts)
+      ...summarizeHostRows(hostRows, collapsed && !args.forceCollapseHosts, hostId, args.hostIdOf)
     })
     if (!collapsed) {
       result.push(

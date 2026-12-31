@@ -20,6 +20,11 @@ type StaticKeybindingActionId = Exclude<
 
 // Literal keys keep extraction and coverage gates aware of every shortcut title.
 const STATIC_TITLE_COPY = {
+  'chat.openModelPicker': () =>
+    translate('keybindings.title.chatOpenModelPicker', 'Open model picker'),
+  'chat.modelPreset1': () => translate('keybindings.title.chatModelPreset1', 'Use model preset 1'),
+  'chat.modelPreset2': () => translate('keybindings.title.chatModelPreset2', 'Use model preset 2'),
+  'chat.modelPreset3': () => translate('keybindings.title.chatModelPreset3', 'Use model preset 3'),
   'worktree.quickOpen': () => translate('keybindings.title.1d1d2ec47b', 'Go to file'),
   'app.settings': () => translate('keybindings.title.e316152321', 'Open settings'),
   'app.forceReload': () => translate('keybindings.title.8a1982d598', 'Force reload'),
@@ -35,6 +40,7 @@ const STATIC_TITLE_COPY = {
   'dashboard.toggle': () => translate('keybindings.title.82c1bf448c', 'Toggle agent dashboard'),
   'workspace.selectByIndex': () =>
     translate('keybindings.title.0feb1f0496', 'Select workspace 1–9'),
+  'bot.selectByIndex': () => translate('keybindings.title.botSelectByIndex', 'Select bot 1–9'),
   'voice.dictation': () => translate('keybindings.title.voiceDictation', 'Dictation'),
   'view.tasks': () => translate('keybindings.title.81bcb6ec24', 'Open tasks'),
   'view.plugins': () => translate('keybindings.title.5c1a9f83e0', 'Open plugins'),

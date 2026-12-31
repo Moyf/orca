@@ -1,6 +1,7 @@
 import type { Pluggable } from 'unified'
 import { remarkGitHubCallouts } from './remark-github-callouts'
 import { remarkLineBreaks } from './remark-line-breaks'
+import { remarkChatHighlight } from './chat-markdown-highlight'
 import { remarkSkipImpossibleGfm } from './remark-gfm-probes'
 import { remarkGfmTagFilter } from './remark-gfm-tag-filter'
 import { commentMarkdownParsePlugins, remarkCommentGfm } from '../comment-markdown-parse-plugins'
@@ -8,6 +9,7 @@ import { commentMarkdownParsePlugins, remarkCommentGfm } from '../comment-markdo
 // Keep image-source discovery on the same grammar as the rendered prose.
 export const commentMarkdownRemarkPlugins = [
   ...commentMarkdownParsePlugins,
+  remarkChatHighlight,
   remarkSkipImpossibleGfm,
   remarkGitHubCallouts,
   remarkLineBreaks,

@@ -226,6 +226,7 @@ it('hands queued messages in order to the turns a goal opens, never to the turn 
 
   codex.end(PERSON_TURN)
   codex.start('turn-goal-1')
+  await settle()
   await vi.waitFor(() =>
     expect(codex.steers).toEqual([steer('first', 'turn-goal-1'), steer('second', 'turn-goal-1')])
   )
@@ -238,6 +239,7 @@ it('hands queued messages in order to the turns a goal opens, never to the turn 
   const third = await queueTwo('third', 'fourth')
   expect(await third()).toMatchObject({ state: 'waiting' })
   codex.item('turn-goal-2', 'reasoning')
+  await settle()
   await vi.waitFor(() =>
     expect(codex.steers.slice(2)).toEqual([
       steer('third', 'turn-goal-2'),

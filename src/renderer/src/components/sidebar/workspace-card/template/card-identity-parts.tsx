@@ -1,4 +1,3 @@
-import { isThreadWorktree } from '#shared/folder-workspaces/thread-home-worktree'
 import React from 'react'
 import CacheTimer from '../activity/CacheTimer'
 import { TruncatedSidebarLabel } from '../../../ui/truncated-sidebar-label'
@@ -67,6 +66,7 @@ import { cn } from '@/lib/class-names'
 import { observeOffscreenAnimation } from '@/lib/window-activity/offscreen-animation-pause'
 import { handleShimmerAnimationStart } from '@/components/ui/shared-animation-clock'
 import { cardElement } from './card-template-compiler'
+import { WorktreeCardLabels } from '../../workspace-labels/WorktreeCardLabels'
 
 type Card = WorktreeCardController
 const part = cardElement<Card>
@@ -353,6 +353,7 @@ export const CARD_IDENTITY_PARTS = {
       hostId={card.runtimeHostId}
       disconnected={card.isRuntimeDisconnected}
       hostLabel={card.runtimeHostLabel}
+      mark={card.hostMark}
       // A bot's row already shows its own computer, so its lines there mark only trouble.
       hideWhenConnected={card.runtimeHostId === card.lineOwnerHostId}
       className={
@@ -394,7 +395,7 @@ export const CARD_IDENTITY_PARTS = {
   )),
   DeleteQuickAction: part([], (_props, _children, card) => (
     <WorktreeCardDeleteQuickAction
-      thread={isThreadWorktree(card.worktree)}
+      thread={card.isThread}
       onPointerDown={card.stopQuickActionPointerPropagation}
       onClick={card.handleWorkspaceQuickAction}
       closesTab={card.tab !== undefined}
@@ -417,6 +418,9 @@ export const CARD_IDENTITY_PARTS = {
     />
   )),
   Branch: part(['tooltip'], (props, _children, card) => sidebarLabel(card.branch, props.tooltip)),
+  Labels: part([], (_props, _children, { worktree }) =>
+    worktree.labelIds?.length ? <WorktreeCardLabels labelIds={worktree.labelIds} /> : null
+  ),
   IdentityLabel: part(['tooltip'], (props, _children, card) =>
     card.identityDisplay ? (
       <span

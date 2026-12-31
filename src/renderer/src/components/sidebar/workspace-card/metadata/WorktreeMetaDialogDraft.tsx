@@ -32,6 +32,7 @@ import { findIndexedRepoOwnerForHost } from '@/lib/workspace/ownership/repo-owne
 import { getWorkspaceAttachments } from '../../../../../../shared/workspace-attachments/workspace-attachments'
 import type { WorkspaceAttachment } from '../../../../../../shared/worktree/types'
 import { WorktreeDisplayNameField } from './WorktreeDisplayNameField'
+import { WorktreeProjectIconField } from './WorktreeProjectIconField'
 import { WorktreeLinkedItemsField } from './WorktreeLinkedItemsField'
 import { buildWorkspaceAttachmentEdits } from '@/lib/workspace/references/worktree-attachment-editing'
 import { resizeCommentTextarea } from './worktree-comment-textarea-sizing'
@@ -203,6 +204,7 @@ const WorktreeMetaDialogDraft = React.memo(function WorktreeMetaDialogDraft() {
     >
       <DialogContent
         ref={setDialogElement}
+        data-project-icon-paste=""
         className="max-h-[calc(100vh-3rem)] grid-rows-[auto_minmax(0,1fr)_auto] sm:max-w-[640px]"
         onInteractOutside={preventOutsideDismissWhenDirty(
           () =>
@@ -257,6 +259,7 @@ const WorktreeMetaDialogDraft = React.memo(function WorktreeMetaDialogDraft() {
             readOnly={awaitingEmoji}
             value={displayNameInput}
           />
+          {repo ? <WorktreeProjectIconField repo={repo} disabled={saving} /> : null}
           <WorktreeLinkedItemsField
             key={`${worktreeId}:${isOpen}`}
             items={items}

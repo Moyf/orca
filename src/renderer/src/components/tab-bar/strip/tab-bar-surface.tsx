@@ -1,6 +1,6 @@
 import React from 'react'
 import { ChevronLeft, ChevronRight, Plus } from 'lucide-react'
-import { useLatchedOpen } from '@/app-shell/root-surfaces/use-latched-open'
+import { useLatchedOpen } from '@/hooks/use-latched-open'
 import { translate } from '@/i18n/i18n'
 import type { Translate } from '@/i18n/use-translate'
 import { Button } from '@/components/ui/button'
@@ -22,6 +22,7 @@ import type { ChatTabBotLookup } from '@/lib/workspace/tabs/order/bot-home-tab-o
 import type { Bot } from '../../../../../shared/bot-types'
 import type { BotGroup } from '../../../../../shared/bots/groups/bot-group'
 import type { TabBarNewTabMenuContentProps } from '../create-menu/TabBarNewTabMenuContent'
+import { SideChatPaneMark } from './SideChatPaneMark'
 import {
   LazyTabBarNewTabMenuContent,
   warmTabBarNewTabMenu
@@ -119,8 +120,14 @@ export function renderTabBarSurface(
       itemOffset
     })
 
+  const sideChatOnly = itemProjection.sideChatOnly && clientHostedBrowserRows.length === 0
   return (
-    <div ref={surfaceRef} className="flex items-stretch h-full overflow-hidden flex-1 min-w-0">
+    <div
+      ref={surfaceRef}
+      data-side-chat-only={sideChatOnly || undefined}
+      className="group/side-chat-pane flex items-stretch h-full overflow-hidden flex-1 min-w-0"
+    >
+      {sideChatOnly ? <SideChatPaneMark t={t} /> : null}
       {pinnedCount > 0 ? (
         <PinnedHomeTabSlot sortableIds={strip.pinnedSortableIds} withStrip={strip.stripHasTabs}>
           {renderItems([{ kind: 'tabs', start: 0, end: pinnedCount }], 0)}

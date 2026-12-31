@@ -1,6 +1,5 @@
 import { launchStateLifecycle } from './structured-agent-session-launch-lifecycle'
 import { useSyncExternalStore } from 'react'
-import type { TuiAgent } from '../../../../../shared/agent-launch/catalog/tui-agent'
 import type { StructuredLaunchFailure } from './structured-agent-session-launch-failure'
 import type {
   StructuredAgentSessionForkSource,
@@ -35,7 +34,7 @@ export type StructuredAgentSessionLaunchLifecycle =
 // Key by agent for concurrent Claude/Codex starts, and conversation so resumes never join unrelated blank launches.
 export function structuredLaunchIdentity(
   worktreeId: string,
-  agent: TuiAgent,
+  agent: string,
   scope: {
     resumeFrom?: StructuredAgentSessionResumeSource
     forkFrom?: StructuredAgentSessionForkSource
@@ -44,7 +43,7 @@ export function structuredLaunchIdentity(
 ): string {
   const { resumeFrom, forkFrom, executionHostId = LOCAL_EXECUTION_HOST_ID } = scope
   if (forkFrom) {
-    return `${agent}:${worktreeId}:fork:${executionHostId}:${forkFrom.sessionId}:${forkFrom.throughItemId}`
+    return `${agent}:${worktreeId}:fork:${executionHostId}:${forkFrom.sessionId}:${forkFrom.current ? `current:${forkFrom.permission}` : forkFrom.throughItemId}`
   }
   // A conversation id names a transcript on one host; never join a resume running on another.
   return resumeFrom

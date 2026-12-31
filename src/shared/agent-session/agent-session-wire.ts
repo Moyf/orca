@@ -1,3 +1,4 @@
+import type { AgentSessionSlashCommand } from './agent-session-commands-wire'
 import type { StructuredAgentSessionBotRequest } from './requests/structured-agent-session-bot-request'
 import type { AgentSessionForkNaming } from './conversation-naming/agent-session-fork-name'
 import type { AgentSessionNamingError } from './conversation-naming/agent-session-naming-error'
@@ -35,8 +36,6 @@ import type { AgentSessionHostExecutionFields } from './lifecycle/agent-session-
 import type { AgentSessionStatusPermissionFields } from './options/permissions/agent-session-status-permission-fields'
 import type { StructuredAgentSessionStagedTargetSelection } from './lifecycle/provider-switch/agent-session-provider-switch'
 import type { StructuredAgentSessionProjectedStatus } from './view/structured-agent-session-projection'
-import type { AgentSessionAwaitedQuestion } from './view/structured-agent-session-async-questions'
-export type { AgentSessionAwaitedQuestion }
 
 import type { AgentSessionTurnActivity } from './agent-session-turn-activity-wire'
 export type {
@@ -59,6 +58,16 @@ export type AgentSessionLatestTurn = {
   turn: AgentJournalTurnLifecycle
   /** Client-only: the turn this one replaced, whose record was above the loaded rows. */
   unloadedPrevious?: AgentSessionLatestTurn
+}
+
+/** An open async question: its row, which Skip names, and its text bounded like a status preview. */
+export type AgentSessionAwaitedQuestion = {
+  itemId: string
+  text: string
+  /** Set when the row asks one single-pick question with options (connectors show buttons). */
+  singlePick?: true
+  header?: string
+  options?: { label: string; description?: string }[]
 }
 
 export const AGENT_SESSION_ID_MAX_LENGTH = 512
@@ -299,6 +308,7 @@ export type AgentSessionStatusSummary = {
   conversationNameSource?: 'user'
   /** The chat's source, null when not a fork; current hosts always send it, making the naming
    *  fields authoritative even while unnamed. Older hosts omit it. */
+  sideChat?: { sourceSessionId: string } | null
   forkedFrom?: AgentSessionForkNaming | null
   /** Why the host could not name this chat, kept in memory only while the chat still has the
    *  name the failed run would have replaced. Absent from older hosts; older clients ignore it. */
@@ -333,7 +343,7 @@ export type AgentSessionConversationName = {
   namingError?: AgentSessionNamingError
   /** The chat's agent, so an older fork can title itself from an unnamed source no longer open. */
   agent?: AgentSessionStatusSummary['agent']
-} & Pick<AgentSessionStatusSummary, 'conversationNameSource' | 'forkedFrom'>
+} & Pick<AgentSessionStatusSummary, 'conversationNameSource' | 'forkedFrom' | 'sideChat'>
 
 /** Retain projections after child eviction; idle remains idle. Tabs decide list membership, never this feed. */
 export type AgentSessionStatusEvent =
@@ -439,33 +449,10 @@ export type {
   AgentSessionModelCatalogResult
 } from './agent-session-model-catalog-wire'
 
-/** Provider slash menu excludes terminal-only commands; skill names came from loaded skills rather than built-ins. */
-export type AgentSessionSlashCommand = {
-  name: string
-  kind: 'command' | 'skill'
-  /** Membership is authoritative, but this provider report did not classify the name. */
-  kindUnspecified?: true
-  /** Provider-authored row text; absent when the report carried names only. */
-  description?: string
-  /** Provider-authored label for display (a localized title), when it differs from the name. */
-  displayName?: string
-  /** Provider-authored argument sketch, e.g. `<issue-url>`. */
-  argumentHint?: string
-  /** The provider's own built-in command, not a user command or skill of the same name. */
-  builtin?: true
-  /** The skill file the provider selects this skill by; two skills may share a name. */
-  path?: string
-  /** Shown but not pickable, and why (e.g. an MCP server still connecting or needing sign-in). */
-  unavailableReason?: string
-  /** Served by an MCP server; offered only at the start of a prompt. */
-  mcp?: true
-}
-
-/** Per-session provider commands; older hosts return method_not_found and clients retain their curated catalog. */
-export type AgentSessionCommandsResult = {
-  commands?: AgentSessionSlashCommand[]
-  commandsPending?: boolean
-}
+export type {
+  AgentSessionCommandsResult,
+  AgentSessionSlashCommand
+} from './agent-session-commands-wire'
 
 export type AgentSessionContinuationContext =
   | { status: 'current'; capturedText?: string; transcriptPath?: string; truncated?: boolean }

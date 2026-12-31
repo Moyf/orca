@@ -17,6 +17,7 @@ import {
   toRuntimeExecutionHostId,
   type ExecutionHostId
 } from '#shared/execution-host/execution-host'
+import { clearHostOverrides } from '#shared/execution-host/host-setting-overrides'
 import { closeRelayedWslHostConnection } from '../relayed-wsl/relayed-wsl-host-connection'
 import { forgetRelayedWslHostIdleMarks } from '../relayed-wsl/relayed-wsl-host-idle-marks'
 import { forgetRelayedWslHostRuntimeIds } from '../relayed-wsl/relayed-wsl-host-runtime-ids'
@@ -26,8 +27,9 @@ import {
   type RemoteLayoutSnapshotStore
 } from '../../../remote-layout-snapshot/remote-layout-snapshot-recorder'
 import type { HostRepoCatalogSnapshotStore } from '../../../host-repo-catalog-snapshot/host-repo-catalog-snapshot-recorder'
+import type { Store } from '../../../persistence/loading-store/store'
 
-export type RemovedServerStore = {
+export type RemovedServerStore = Pick<Store, 'getSettings' | 'updateSettings'> & {
   parts: {
     remoteLayoutSnapshots: RemoteLayoutSnapshotStore
     hostRepoCatalogSnapshots: Pick<HostRepoCatalogSnapshotStore, 'setHostRepoCatalogSnapshot'>
@@ -72,6 +74,8 @@ export function retireRemovedRuntimeEnvironment(
   forgetRemoteLayoutSnapshot(store.parts.remoteLayoutSnapshots, environmentId)
   store.parts.hostRepoCatalogSnapshots.setHostRepoCatalogSnapshot(environmentId, null)
   clearRuntimeEnvironmentManualDisconnect(environmentId)
+  // A reused environment id must not inherit the removed host's color or monogram.
+  clearRuntimeEnvironmentHostOverrides(store, environmentId)
   const retiring = Promise.resolve(invalidateTransport(environmentId))
   // Explicit removal retires browser storage after client hosts release their live partitions.
   void retireBrowserRoutePartitionStorageForEnvironment({
@@ -91,4 +95,16 @@ export function retireRemovedRuntimeEnvironment(
     console.warn('[runtime-environments] browser partition storage clear failed:', error)
   })
   return retiring
+}
+
+function clearRuntimeEnvironmentHostOverrides(
+  store: RemovedServerStore,
+  environmentId: string
+): void {
+  const settings = store.getSettings()
+  const current = settings.hostSettingOverrides
+  const next = clearHostOverrides(settings, toRuntimeExecutionHostId(environmentId))
+  if (current && next !== current) {
+    store.updateSettings({ hostSettingOverrides: next }, { notifyListeners: true })
+  }
 }

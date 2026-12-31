@@ -1,3 +1,4 @@
+import { structuredConversationIsSideChat } from './structured-conversation-side-chat'
 import { defaultAgentChatLabel } from '#shared/agent-session/conversation-naming/agent-session-chat-label'
 import type { RuntimeMobileSessionAgentTab } from '#shared/remote-runtime/session-graph/runtime-mobile-session-tab-contracts'
 import type { RuntimeMobileSessionTabsSnapshot } from '#shared/remote-runtime/session-graph/runtime-session-contracts'
@@ -12,29 +13,41 @@ export const structuredConversationForked: StructuredConversationForked = (sessi
 function titledTab(
   tab: RuntimeMobileSessionAgentTab,
   name: string | null | undefined,
-  forked: StructuredConversationForked
+  forked: StructuredConversationForked,
+  sideChat?: StructuredConversationForked
 ): RuntimeMobileSessionAgentTab {
   const title = name ?? defaultAgentChatLabel(tab.agent)
   const isFork = forked(tab.sessionId)
-  if (tab.title === title && (tab.forked === true) === isFork) {
+  const isSideChat = sideChat?.(tab.sessionId) ?? tab.sideChat === true
+  if (
+    tab.title === title &&
+    (tab.forked === true) === isFork &&
+    (tab.sideChat === true) === isSideChat
+  ) {
     return tab
   }
-  const { forked: _forked, ...rest } = tab
-  return { ...rest, title, ...(isFork ? { forked: true as const } : {}) }
+  const { forked: _forked, sideChat: _sideChat, ...rest } = tab
+  return {
+    ...rest,
+    title,
+    ...(isFork ? { forked: true as const } : {}),
+    ...(isSideChat ? { sideChat: true as const } : {})
+  }
 }
 
 /** Project the one durable conversation name onto each structured tab's display title. */
 export function titleStructuredConversationTabs(
   snapshot: RuntimeMobileSessionTabsSnapshot,
   nameFor: (sessionId: string) => string | null | undefined,
-  forked: StructuredConversationForked
+  forked: StructuredConversationForked,
+  sideChat?: StructuredConversationForked
 ): RuntimeMobileSessionTabsSnapshot {
   let changed = false
   const tabs = snapshot.tabs.map((tab) => {
     if (tab.type !== 'agent-session') {
       return tab
     }
-    const next = titledTab(tab, nameFor(tab.sessionId), forked)
+    const next = titledTab(tab, nameFor(tab.sessionId), forked, sideChat)
     changed ||= next !== tab
     return next
   })
@@ -45,7 +58,8 @@ export function titleStructuredConversationTabs(
 export function retitleStructuredConversationTabs(
   snapshot: RuntimeMobileSessionTabsSnapshot,
   names: ReadonlyMap<string, string | null> | ((id: string) => string | null | undefined),
-  forked: StructuredConversationForked
+  forked: StructuredConversationForked,
+  sideChat?: StructuredConversationForked
 ): RuntimeMobileSessionTabsSnapshot | null {
   let changed = false
   const tabs = snapshot.tabs.map((tab) => {
@@ -56,7 +70,7 @@ export function retitleStructuredConversationTabs(
     if (name === undefined) {
       return tab
     }
-    const next = titledTab(tab, name, forked)
+    const next = titledTab(tab, name, forked, sideChat)
     changed ||= next !== tab
     return next
   })
@@ -81,6 +95,7 @@ export function retitleConversationsAndForks(
       }
       return nameFor(id)
     },
-    structuredConversationForked
+    structuredConversationForked,
+    structuredConversationIsSideChat
   )
 }

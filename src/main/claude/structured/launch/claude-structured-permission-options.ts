@@ -17,10 +17,13 @@ const CLAUDE_PERMISSION_MODES = {
   ask: 'default',
   'accept-edits': 'acceptEdits',
   auto: 'auto'
-} as const satisfies Record<Exclude<AgentChatPermissionMode, 'full-access'>, PermissionMode>
+} as const satisfies Partial<Record<AgentChatPermissionMode, PermissionMode>>
 
 /** Claude's own mode for a chat's pick; Full access is bypass, which only a flagged launch allows. */
 export function claudePermissionModeFor(mode: AgentChatPermissionMode): PermissionMode {
+  if (mode === 'read-only') {
+    throw new Error('Claude does not support the read-only permission mode.')
+  }
   return mode === 'full-access' ? 'bypassPermissions' : CLAUDE_PERMISSION_MODES[mode]
 }
 
@@ -34,7 +37,7 @@ export function claudeStructuredPermissionOptions(
   }
   return mode === 'full-access'
     ? { extraArgs: { [FULL_ACCESS_FLAG]: null } }
-    : { permissionMode: CLAUDE_PERMISSION_MODES[mode] }
+    : { permissionMode: claudePermissionModeFor(mode) }
 }
 
 /** The rule again, as the chat starts: options built before it arrived ask instead. */

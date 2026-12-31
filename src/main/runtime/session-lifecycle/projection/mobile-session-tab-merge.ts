@@ -9,6 +9,25 @@ import {
   isReopenedChatTabId,
   isStructuredAgentSessionHostTabId
 } from '#shared/agent-session/view/structured-agent-session-host-tab-id'
+
+/** Drops layout nodes whose group no longer exists, keeping the valid branch of each pair. */
+export function pruneMobileSessionTabGroupLayout(
+  layout: TabGroupLayoutNode | null | undefined,
+  validGroupIds: ReadonlySet<string>
+): TabGroupLayoutNode | null {
+  if (!layout) {
+    return null
+  }
+  if (layout.type === 'leaf') {
+    return validGroupIds.has(layout.groupId) ? layout : null
+  }
+  const first = pruneMobileSessionTabGroupLayout(layout.first, validGroupIds)
+  const second = pruneMobileSessionTabGroupLayout(layout.second, validGroupIds)
+  if (first && second) {
+    return { ...layout, first, second }
+  }
+  return first ?? second
+}
 import {
   collectHeadlessParentTabOrder,
   getHeadlessMobileSessionGroupId

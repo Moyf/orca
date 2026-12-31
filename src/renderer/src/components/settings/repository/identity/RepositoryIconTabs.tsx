@@ -1,5 +1,5 @@
 import { Suspense, useState } from 'react'
-import { Github, Image, Link2 } from 'lucide-react'
+import { Github, Link2 } from 'lucide-react'
 import type { RepoIcon } from '../../../../../../shared/repository/appearance/repo-icon'
 import { Button } from '../../../ui/button'
 import { Input } from '../../../ui/input'
@@ -10,6 +10,7 @@ import { useFieldError } from '@/components/ui/field-error'
 import { useTranslate } from '@/i18n/use-translate'
 import { lazyWithRetry } from '@/app-shell/startup/lazy-with-retry'
 import { useRepositoryIconImagePicks } from './use-repository-icon-image-picks'
+import { RepositoryIconImageInput } from './RepositoryIconImageInput'
 
 const RepositoryIconEmojiPicker = lazyWithRetry(
   () =>
@@ -26,7 +27,7 @@ type RepositoryIconTabsProps = {
   selectedLucideName: string | null
   selectedEmoji: string
   loadingGitHub: boolean
-  onSetIcon: (repoIcon: RepoIcon | null) => void
+  onSetIcon: (repoIcon: RepoIcon | null) => Promise<boolean>
   onUseGitHubAvatar: () => void
 }
 
@@ -47,14 +48,13 @@ export function RepositoryIconTabs({
       t('auto.components.settings.RepositoryIconPicker.acf31559a0', 'Enter a valid website URL.')
   )
 
-  const { uploadImage: handleUploadImage, applyWebsiteFavicon } =
-    useRepositoryIconImagePicks(onSetIcon)
+  const { applyWebsiteFavicon } = useRepositoryIconImagePicks(onSetIcon)
   const handleUseWebsiteFavicon = (): void => {
     setInvalidWebsite(!applyWebsiteFavicon(website))
   }
 
   return (
-    <Tabs defaultValue={initialTab} className="gap-3">
+    <Tabs defaultValue={initialTab} data-project-icon-paste="">
       <TabsList variant="line" className="h-8">
         <TabsTrigger value="letters" className="h-7">
           {t('auto.components.repo.ProjectPeek.styleLetters', 'Letters')}
@@ -89,16 +89,7 @@ export function RepositoryIconTabs({
             "Used by default — GitHub always provides one, even when the owner hasn't set a custom image."
           )}
         </p>
-        <Button
-          type="button"
-          variant="outline"
-          size="sm"
-          className="gap-2"
-          onClick={() => void handleUploadImage()}
-        >
-          <Image className="size-3.5" />
-          {t('auto.components.settings.RepositoryIconPicker.381b4844fd', 'Upload PNG')}
-        </Button>
+        <RepositoryIconImageInput onImage={onSetIcon} />
         <div className="flex gap-2">
           <Input
             {...websiteField.props}
@@ -125,12 +116,6 @@ export function RepositoryIconTabs({
           </Button>
         </div>
         {websiteField.hint}
-        <p className="text-xs text-muted-foreground">
-          {t(
-            'auto.components.settings.RepositoryIconPicker.fde066a63b',
-            'PNG uploads must be 256KB or smaller.'
-          )}
-        </p>
       </TabsContent>
 
       <TabsContent value="icon" className="space-y-3">

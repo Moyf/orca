@@ -1,5 +1,8 @@
+import type { UiBotFolderApi } from './ui-bot-folder-api'
+import type { PtyManagementApi } from '../terminal/pty-management-api'
 import type { ActivityMarkPatch } from '../../../shared/agent-status/activity-marks/activity-mark-patch'
 import type { SleepingMailUiApi } from './ui-sleeping-mail-api'
+import type { UiIndexShortcutEventApi } from './ui-index-shortcut-event-api'
 import type { WslMoveTypingLockUiApi } from './ui-wsl-move-typing-lock-api'
 import type {
   RuntimeEditorTabReveal,
@@ -103,10 +106,14 @@ export type UiCommandEventApi = {
   consumePendingOpenMainView?: () => Promise<OpenInMainWindowRequest | null>
   /** Main confirmed Quit Completely; consume the request before acting. */
   onQuitAndStopAllSessions: (callback: () => void) => () => void
-  /** Consumes the one-shot Quit Completely request; true at most once per request. */
-  consumePendingQuitAndStopAllSessions: () => Promise<boolean>
+  /** False when empty, true for local ownership, or the backend that was confirmed. */
+  consumePendingQuitAndStopAllSessions: () => Promise<boolean | { backendIncarnation: string }>
+  stopDaemonSessionsForQuit?: (
+    backendIncarnation: string
+  ) => ReturnType<PtyManagementApi['killAll']>
+  stopPtyForQuit?: (backendIncarnation: string, id: string) => Promise<void | false>
   /** Tells main every session stopped; false when main still lists one and stays open. The web client never gets a request. */
-  quitAfterStoppingAllSessions?: () => Promise<boolean>
+  quitAfterStoppingAllSessions?: (backendIncarnation?: string) => Promise<boolean>
   onOpenSkillShare: (callback: (shareId: string) => void) => () => void
   consumePendingSkillShare: () => Promise<string | null>
   /** Raw `orca://plugins/...` link; the renderer validates it. */
@@ -137,8 +144,6 @@ export type UiCommandEventApi = {
   onOpenWorkspaceBoard: (callback: () => void) => () => void
   onOpenTasks: (callback: () => void) => () => void
   onToggleAgentDashboard: (callback: () => void) => () => void
-  onJumpToWorktreeIndex: (callback: (index: number) => void) => () => void
-  onJumpToTabIndex: (callback: (index: number) => void) => () => void
   onWorktreeHistoryNavigate: (callback: (direction: 'back' | 'forward') => void) => () => void
   onRequestTabCreate: (callback: (data: BrowserTabCreateRequest) => void) => () => void
   replyTabCreate: (reply: { requestId: string; browserPageId?: string; error?: string }) => void
@@ -317,5 +322,7 @@ export type UiCommandEventApi = {
   respondProjectMovePause?: (response: ProjectMovePauseResponse) => void
   onTerminalZoom: (callback: (direction: 'in' | 'out' | 'reset') => void) => () => void
   onSystemResumed: (callback: () => void) => () => void
-} & SleepingMailUiApi &
+} & UiBotFolderApi &
+  SleepingMailUiApi &
+  UiIndexShortcutEventApi &
   WslMoveTypingLockUiApi

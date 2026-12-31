@@ -242,6 +242,15 @@ const replyingRow = (folded?: boolean) =>
 
 const CASES: [string, number, React.ReactNode][] = [
   ['Idle bot', 280, row(disk)],
+  [
+    'Row spacing before a two-line suggestion',
+    280,
+    <>
+      {row(disk)}
+      {row(quiet, { fold: fold(true) })}
+      {row(release)}
+    </>
+  ],
   ['Working in its Chat', 280, row(triage, { isActive: true })],
   ['3 threads, one unread', 280, releaseRow],
   [
@@ -380,6 +389,14 @@ export const botRowCases = defineFixture({
   )
 })
 
+export const compact = defineFixture({
+  ...botRowCases,
+  store: {
+    ...botRowCases.store,
+    botSidebarView: { ...DEFAULT_BOT_SIDEBAR_VIEW, compactRows: true }
+  }
+})
+
 function nextFriday5pm(): number {
   const date = new Date(now)
   date.setDate(date.getDate() + ((5 - date.getDay() + 7) % 7 || 7))
@@ -411,3 +428,4 @@ function stubSoulFiles(souls: Record<string, string>): void {
         : fs.readFile(args)
   })
 }
+import { DEFAULT_BOT_SIDEBAR_VIEW } from '#shared/bots/sidebar/bot-sidebar-view'

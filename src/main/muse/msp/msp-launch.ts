@@ -121,6 +121,8 @@ export function museApprovalModeForPermission(
       return 'allowAll'
     case 'accept-edits':
       return 'promptUnmatched'
+    case 'read-only':
+      throw new Error('Muse does not support read-only sessions.')
     case 'own':
       return undefined
   }

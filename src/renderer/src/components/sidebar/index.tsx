@@ -1,3 +1,4 @@
+import { isPairedWebClientWindow } from '@/app-shell/chrome/desktop-window-chrome'
 import React, { useEffect, useMemo, useState } from 'react'
 import { useAppStore } from '@/store/index'
 import { useAppStoreFields, useAppStoreKey } from '@/store/use-app-store-keys'
@@ -26,7 +27,7 @@ import { SidebarProjectDropOverlay } from './project-admission/drop/SidebarProje
 import { useWorkspaceBoardPanel } from './workspace-board/surface/useWorkspaceBoardPanel'
 import { useWorkspaceRevealBodyRedirect } from './worktree-list/navigation/use-workspace-reveal-body-redirect'
 import { resolveLeftSidebarStyleVariables } from '@/app-shell/appearance/left-sidebar-appearance'
-import { isPairedWebClientWindow } from '@/app-shell/chrome/desktop-window-chrome'
+import { BotShortcutModel } from './lazy-sidebar-sections'
 import { AgentDashboardSidebarHost, MainSidebarBotsSection } from './sidebar-lazy-sections'
 import { LoadingMarker, SidebarLoadingBoundary } from './SidebarLoadingStatus'
 import { SidebarActivityBody, ThreadsSection } from './sidebar-activity-body'
@@ -370,6 +371,11 @@ function Sidebar({
               )}
             </>
           )}
+          {!rowsMounted && sections.bots.shown ? (
+            <React.Suspense fallback={null}>
+              <BotShortcutModel />
+            </React.Suspense>
+          ) : null}
 
           {!setScoped && sidebarOpen && affordance.visible ? (
             <SidebarProjectDropOverlay affordance={affordance} />

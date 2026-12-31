@@ -3,6 +3,7 @@ import { reconcileJiraConnection } from '../providers/jira/jira-mobile-connectio
 import { restoreStoredHostQueries } from '../../query/host-query-persistence'
 import { connectionHostStatus } from '../../query/host-status-query'
 import type { ClientSettingsActionsModel } from './use-mobile-tasks-client-settings-actions'
+import type { OpenTaskItem } from '../item-detail/use-open-task-item'
 import type { OpenProjectRow } from '../project-board/use-open-project-row'
 import type { ProjectBoardState } from '../project-board/use-project-board-state'
 import type { WorkspaceCreationState } from '../workspace-creation/use-workspace-creation-state'
@@ -20,6 +21,7 @@ import { MOBILE_TASKS_CAPABILITY } from './mobile-tasks-capability'
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import {
   filterAvailableTaskProviders,
+  isTaskIntegrationVisible,
   normalizeVisibleTaskProviders
 } from '../../../../src/shared/work-items/task-providers'
 
@@ -39,8 +41,10 @@ export function useMobileTasksRuntimeHydration(
     | 'setGithubProjectSettings'
     | 'setGithubProjectTable'
   >,
-  openRow: Pick<OpenProjectRow, 'clearProjectRowDetail' | 'closeProjectRow'>
+  openRow: Pick<OpenProjectRow, 'clearProjectRowDetail' | 'closeProjectRow'>,
+  openItem: Pick<OpenTaskItem, 'setActionItem' | 'setDetailPayload'>
 ) {
+  const { setActionItem, setDetailPayload } = openItem
   const { clearProjectRowDetail, closeProjectRow } = openRow
   const {
     closeBoardPickers,
@@ -55,8 +59,6 @@ export function useMobileTasksRuntimeHydration(
     defaultLinearTeamSelectionRef,
     hostId,
     resetGitHubItemsState,
-    setActionItem,
-    setDetailPayload,
     setError,
     setGitlabMissing,
     setItems,
@@ -104,8 +106,11 @@ export function useMobileTasksRuntimeHydration(
     const resume = hydration.ui?.taskResumeState ?? {}
     setGithubProjectHiddenFieldIdsByView(resume.githubProjectHiddenFieldIdsByView ?? {})
 
-    const preferredProviders = normalizeVisibleTaskProviders(settings.visibleTaskProviders)
-    const linearIsConnected = hydration.linearConnected
+    const preferredProviders = normalizeVisibleTaskProviders(settings.visibleTaskProviders).filter(
+      (provider) => isTaskIntegrationVisible(settings, provider)
+    )
+    const linearIsConnected =
+      hydration.linearConnected && isTaskIntegrationVisible(settings, 'linear')
     const availableProviders = filterAvailableTaskProviders(preferredProviders, {
       gitlabInstalled: hydration.glabInstalled,
       linearConnected: linearIsConnected

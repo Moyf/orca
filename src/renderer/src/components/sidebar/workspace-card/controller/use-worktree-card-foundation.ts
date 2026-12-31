@@ -2,6 +2,7 @@ import React, { useCallback, useMemo, useState } from 'react'
 
 import { DEFAULT_AGENT_ACTIVITY_DISPLAY_MODE } from '../../../../../../shared/agent-status/presentation/agent-activity-display-mode'
 import { getWorktreeCardDetails } from '../../../../../../shared/worktree/row-display/card-properties'
+import { isTaskIntegrationVisible } from '#shared/work-items/task-providers'
 import { workspacePortScanKeyForTarget } from '@/lib/workspace-ports/workspace-port-scan-requests'
 import {
   getWorkspacePortsByWorktreeId,
@@ -19,12 +20,15 @@ import {
 import { getDeleteStateForWorktreeHost } from '@/store/slices/worktrees/teardown/worktree-delete-state-host-match'
 import { selectDrawnWorktreeCardStyle } from '@/store/appearance/worktree-card-style'
 import { useWorktreeCardHostStatus } from './use-worktree-card-host-status'
+import { useHostMarkAppearances } from '../../host-mark/host-mark-appearances'
 
 function selectWorktreeCardSettings(settings: GlobalSettings | null) {
   if (!settings) {
     return null
   }
   return {
+    jiraIntegrationVisible: settings.jiraIntegrationVisible,
+    linearIntegrationVisible: settings.linearIntegrationVisible,
     experimentalUnifiedSidebar: settings.experimentalUnifiedSidebar,
     hostSettingOverrides: settings.hostSettingOverrides,
     compactWorktreeCards: settings.compactWorktreeCards,
@@ -72,9 +76,19 @@ export function useWorktreeCardFoundation({
   const newCardStyle = compactLine || drawnCardStyle !== 'classic'
   const newCardStyleV2 = compactLine || drawnCardStyle === 'v2'
   const compactWorktreeCards = settings?.compactWorktreeCards === true
+  const jiraVisible = isTaskIntegrationVisible(settings, 'jira')
+  const linearVisible = isTaskIntegrationVisible(settings, 'linear')
   const cardDetails = useMemo(
-    () => getWorktreeCardDetails(cardProps, { compactWorktreeCards, newCardStyle }),
-    [cardProps, compactWorktreeCards, newCardStyle]
+    () =>
+      getWorktreeCardDetails(
+        cardProps.filter(
+          (property) =>
+            (property !== 'jira-issue' || jiraVisible) &&
+            (property !== 'linear-issue' || linearVisible)
+        ),
+        { compactWorktreeCards, newCardStyle }
+      ),
+    [cardProps, compactWorktreeCards, newCardStyle, jiraVisible, linearVisible]
   )
   const { compactCards } = cardDetails
   const handleEditIssue = useCallback(
@@ -192,6 +206,10 @@ export function useWorktreeCardFoundation({
   })
 
   const hostStatus = useWorktreeCardHostStatus({ worktree, repo, settings })
+  const hostMarkAppearances = useHostMarkAppearances()
+  const hostMark = hostStatus.runtimeHostId
+    ? hostMarkAppearances.get(hostStatus.runtimeHostId)
+    : undefined
   const [titleRenaming, setTitleRenaming] = useState(false)
 
   return {
@@ -225,6 +243,7 @@ export function useWorktreeCardFoundation({
     workspacePorts,
     workspacePortTarget,
     ...hostStatus,
+    hostMark,
     titleRenaming,
     setTitleRenaming
   }

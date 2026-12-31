@@ -42,6 +42,7 @@ function agentsWithAntigravity() {
     capabilities: {
       ...def.capabilities,
       fork: undefined,
+      currentFork: undefined,
       compact: false,
       threadGoal: false,
       rewind: false

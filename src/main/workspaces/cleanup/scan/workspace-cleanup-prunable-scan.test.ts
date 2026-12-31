@@ -26,7 +26,10 @@ import { evaluateWorkspaceCleanup } from '#shared/workspace-cleanup/workspace-cl
 import { canQueueWorkspaceCleanupCandidate } from '#shared/workspace-cleanup/workspace-cleanup'
 import { partialRuntimeStore } from '../../../runtime/construction/test-context/runtime-store-partial-fixture'
 import { listWorktreesStrict } from '../../../git/worktrees/catalog/worktree-listing'
-import { areWorktreePathsEqual } from '../../../git/worktrees/catalog/worktree-path-comparison'
+import {
+  areWorktreePathsEqual,
+  gitListingDrivePathSpelling
+} from '../../../git/worktrees/catalog/worktree-path-comparison'
 import { removeTree } from '#shared/file-write/windows-transient-lock-removal'
 import { executeWorktreeRemoval } from '../../removal/execution/execute-worktree-removal'
 import type { WorktreeIpcContext } from '../../../ipc/worktrees/worktree-ipc-context'
@@ -173,7 +176,8 @@ async function createMultiRepoWorkspaces(names: readonly string[]) {
     for (const repo of [web, api]) {
       await addWt(repo.path, join(scratchDir, name, repo.id), name)
     }
-    meta[`web::${join(scratchDir, name, 'web')}`] = {
+    const webPath = gitListingDrivePathSpelling(join(scratchDir, name, 'web'))
+    meta[`web::${webPath}`] = {
       taskFolderRoot: join(scratchDir, name),
       taskFolderMembers: [web, api].map((repo) => ({
         memberId: repo.id,
@@ -258,14 +262,24 @@ it('dates a multi-repo workspace by its most recently used checkout', async () =
       worktreeIds: [`web::${join(scratchDir, 'alpha', 'web')}`],
       refreshActivity: true
     })
-    return candidates.map(({ reasons, lastActivityAt }) => [
+    return candidates.map(({ reasons, lastActivityAt, activityUnreadable }) => [
       reasons.includes('inactive'),
-      lastActivityAt === now
+      lastActivityAt === now,
+      activityUnreadable
     ])
   }
-  expect(await lastUse()).toEqual([[true, false]])
+  expect(await lastUse()).toEqual([[true, false, undefined]])
+
+  // Its project can be a plain folder by now; the checkout's cut-off reflog still counts.
+  api.kind = 'folder'
+  const reflog = join(api.path, '.git', 'worktrees', 'api', 'logs', 'HEAD')
+  const savedReflog = await readFile(reflog, 'utf8')
+  await writeFile(reflog, `${savedReflog}${'a'.repeat(40)} `)
+  expect(await lastUse()).toEqual([[true, false, true]])
+  await writeFile(reflog, savedReflog)
+
   await utimes(join(api.path, '.git', 'worktrees', 'api', 'HEAD'), now / 1000, now / 1000)
-  expect(await lastUse()).toEqual([[false, true]])
+  expect(await lastUse()).toEqual([[false, true, undefined]])
 })
 
 it('keeps a companion checkout hidden while its workspace repo cannot be read', async () => {

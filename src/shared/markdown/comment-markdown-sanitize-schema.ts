@@ -3,7 +3,16 @@ import { GITHUB_CALLOUT_SANITIZE_ATTRIBUTE } from '../github/markdown/github-cal
 
 export const commentMarkdownSanitizeSchema: SanitizeSchema = {
   ...defaultSchema,
-  tagNames: [...(defaultSchema.tagNames ?? []), 'details', 'summary', 'sub', 'sup', 'ins', 'kbd'],
+  tagNames: [
+    ...(defaultSchema.tagNames ?? []),
+    'details',
+    'summary',
+    'sub',
+    'sup',
+    'ins',
+    'kbd',
+    'mark'
+  ],
   attributes: {
     ...defaultSchema.attributes,
     a: [...(defaultSchema.attributes?.a ?? []), 'href', 'title'],

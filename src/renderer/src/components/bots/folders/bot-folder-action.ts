@@ -1,5 +1,6 @@
 import type { FolderAction } from './BotFolderMenu'
 import {
+  canParent,
   deleteBotFolder,
   folderNameKey,
   moveToFolder,
@@ -31,6 +32,7 @@ export function applyBotFolderAction(
   {
     action,
     id,
+    parentId,
     name,
     appearance,
     chosen,
@@ -40,6 +42,7 @@ export function applyBotFolderAction(
     action: FolderAction
     /** The action's folder, or the one to create. */
     id: string
+    parentId?: string
     name: string
     appearance: BotFolderAppearance
     chosen: readonly string[]
@@ -48,10 +51,17 @@ export function applyBotFolderAction(
   }
 ): FolderLayout {
   if (action.kind === 'new') {
-    if (isFolderNameTaken(layout, name, undefined)) {
+    if (!canParent(layout.folders, id, parentId) || isFolderNameTaken(layout, name, undefined)) {
       return layout
     }
-    const next: BotFolder = { id, name: name.trim(), ...appearance, folded: false, keys: [] }
+    const next: BotFolder = {
+      id,
+      parentId,
+      name: name.trim(),
+      ...appearance,
+      folded: false,
+      keys: []
+    }
     return moveToFolder(
       { ...layout, folders: [next, ...layout.folders] },
       chosen,
@@ -67,9 +77,11 @@ export function applyBotFolderAction(
   }
   switch (action.kind) {
     case 'rename':
-      return isFolderNameTaken(layout, name, id)
+      return current.parentId !== folder.parentId ||
+        !canParent(layout.folders, id, parentId) ||
+        isFolderNameTaken(layout, name, id)
         ? layout
-        : patchFolder(layout, id, { name: name.trim() })
+        : patchFolder(layout, id, { name: name.trim(), parentId })
     case 'icon':
       return current.color !== folder.color ||
         JSON.stringify(current.icon) !== JSON.stringify(folder.icon)

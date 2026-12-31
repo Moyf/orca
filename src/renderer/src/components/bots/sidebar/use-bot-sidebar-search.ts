@@ -18,6 +18,7 @@ import { botErrorMessage } from '../core/bot-presentation'
 import { pruneBotSidebarChildren } from './bot-sidebar-child-presence'
 import { pruneBotSidebarPaging } from './bot-sidebar-paging'
 import { pruneBotSidebarOlderChats } from './use-bot-sidebar-older-chats'
+import { unfoldBotSidebarEntry } from '../unfold-bot-sidebar-folders'
 import { revealBotSidebarRow } from './reveal-bot-sidebar-row'
 
 type RowFocusRequest = {
@@ -141,10 +142,7 @@ export function useBotSidebarSearch({
       const focused = document.activeElement
       const moveFocus = focusIsNowhere() || !!regionRef.current?.contains(focused)
       flushSync(() => {
-        const { collapsedGroups, toggleCollapsedGroup } = useAppStore.getState()
-        if (collapsedGroups.has(BOTS_GROUP_KEY)) {
-          toggleCollapsedGroup(BOTS_GROUP_KEY)
-        }
+        unfoldBotSidebarEntry(entryId)
         setOpen(false)
         if (moveFocus) {
           // Pin the result through Suspense and reveal only once the real row is in the list.

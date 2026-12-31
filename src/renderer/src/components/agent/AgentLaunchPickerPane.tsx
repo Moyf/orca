@@ -1,3 +1,4 @@
+import { useHarnessPickerFavorites } from '../native-chat/session/options/controls/use-harness-picker-favorites'
 import { useRef, type ReactNode } from 'react'
 import { useTranslate } from '@/i18n/use-translate'
 import { AgentLaunchSetupPanel } from './AgentLaunchSetupPanel'
@@ -91,7 +92,7 @@ export function AgentLaunchPickerPane(
   /** A model pick applies at once; `close` (Enter) also opens it the default way, as the filled button does. */
   const pickModel = (draft: AgentPickerDraft, close: boolean) => {
     setup.change(draft)
-    commit(close, close ? openSurface : undefined, true)
+    commit(close, close ? openSurface : undefined, true, draft)
   }
   const pickSearchResult = (result: AgentPickerSetup, close: boolean) => {
     const edit = { kind: 'choice' as const, patch: result.choices }
@@ -141,6 +142,13 @@ export function AgentLaunchPickerPane(
     }
     ;(close ? onClose : () => onShowAgent(picked.agent))()
   }
+  const favorites = useHarnessPickerFavorites({
+    scope: props.presetScope,
+    entry,
+    draft: settled ?? setup.draft,
+    disabled: props.disabled || props.optionWriteInFlight,
+    onApply: (draft) => pickModel(draft, true)
+  })
   if (!setup.ready) {
     return props.frame(null)
   }
@@ -152,62 +160,66 @@ export function AgentLaunchPickerPane(
     ? t('components.native-chat.composer.searchModels', 'Search models…')
     : undefined
   return (
-    <AgentLaunchSetupPanel
-      {...{ entry, browseOnTab: props.browseOnTab, browsing }}
-      flatModelList={props.flatModelList}
-      draft={settled ?? setup.draft}
-      getDraft={getEditDraft}
-      disabled={props.disabled}
-      optionWriteInFlight={props.optionWriteInFlight}
-      autoFocus={Boolean(props.focusSearch)}
-      initialQuery={props.initialQuery}
-      searchInputRef={props.searchInputRef}
-      searchPlaceholder={searchPlaceholder}
-      onSearchQueryChange={props.onSearchQueryChange}
-      suppressEmptySearch={props.suppressEmptySearch}
-      modelListHeader={props.modelListHeader}
-      frame={props.frame}
-      searchSlot={props.searchSlot}
-      effortSlot={props.effortSlot}
-      effortDefault={props.effortDefault}
-      density={props.variant === 'switcher' ? 'switcher' : 'model'}
-      search={{
-        entries: searchEntries,
-        current: agent ? { agent, model: currentModel } : undefined,
-        onPick: pickSearchResult,
-        onPickAgent: pickAgent,
-        choices: props.choices,
-        searchChoices: [
-          ...(props.leadingChoices ?? []),
-          ...(props.blankTerminal ? [props.blankTerminal] : [])
-        ],
-        onMatches: props.onSearchMatches
-      }}
-      onDraftChange={(draft, edit) => {
-        // Same as chats clears the permission through a choice edit, so a changed one counts too.
-        if (
-          edit === 'permission' ||
-          setup.getDraft()?.choices.permissionMode !== draft.choices.permissionMode
-        ) {
-          permissionPicked.current = true
-        }
-        setup.change(draft)
-        // Effort, speed and a kept permission apply at once, except while browsing another agent in a switcher.
-        if (!browsing && (edit === 'choice' || edit === 'speed' || edit === 'permission')) {
-          commit(false)
-        }
-      }}
-      onPickModel={pickModel}
-      onUse={(draft) => commit(true, draft.surface, true, draft)}
-    >
-      {props.selectAgentOnTab || entry.textGeneration ? null : (
-        <AgentLaunchOpenIn
-          entry={entry}
-          surface={openSurface}
-          disabled={props.disabled}
-          onChoose={(surface) => commit(true, surface)}
-        />
-      )}
-    </AgentLaunchSetupPanel>
+    <>
+      <AgentLaunchSetupPanel
+        favorites={favorites}
+        {...{ entry, browseOnTab: props.browseOnTab, browsing }}
+        flatModelList={props.flatModelList}
+        draft={settled ?? setup.draft}
+        getDraft={getEditDraft}
+        disabled={props.disabled}
+        optionWriteInFlight={props.optionWriteInFlight}
+        autoFocus={Boolean(props.focusSearch)}
+        initialQuery={props.initialQuery}
+        searchInputRef={props.searchInputRef}
+        searchPlaceholder={searchPlaceholder}
+        onSearchQueryChange={props.onSearchQueryChange}
+        suppressEmptySearch={props.suppressEmptySearch}
+        modelListHeader={props.modelListHeader}
+        frame={props.frame}
+        searchSlot={props.searchSlot}
+        effortSlot={props.effortSlot}
+        effortDefault={props.effortDefault}
+        density={props.variant === 'switcher' ? 'switcher' : 'model'}
+        search={{
+          entries: searchEntries,
+          current: agent ? { agent, model: currentModel } : undefined,
+          onPick: pickSearchResult,
+          onPickAgent: pickAgent,
+          choices: props.choices,
+          searchChoices: [
+            ...(props.leadingChoices ?? []),
+            ...(props.blankTerminal ? [props.blankTerminal] : [])
+          ],
+          onMatches: props.onSearchMatches
+        }}
+        onDraftChange={(draft, edit) => {
+          // Same as chats clears the permission through a choice edit, so a changed one counts too.
+          if (
+            edit === 'permission' ||
+            setup.getDraft()?.choices.permissionMode !== draft.choices.permissionMode
+          ) {
+            permissionPicked.current = true
+          }
+          setup.change(draft)
+          // Effort, speed and a kept permission apply at once, except while browsing another agent in a switcher.
+          if (!browsing && (edit === 'choice' || edit === 'speed' || edit === 'permission')) {
+            commit(false)
+          }
+        }}
+        onPickModel={pickModel}
+        onUse={(draft) => commit(true, draft.surface, true, draft)}
+      >
+        {props.selectAgentOnTab || entry.textGeneration ? null : (
+          <AgentLaunchOpenIn
+            entry={entry}
+            surface={openSurface}
+            disabled={props.disabled}
+            onChoose={(surface) => commit(true, surface)}
+          />
+        )}
+      </AgentLaunchSetupPanel>
+      {favorites.dialog}
+    </>
   )
 }

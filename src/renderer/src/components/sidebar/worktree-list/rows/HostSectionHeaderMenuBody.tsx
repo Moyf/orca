@@ -3,6 +3,7 @@ import {
   AlertTriangle,
   Archive,
   Link2,
+  Palette,
   Pencil,
   Plug,
   Play,
@@ -45,7 +46,8 @@ import type { RuntimeStatus } from '../../../../../../shared/remote-runtime/sess
 import type { HostHeaderRow } from '../../../../../../shared/sidebar-list/hosts/host-section-rows'
 import { buildHostHeaderMenuModel } from '../../host-lifecycle/host-header-menu-items'
 import { selectStartableStoppedWslDistro } from '../../../wsl-host-stopped/use-stopped-wsl-host'
-import { HostRenameDialog } from '../../host-lifecycle/HostRenameDialog'
+import { HostMarkDialog } from '../../host-mark/HostMarkDialog'
+import { HostAppearanceDialog } from '../../host-lifecycle/HostAppearanceDialog'
 import { HostRemoveDialog } from '../../host-lifecycle/HostRemoveDialog'
 import { RuntimeRepairDialog } from '../../../runtime-access/RuntimeRepairDialog'
 import {
@@ -94,7 +96,8 @@ export function HostSectionHeaderMenuBody({
   onBusyChange: (busy: boolean) => void
 }): React.JSX.Element {
   const t = useTranslate()
-  const [renameOpen, setRenameOpen] = useState(false)
+  const [identityOpen, setIdentityOpen] = useState(false)
+  const [appearanceOpen, setAppearanceOpen] = useState(false)
   const [removeOpen, setRemoveOpen] = useState(false)
   const [repairOpen, setRepairOpen] = useState(false)
   const mountedRef = useMountedRef()
@@ -312,7 +315,8 @@ export function HostSectionHeaderMenuBody({
                 </DropdownMenuItem>
               </TooltipTrigger>
               <TooltipContent side="right" sideOffset={6} className="max-w-72">
-                {row.compatibility ? describeRuntimeCompatBlock(row.compatibility, t) : null}
+                {row.compatibility &&
+                  describeRuntimeCompatBlock(row.compatibility, t, translateHostDisplayLabel(row))}
               </TooltipContent>
             </Tooltip>
             <DropdownMenuSeparator />
@@ -322,9 +326,15 @@ export function HostSectionHeaderMenuBody({
           {translateHostDisplayLabel(row)}
         </DropdownMenuLabel>
         {model.actions.includes('rename') && (
-          <DropdownMenuItem onSelect={() => setRenameOpen(true)}>
+          <DropdownMenuItem onSelect={() => setIdentityOpen(true)}>
             <Pencil className="size-3.5" />
-            {t('auto.components.sidebar.HostSectionHeaderMenu.8d1e2f3a4b', 'Rename…')}
+            {t('auto.components.sidebar.HostSectionHeaderMenu.rename', 'Identity…')}
+          </DropdownMenuItem>
+        )}
+        {model.actions.includes('appearance') && (
+          <DropdownMenuItem onSelect={() => setAppearanceOpen(true)}>
+            <Palette className="size-3.5" />
+            {t('auto.components.sidebar.HostSectionHeaderMenu.appearance', 'Appearance…')}
           </DropdownMenuItem>
         )}
         {model.actions.includes('ssh-reconnect') && (
@@ -363,11 +373,17 @@ export function HostSectionHeaderMenuBody({
           </>
         )}
       </DropdownMenuContent>
-      <HostRenameDialog
-        open={renameOpen}
-        onOpenChange={setRenameOpen}
+      <HostAppearanceDialog
+        open={identityOpen}
+        onOpenChange={setIdentityOpen}
         hostId={row.hostId}
         derivedLabel={row.label}
+      />
+      <HostMarkDialog
+        open={appearanceOpen}
+        onOpenChange={setAppearanceOpen}
+        hostId={row.hostId}
+        label={row.label}
       />
       {runtimeEnvironmentId && (
         <RuntimeRepairDialog

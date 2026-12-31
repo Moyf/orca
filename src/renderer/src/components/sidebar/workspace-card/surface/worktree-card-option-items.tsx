@@ -25,6 +25,7 @@ import {
   PlainTerminalsProperty
 } from '../../threads/unified/UnifiedSidebarOptionItems'
 
+import { isTaskIntegrationVisible } from '#shared/work-items/task-providers'
 type CardMenuItemProps = {
   icon?: React.ReactNode
   preserveWorkspaceBoardOpen: boolean
@@ -32,6 +33,17 @@ type CardMenuItemProps = {
 
 function boardAttr(preserveWorkspaceBoardOpen: boolean): '' | undefined {
   return preserveWorkspaceBoardOpen ? '' : undefined
+}
+
+function useCardPropertyVisibility() {
+  const jiraVisible = useAppStoreKey('settings', (settings) =>
+    isTaskIntegrationVisible(settings, 'jira')
+  )
+  const linearVisible = useAppStoreKey('settings', (settings) =>
+    isTaskIntegrationVisible(settings, 'linear')
+  )
+  return ({ id }: { id: WorktreeCardProperty }) =>
+    (id !== 'jira-issue' || jiraVisible) && (id !== 'linear-issue' || linearVisible)
 }
 
 function useToggleCardProperty(): (property: WorktreeCardProperty, checked: boolean) => void {
@@ -120,7 +132,11 @@ export function WorktreeCardPropertiesMenuItem({
   const agentActivityDisplayMode = useAppStoreKey('agentActivityDisplayMode')
   const setAgentActivityDisplayMode = appStoreActions.setAgentActivityDisplayMode
   const toggleProperty = useToggleCardProperty()
-  const value = getWorkspaceCardPropertiesValue(worktreeCardProperties, compact)
+  const isPropertyVisible = useCardPropertyVisibility()
+  const value = getWorkspaceCardPropertiesValue(
+    worktreeCardProperties.filter((id) => isPropertyVisible({ id })),
+    compact
+  )
   return (
     <DropdownMenuSub>
       <DropdownMenuSubTrigger>
@@ -142,7 +158,7 @@ export function WorktreeCardPropertiesMenuItem({
         className="w-48"
         data-workspace-board-preserve-open={boardAttr(preserveWorkspaceBoardOpen)}
       >
-        {PROPERTY_OPTIONS.map((opt) => (
+        {PROPERTY_OPTIONS.filter(isPropertyVisible).map((opt) => (
           <DropdownMenuCheckboxItem
             key={opt.id}
             checked={worktreeCardProperties.includes(opt.id)}

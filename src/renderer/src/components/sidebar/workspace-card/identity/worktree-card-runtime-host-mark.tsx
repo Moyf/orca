@@ -3,6 +3,8 @@ import React from 'react'
 import { Server, ServerOff } from 'lucide-react'
 
 import { LoadingSpinner } from '@/components/ui/LoadingSpinner'
+import type { HostMarkAppearance } from '#shared/execution-host/appearance/host-mark-appearance'
+import { HostMark } from '../../host-mark/HostMark'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { cn } from '@/lib/class-names'
 import { useTranslate, type Translate } from '@/i18n/use-translate'
@@ -112,12 +114,14 @@ export function WorktreeCardRuntimeHostMark({
   hostId,
   disconnected,
   hostLabel,
+  mark,
   hideWhenConnected = false,
   className
 }: {
   hostId: ExecutionHostId | null
   disconnected: boolean
   hostLabel: string | null
+  mark?: HostMarkAppearance
   hideWhenConnected?: boolean
   className?: string
 }): React.JSX.Element | null {
@@ -146,6 +150,8 @@ export function WorktreeCardRuntimeHostMark({
             <ServerOff className="size-3 text-muted-foreground" />
           ) : state === 'connecting' ? (
             <LoadingSpinner className="size-3" />
+          ) : mark ? (
+            <HostMark mark={mark} />
           ) : (
             <Server className="size-3 text-muted-foreground" />
           )}

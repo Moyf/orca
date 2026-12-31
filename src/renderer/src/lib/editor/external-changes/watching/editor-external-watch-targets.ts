@@ -219,12 +219,7 @@ export function selectEditorExternalWatchTargets(
     activeWorktreeId !== null &&
     state.rightSidebarOpen &&
     !(creationShown && !state.rightSidebarEffectiveTab) &&
-    rightSidebarShowsWatchedTab(
-      state.rightSidebarEffectiveTab ?? state.rightSidebarTab,
-      shownSecondarySidebarTab,
-      explorerWatchView,
-      sourceControlCanConsumeWatch
-    )
+    rightSidebarShowsWatchedTab(state, explorerWatchView, sourceControlCanConsumeWatch)
   if (activeWorktreeNeedsSidebarWatch && sidebarConsumer) {
     // Why: this app-level watcher owns Explorer/Source-Control subscriptions so downstream consumers don't fight over watch/unwatch IPC.
     addWatchConsumer(consumersByWorktreeId, activeWorktreeId, sidebarConsumer)

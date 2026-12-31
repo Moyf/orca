@@ -59,6 +59,14 @@ const NODE_RUNTIME_INCLUDE = [
   ...(process.platform === 'darwin'
     ? ['config/scripts/worktree-storage/reclaim-worktree-generated-files.test.mjs']
     : []),
+  // Bun's synchronous Windows parent check stalls the stream deadline. CI runs this script on Node.
+  ...(process.platform === 'win32'
+    ? [
+        'config/scripts/ci/pr-test-loc/pr-test-loc-error-body.test.mjs',
+        // Bun can block Windows spawn long enough to consume the Git pipe drain budget.
+        'src/main/git/command-runner/git-inherited-output.win32.test.ts'
+      ]
+    : []),
   // Bun on Windows turns `file:////host/share` into `\host\share`; Electron main's Node rejects it.
   // Bun's fs.watch reports a deleted watch root by plain path, not libuv's namespaced echo.
   ...(process.platform === 'win32'

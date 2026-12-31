@@ -1,3 +1,4 @@
+import { unreachableTaskHosts } from './unreachable-task-hosts'
 import { useTranslate } from '@/i18n/use-translate'
 import { useGitHubTaskItems } from '@/lib/work-items/github/useGitHubTaskItems'
 import { useEffect, useEffectEvent, useMemo, useRef, useState } from 'react'
@@ -19,10 +20,8 @@ import type { WorktreeJumpPaletteFilter } from '../results/use-worktree-jump-pal
 import {
   getRepoExecutionHostId,
   parseExecutionHostId,
-  toRuntimeExecutionHostId,
   type ExecutionHostId
 } from '../../../../../shared/execution-host/execution-host'
-import { isRuntimeHostKnownUnreachable } from '../../../runtime/hosts/connections/runtime-host-connection-state'
 import { translateHostDisplayLabel } from '../../../runtime/hosts/display/execution-host-label'
 import { taskSearchWslRefusal } from './worktree-jump-palette-task-search-status'
 const TASK_SEARCH_DEBOUNCE_MS = 600
@@ -83,16 +82,8 @@ export function useWorktreeJumpPaletteTaskSearch({
     () => new Map(hostOptions.map((host) => [host.id, translateHostDisplayLabel(host, t)])),
     [hostOptions, t]
   )
-  // Same skip as the Tasks page: a host still on its first check is asked.
   const unreachableHostIds = useMemo(
-    () =>
-      new Set<string>(
-        [...runtimeStatusByEnvironmentId].flatMap(([environmentId, status]) =>
-          isRuntimeHostKnownUnreachable(status.snapshot)
-            ? [toRuntimeExecutionHostId(environmentId)]
-            : []
-        )
-      ),
+    () => unreachableTaskHosts(runtimeStatusByEnvironmentId),
     [runtimeStatusByEnvironmentId]
   )
   const session = useMemo(() => ({ visible }), [visible])
@@ -105,11 +96,14 @@ export function useWorktreeJumpPaletteTaskSearch({
     ]
   }
   const searchEnabled = visible && isCmdJTaskSearchQuery(query)
+  const typedQuery = query.trim()
   const searchKey = JSON.stringify([
-    query.trim(),
+    typedQuery,
     effectiveFilter,
     defaultHostId,
     settings?.visibleTaskProviders,
+    settings?.jiraIntegrationVisible,
+    settings?.linearIntegrationVisible,
     repos.map((repo) => [
       repo.id,
       repo.path,
@@ -125,7 +119,7 @@ export function useWorktreeJumpPaletteTaskSearch({
   const requestKey = `${searchKey}\0${retryNonce}`
   const buildRequests = useEffectEvent((signal: AbortSignal) =>
     createCmdJTaskSearchRequests({
-      query: query.trim(),
+      query: typedQuery,
       repos,
       settings,
       accountBackedTaskSourceHostId: defaultHostId,
@@ -168,7 +162,7 @@ export function useWorktreeJumpPaletteTaskSearch({
     const snapshotNow = (): SearchSnapshot => ({
       key: requestKey,
       session,
-      results: mergeCmdJTaskSearchResults([...resultsByRequest.values()]),
+      results: mergeCmdJTaskSearchResults([...resultsByRequest.values()], typedQuery),
       pending: pending > 0,
       hasSources: requests.length > 0,
       loading: pending > 0 && loadingVisible,
@@ -244,7 +238,7 @@ export function useWorktreeJumpPaletteTaskSearch({
       clearTimeout(debounce)
       clearTimeout(loadingTimer)
     }
-  }, [searchEnabled, session, requestKey])
+  }, [searchEnabled, session, requestKey, typedQuery])
   const sessionSnapshot = snapshot?.session === session ? snapshot : null
   const current = searchEnabled && sessionSnapshot?.key === requestKey ? sessionSnapshot : null
   const githubItems = useMemo(

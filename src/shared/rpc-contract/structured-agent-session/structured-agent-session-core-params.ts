@@ -98,7 +98,9 @@ export const PickedAgent = lazyZodSchema(() =>
   z
     .object({
       agent: StructuredAgent,
-      permissionMode: z.enum(['own', 'ask', 'accept-edits', 'auto', 'full-access']).optional()
+      permissionMode: z
+        .enum(['own', 'read-only', 'ask', 'accept-edits', 'auto', 'full-access'])
+        .optional()
     })
     .strict()
 )

@@ -1,3 +1,4 @@
+import { useAppStoreKey } from '@/store/use-app-store-keys'
 import React, { useCallback, useId, useMemo, useRef, useState } from 'react'
 import { ChevronDown, Loader2, Plus, X } from 'lucide-react'
 import { Button } from '@/components/ui/button'
@@ -10,6 +11,7 @@ import {
   DropdownMenuTrigger
 } from '@/components/ui/dropdown-menu'
 import { useTranslate } from '@/i18n/use-translate'
+import { isTaskIntegrationVisible } from '#shared/work-items/task-providers'
 import { isScreenSubmitShortcut } from '@/lib/keyboard/screen-submit-shortcut'
 import type { WorkspaceAttachment } from '../../../../../../shared/worktree/types'
 import type { RowEntry } from '@/lib/workspace/creation/smart-workspace-name-field-model'
@@ -49,6 +51,14 @@ export function WorkspaceAttachmentSearch({
   onRetry: () => void
 }): React.JSX.Element {
   const t = useTranslate()
+  const settings = useAppStoreKey('settings')
+  const jiraVisible = isTaskIntegrationVisible(settings, 'jira')
+  const linearVisible = isTaskIntegrationVisible(settings, 'linear')
+  const visibleKinds = ATTACHMENT_INPUT_KINDS.filter(
+    (option) =>
+      (option.value !== 'jira-issue' || jiraVisible) &&
+      (option.value !== 'linear-issue' || linearVisible)
+  )
   const [selection, setSelection] = useState('')
   const pickedKind = useRef(false)
   const inputId = useId()
@@ -116,7 +126,9 @@ export function WorkspaceAttachmentSearch({
     }
   }
   const rows = controller.rows
-  const parsedDirect = parseWorkspaceAttachmentInput(query, kind)
+  const parsedInput = parseWorkspaceAttachmentInput(query, kind)
+  const parsedDirect =
+    parsedInput && isTaskIntegrationVisible(settings, parsedInput.provider) ? parsedInput : null
   const resolvedDirectRow =
     !controller.isQueryStale && parsedDirect
       ? rows.find((row) => {
@@ -337,7 +349,7 @@ export function WorkspaceAttachmentSearch({
                     }
                   }}
                 >
-                  {ATTACHMENT_INPUT_KINDS.map((option) => (
+                  {visibleKinds.map((option) => (
                     <DropdownMenuRadioItem key={option.value} value={option.value}>
                       {option.label()}
                     </DropdownMenuRadioItem>

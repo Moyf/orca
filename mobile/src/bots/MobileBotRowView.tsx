@@ -8,6 +8,7 @@ import { useReduceMotion } from '../platform/accessibility/use-reduced-motion'
 import { spacing, type } from '../theme/mobile-theme'
 import { themedStyleSheet, useThemedStyles } from '../theme/themed-styles'
 import { useMobileColors } from '../theme/use-mobile-color-scheme'
+import { mobileBotTreeInset } from './mobile-bot-tree-depth'
 import { BOT_LANE } from './avatars/BotFace'
 import { BoldMatches } from './MobileBotPreviewMatches'
 
@@ -26,6 +27,7 @@ export function MobileBotRowView({
   active = false,
   dimmed = false,
   divider = false,
+  treeDepth = 0,
   disabled = false,
   onPress,
   onLongPress,
@@ -53,6 +55,7 @@ export function MobileBotRowView({
   /** A hairline above it, from its text's edge: the Bots list's rows draw their own, since a
    *  bot's chats and lines under it have none. */
   divider?: boolean
+  treeDepth?: number
   disabled?: boolean
   onPress: () => void
   onLongPress?: () => void
@@ -63,6 +66,7 @@ export function MobileBotRowView({
   accessibilityAction?: { label: string; run: () => void; expanded: boolean }
 }) {
   const styles = useThemedStyles(stylesSheet)
+  const inset = mobileBotTreeInset(treeDepth)
   const colors = useMobileColors()
   const reduceMotion = useReduceMotion()
   const t = useMobileTranslation()
@@ -144,10 +148,13 @@ export function MobileBotRowView({
         <MotionView
           style={[
             styles.row,
+            { paddingLeft: inset },
             pressFeedbackStyle('row', pressed, { fill: colors.translucentFill, reduceMotion })
           ]}
         >
-          {divider ? <View style={styles.divider} /> : null}
+          {divider ? (
+            <View style={[styles.divider, { left: inset + BOT_LANE + spacing.md }]} />
+          ) : null}
           <View style={styles.avatar}>{avatar}</View>
           {details}
         </MotionView>
@@ -171,7 +178,6 @@ const stylesSheet = themedStyleSheet((colors) => ({
     top: 0,
     right: 0,
     // The title's edge: the row's padding, the face's lane and its gap.
-    left: spacing.lg + BOT_LANE + spacing.md,
     height: StyleSheet.hairlineWidth,
     backgroundColor: colors.separator
   },

@@ -12,7 +12,10 @@ import {
   type AgentSessionWireRefusalCode
 } from '../../../../../../shared/agent-session/failures/agent-session-wire-refusals'
 import { isAgentSessionCreateAdmissionRefusal } from '../../../../../../shared/agent-session/failures/agent-session-definitive-refusal'
-import { AgentConversationCopyError } from '../../../../../native-chat/conversation-adoption/agent-conversation-copy-error'
+import {
+  AgentConversationCopyError,
+  AgentConversationCopyStartError
+} from '../../../../../native-chat/conversation-adoption/agent-conversation-copy-error'
 import { wslOfflineOf } from '../../../../../native-chat/agent-session-wire/startup/structured-agent-session-failure-text'
 import { tuiAgentDisplayName } from '../../../../../../shared/agent-launch/catalog/tui-agent-display-names'
 import { wslBridgeOfflineSentence } from '#shared/remote-runtime/wsl-hosts/wsl-distro-not-running-refusal'
@@ -59,6 +62,9 @@ export function rethrowWslOfflineCoded(error: unknown): never {
 const PRECOMMIT_REFUSAL_MESSAGE = 'Orca cannot open a structured agent chat for this workspace.'
 
 function precommitRefusal(error: unknown, agent?: string): AgentSessionWireRefusal {
+  if (error instanceof AgentConversationCopyStartError) {
+    return refuse('agent_session_operation_unknown', { reason: 'outcomeUnknown' }, error.message)
+  }
   // A refusal the host raised keeps its situation; a bare code names none.
   if (isAgentSessionRefusalError(error)) {
     const refusal = agentSessionRefusalFromReference(

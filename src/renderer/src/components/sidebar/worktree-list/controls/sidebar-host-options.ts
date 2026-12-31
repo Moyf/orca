@@ -35,8 +35,10 @@ import type {
 } from '../../../../../../shared/remote-runtime/host-status/runtime-host-status'
 import type { WslHostStatus } from '../../../../../../shared/remote-runtime/wsl-hosts/wsl-host-types'
 import { translate } from '@/i18n/i18n'
+import { getHostSidebarAppearance } from '#shared/execution-host/appearance/host-sidebar-appearance'
 import type { Translate } from '@/i18n/use-translate'
 import { sshConnectFailureText } from '@/ssh/ssh-host-server-status-copy'
+import type { HostMarkAppearance } from '#shared/execution-host/appearance/host-mark-appearance'
 import {
   getWslHostRowDetail,
   getWslHostRowHealth,
@@ -48,7 +50,10 @@ import {
 
 export type SidebarHostOption = {
   id: ExecutionHostId
+  /** Sidebar tile for this host; absent for the local host. */
+  mark?: HostMarkAppearance
   label: string
+  sidebarAppearance?: ReturnType<typeof getHostSidebarAppearance>
   isDefaultLocalLabel?: boolean
   detail: string
   kind: 'local' | 'ssh' | 'runtime'
@@ -84,7 +89,10 @@ export function buildSidebarHostOptions(
     repos: readonly Pick<Repo, 'connectionId' | 'executionHostId'>[]
     sshTargetLabels: ReadonlyMap<string, string>
     sshConnectionStates?: ReadonlyMap<string, SshConnectionState>
-    settings: Pick<GlobalSettings, 'activeRuntimeEnvironmentId'> | null | undefined
+    settings:
+      | Pick<GlobalSettings, 'activeRuntimeEnvironmentId' | 'hostSettingOverrides'>
+      | null
+      | undefined
     // Reuse live server status for compatibility and health without re-probing.
     runtimeStatusByEnvironmentId?: ReadonlyMap<string, RuntimeEnvironmentStatus>
     runtimeEnvironments?: readonly Pick<
@@ -93,6 +101,7 @@ export function buildSidebarHostOptions(
     >[]
     // Apply display-label overrides consistently across sidebar host controls.
     hostLabelOverrides?: ReadonlyMap<ExecutionHostId, string>
+    hostMarkAppearances?: ReadonlyMap<ExecutionHostId, HostMarkAppearance>
     wslHostStatuses?: Readonly<Record<string, WslHostStatus>>
     /** False keeps WSL hosts' rows but marks them turned off. */
     wslHostsEnabled?: boolean
@@ -133,59 +142,67 @@ export function buildSidebarHostOptions(
     runtimeStatusByEnvironmentId: args.runtimeStatusByEnvironmentId,
     hostLabelOverrides: args.hostLabelOverrides,
     ephemeralVmHosts: args.ephemeralVmHosts
-  }).map((host) => {
-    if (host.kind === 'local') {
+  })
+    .map((host): SidebarHostOption => {
+      const sidebarAppearance = getHostSidebarAppearance(args.settings, host.id)
+      if (host.kind === 'local') {
+        return {
+          ...host,
+          sidebarAppearance,
+          isDefaultLocalLabel: host.isDefaultLocalLabel,
+          presence: 'local'
+        }
+      }
+      if (host.kind === 'ssh') {
+        const targetId = decodeURIComponent(host.id.slice('ssh:'.length))
+        const state = args.sshConnectionStates?.get(targetId)
+        return {
+          ...host,
+          sidebarAppearance,
+          ...(host.health === 'error' && state
+            ? { failureReason: sshConnectFailureText(state, state.error?.trim() || host.detail, t) }
+            : {}),
+          presence: configuredSshTargetIds.has(targetId)
+            ? 'configured'
+            : projectSshTargetIds.has(targetId)
+              ? 'project'
+              : 'active'
+        }
+      }
+      const wsl = wslDistroByHostId.get(host.id)
+      const status = wsl
+        ? wslHostStatusForDisplay(
+            args.wslHostStatuses?.[wsl.environmentId],
+            isUnansweredRuntimeHostEntry(args.runtimeStatusByEnvironmentId?.get(wsl.environmentId))
+          )
+        : undefined
       return {
         ...host,
-        isDefaultLocalLabel: host.isDefaultLocalLabel,
-        presence: 'local'
-      }
-    }
-    if (host.kind === 'ssh') {
-      const targetId = decodeURIComponent(host.id.slice('ssh:'.length))
-      const state = args.sshConnectionStates?.get(targetId)
-      // Disconnected hosts remain listed when configured or still referenced by projects.
-      return {
-        ...host,
-        ...(host.health === 'error' && state
-          ? { failureReason: sshConnectFailureText(state, state.error?.trim() || host.detail, t) }
-          : {}),
-        presence: configuredSshTargetIds.has(targetId)
-          ? 'configured'
-          : projectSshTargetIds.has(targetId)
-            ? 'project'
-            : 'active'
-      }
-    }
-    const wsl = wslDistroByHostId.get(host.id)
-    const status = wsl
-      ? wslHostStatusForDisplay(
-          args.wslHostStatuses?.[wsl.environmentId],
-          isUnansweredRuntimeHostEntry(args.runtimeStatusByEnvironmentId?.get(wsl.environmentId))
-        )
-      : undefined
-    return {
-      ...host,
-      ...(wsl && args.wslHostServerFilesMissing === true
-        ? {
-            wslDistro: wsl.distro,
-            wslUnavailable: 'server-files-missing' as const,
-            detail: getWslHostRowServerFilesMissingDetail(t),
-            health: 'disconnected' as const
-          }
-        : wsl && args.wslHostsEnabled === false
+        sidebarAppearance,
+        ...(wsl && args.wslHostServerFilesMissing === true
           ? {
               wslDistro: wsl.distro,
-              wslUnavailable: 'turned-off' as const,
-              detail: getWslHostRowTurnedOffDetail(t),
+              wslUnavailable: 'server-files-missing' as const,
+              detail: getWslHostRowServerFilesMissingDetail(t),
               health: 'disconnected' as const
             }
-          : wsl
-            ? wslHostRowFields(wsl.distro, host.health, status, t)
-            : {}),
-      presence: host.id === activeRuntimeHostId ? 'active' : 'project'
-    }
-  })
+          : wsl && args.wslHostsEnabled === false
+            ? {
+                wslDistro: wsl.distro,
+                wslUnavailable: 'turned-off' as const,
+                detail: getWslHostRowTurnedOffDetail(t),
+                health: 'disconnected' as const
+              }
+            : wsl
+              ? wslHostRowFields(wsl.distro, host.health, status, t)
+              : {}),
+        presence: host.id === activeRuntimeHostId ? 'active' : 'project'
+      }
+    })
+    .map((host): SidebarHostOption => {
+      const mark = args.hostMarkAppearances?.get(host.id)
+      return mark ? { ...host, mark } : host
+    })
 }
 
 function wslHostRowFields(

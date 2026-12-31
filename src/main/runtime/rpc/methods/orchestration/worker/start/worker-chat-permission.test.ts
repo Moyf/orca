@@ -27,6 +27,15 @@ import { createWorkerReleaseFixture, isStartReceipt } from '../release/worker-re
 import { startWorker } from '../worker-start-method'
 import { workerChatPermissionMode, type CoordinatorChatPermission } from './worker-chat-permission'
 
+it('never widens a read-only chat to a worker without read-only support', () => {
+  expect(() =>
+    workerChatPermissionMode({ agent: 'codex', mode: 'read-only' }, 'claude', {
+      agentPermissionDefault: 'ask',
+      agentPermissionOverrides: { claude: 'ask' }
+    })
+  ).toThrow('This worker does not support Read only.')
+})
+
 const SESSION = testOrcaSessionId('4a1f6c2e-8b3d-4e7a-9c15-0d2b6e8f1a37')
 const ADDRESS = formatOrcaSessionAddress(SESSION)
 const WORKSPACE = 'repo::worktree'
@@ -47,7 +56,8 @@ type Case = {
   requiresAcquisition?: boolean
   global: 'ask' | 'full-access'
   expected: AgentChatPermissionChoice | undefined
-  coordinator?: 'claude' | 'unsupported'
+  coordinator?: 'claude' | 'codex' | 'unsupported'
+  readOnlyBlockedStart?: { on: string } | { terminal: string }
   worker?: 'claude' | 'codex' | 'pi'
   caller?: 'terminal' | 'missing-record' | 'peer' | 'peer-lineage' | 'peer-retry' | 'peer-follow-up'
   switchAfterStart?: boolean
@@ -65,6 +75,33 @@ it.each<Case>([
     expected: mode,
     actsFor: mode === 'ask' ? [TEAMMATE] : [{ kind: 'owner' }],
     selection: { model: 'gpt-6.2-sol', effort: 'medium' }
+  })),
+  {
+    name: 'pending Read only under global Full access',
+    coordinator: 'codex',
+    saved: 'read-only',
+    running: 'ask',
+    worker: 'codex',
+    global: 'full-access',
+    expected: 'read-only'
+  },
+  {
+    name: 'running Read only while a permission change is pending',
+    coordinator: 'codex',
+    saved: 'ask',
+    running: 'read-only',
+    worker: 'codex',
+    global: 'full-access',
+    expected: 'read-only'
+  },
+  ...([{ on: 'test-remote' }, { terminal: 'term_existing' }] as const).map((route): Case => ({
+    name: `terminal-only route${JSON.stringify(route)}`,
+    readOnlyBlockedStart: route,
+    saved: 'read-only',
+    coordinator: 'codex',
+    worker: 'codex',
+    global: 'full-access',
+    expected: undefined
   })),
   { name: 'Full access', saved: 'full-access', global: 'ask', expected: 'full-access' },
   { name: 'Ask under global Full access', saved: 'ask', global: 'full-access', expected: 'ask' },
@@ -384,11 +421,27 @@ it.each<Case>([
   const placed = peer ? { worktree: `id:${WORKSPACE}` } : {}
   try {
     const started = startWorker(
-      { from, spec: 'Do work', agent, ...scenario.selection, ...claimed, ...placed },
+      {
+        from,
+        spec: 'Do work',
+        agent,
+        ...scenario.selection,
+        ...claimed,
+        ...placed,
+        ...scenario.readOnlyBlockedStart
+      },
       ctx
     )
     if (scenario.switchAfterStart) {
       record.permissionMode = 'ask'
+    }
+    if (scenario.readOnlyBlockedStart) {
+      await expect(started).rejects.toMatchObject({
+        code: 'permission_denied',
+        data: { effectsApplied: false }
+      })
+      expect(create).not.toHaveBeenCalled()
+      return
     }
     const receipt = await started
     expect(receipt).toMatchObject({ mode: { mode: 'structured' } })
@@ -436,7 +489,11 @@ it.each<Case>([
       expect(create.mock.lastCall?.[1].options).toMatchObject(scenario.selection)
     }
     if (agent === 'codex' && scenario.expected && scenario.expected !== 'own') {
-      expect(codexStructuredPermissionPolicy(scenario.expected).sandbox).toBe(
+      const policy = codexStructuredPermissionPolicy(scenario.expected)
+      if (scenario.expected === 'read-only') {
+        expect(policy.approvalPolicy).toBe('never')
+      }
+      expect(policy.sandbox).toBe(
         scenario.expected === 'full-access' ? 'danger-full-access' : 'read-only'
       )
     }

@@ -52,6 +52,8 @@ export type RuntimeTaskSettings = {
   defaultTaskSource?: TaskProvider
   defaultTaskViewPreset?: GitHubPreset | 'all'
   visibleTaskProviders?: TaskProvider[]
+  jiraIntegrationVisible?: boolean
+  linearIntegrationVisible?: boolean
   defaultRepoSelection?: string[] | null
   defaultLinearTeamSelection?: string[] | null
   githubProjects?: GitHubProjectSettings
@@ -63,7 +65,7 @@ export type LinearWorkspace = {
   displayName?: string
 }
 
-export type GitHubIssueType = {
+type GitHubIssueType = {
   id: string
   name: string
   color: string | null
@@ -103,7 +105,7 @@ export type GitHubProjectSort = {
   field: GitHubProjectField
 }
 
-export type GitHubProjectFieldValue =
+type GitHubProjectFieldValue =
   | { kind: 'single-select'; fieldId: string; optionId: string; name: string; color: string }
   | {
       kind: 'iteration'
@@ -118,13 +120,6 @@ export type GitHubProjectFieldValue =
   | { kind: 'date'; fieldId: string; date: string }
   | { kind: 'labels'; fieldId: string; labels: Array<{ name: string; color: string }> }
   | { kind: 'users'; fieldId: string; users: Array<{ login: string; name: string | null }> }
-
-export type GitHubProjectFieldMutationValue =
-  | { kind: 'text'; text: string }
-  | { kind: 'number'; number: number }
-  | { kind: 'date'; date: string }
-  | { kind: 'single-select'; optionId: string }
-  | { kind: 'iteration'; iterationId: string }
 
 export type GitHubProjectRow = {
   id: string

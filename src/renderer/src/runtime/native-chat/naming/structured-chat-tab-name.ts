@@ -37,7 +37,11 @@ export function resolveStructuredChatTabName(
         conversationName,
         '',
         note?.conversationNameSource
-      ) || null
+      ) || null,
+    ...(target &&
+    getStructuredAgentSessionStatusFeed(target).getNamingSnapshot().get(tab.entityId)?.sideChat
+      ? { sideChat: true as const }
+      : {})
   }
 }
 
@@ -45,6 +49,7 @@ export type StructuredChatTabName = Readonly<{
   owner: ExecutionHostId | null
   sessionId: string
   savedName: string | null
+  sideChat?: true
 }>
 export type StructuredChatTabNames = ReadonlyMap<Tab, StructuredChatTabName>
 

@@ -41,6 +41,8 @@ export type UseProjectGroupHeaderDragArgs = RootProjectHeaderDrag & {
   getScrollContainer: () => HTMLElement | null
   /** Drag a floating copy of the row, as workspace rows do, rather than lifting it in place. */
   floatingPreview?: boolean
+  /** Cross-folder drops need a source even when it is the only row in its bucket. */
+  allowSingleItemDrag?: boolean
   getLiftedRow?: () => SidebarDragPreview | undefined
   /** Truthy when it took the drop; the drop while another window is still taking it. */
   onWindowDrop?: (event: globalThis.PointerEvent, groupId: string) => boolean | WindowDrop
@@ -96,5 +98,10 @@ export function isProjectGroupHeaderActionTarget(
   if (!(target instanceof Element) || target === currentTarget) {
     return false
   }
-  return currentTarget.contains(target) && target.closest(REPO_HEADER_ACTION_SELECTOR) !== null
+  const action = target.closest(REPO_HEADER_ACTION_SELECTOR)
+  return (
+    currentTarget.contains(target) &&
+    action !== null &&
+    !action.matches('button[data-project-group-header-drag-button]')
+  )
 }

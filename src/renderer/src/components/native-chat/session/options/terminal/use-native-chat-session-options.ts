@@ -52,6 +52,7 @@ export function useNativeChatSessionOptions(args: {
 }): {
   surface: NativeChatPtySessionOptionsSurface | null
   snapshot: SessionOptionDescriptor[]
+  hostKey: string | null
 } {
   const { agent, terminalTabId, targetPtyId, dispatchCommand, onAgentPicker, paneKey } = args
   const { reportedModel, reportingSessionId, reportedEffort, canSwitchOmpModel } =
@@ -197,5 +198,5 @@ export function useNativeChatSessionOptions(args: {
     surface?.getSnapshot ?? getEmptySnapshot,
     surface?.getSnapshot ?? getEmptySnapshot
   )
-  return { surface, snapshot }
+  return { surface, snapshot, hostKey: discoveryContext?.hostKey ?? null }
 }

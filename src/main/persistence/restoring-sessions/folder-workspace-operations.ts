@@ -141,6 +141,7 @@ export class FolderWorkspacePersistenceOperations {
         | 'sortOrder'
         | 'manualOrder'
         | 'workspaceStatus'
+        | 'labelIds'
         | 'createdWithAgent'
         | 'pendingFirstAgentMessageRename'
         | 'firstAgentMessageRenameError'
@@ -222,6 +223,7 @@ export class FolderWorkspacePersistenceOperations {
       'isUnread',
       'isPinned',
       'workspaceStatus',
+      'labelIds',
       'createdWithAgent',
       'pendingFirstAgentMessageRename',
       'firstAgentMessageRenameError',
@@ -234,12 +236,10 @@ export class FolderWorkspacePersistenceOperations {
     if (updates.sortOrder !== undefined && Number.isFinite(updates.sortOrder)) {
       workspace.sortOrder = updates.sortOrder
     }
-    if (updates.manualOrder !== undefined) {
-      if (Number.isFinite(updates.manualOrder)) {
-        workspace.manualOrder = updates.manualOrder
-      } else {
-        delete workspace.manualOrder
-      }
+    if (Number.isFinite(updates.manualOrder)) {
+      workspace.manualOrder = updates.manualOrder
+    } else if ('manualOrder' in updates) {
+      delete workspace.manualOrder
     }
     if (updates.lastActivityAt !== undefined && Number.isFinite(updates.lastActivityAt)) {
       workspace.lastActivityAt = updates.lastActivityAt
@@ -269,9 +269,7 @@ export class FolderWorkspacePersistenceOperations {
   removeFolderWorkspace(id: string): boolean {
     const existing = this.state.folderWorkspaces?.find((workspace) => workspace.id === id)
     const before = this.state.folderWorkspaces?.length ?? 0
-    this.state.folderWorkspaces = (this.state.folderWorkspaces ?? []).filter(
-      (workspace) => workspace.id !== id
-    )
+    this.state.folderWorkspaces = (this.state.folderWorkspaces ?? []).filter((w) => w.id !== id)
     if ((this.state.folderWorkspaces?.length ?? 0) === before) {
       return false
     }

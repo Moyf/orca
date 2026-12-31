@@ -8,6 +8,7 @@ export type AgentSessionCapabilities = {
    *  latest one (`tip`), or a fresh agent session Orca hands the history through any finished turn (`portable`). */
   fork?: 'checkpoint' | 'tip' | 'portable'
   /** With `tip`: Orca forks the replies the agent's own copy can't reach, as `portable` does. */
+  currentFork?: true
   portableFork?: true
   /** Compact the conversation's context on request: offers the `/compact` command. */
   compact: boolean

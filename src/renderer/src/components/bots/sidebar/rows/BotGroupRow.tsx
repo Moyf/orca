@@ -1,3 +1,5 @@
+import { saveFolders } from '../../folders/bot-folder-storage'
+import { toggleGroup } from '../../bot-folder-groups'
 import { botSidebarEntryKey } from '../../hosts/bot-sidebar-entry-keys'
 import React, { useMemo, useState } from 'react'
 import { useBotHostDown } from '@/lib/bot-host-views'
@@ -13,7 +15,8 @@ import type { AppState } from '@/store/types'
 import { useIntlLocale, useTranslate } from '@/i18n/use-translate'
 import { openBotGroup, selectActiveBotGroupRoomId } from '@/lib/bot-group-catalog'
 import type { Bot } from '../../../../../../shared/bot-types'
-import type { BotGroup } from '../../../../../../shared/bots/groups/bot-group'
+import type { BotGroup } from '#shared/bots/groups/bot-group'
+import { useGroupItemCount } from './use-group-item-count'
 import type { FolderWorkspace } from '../../../../../../shared/folder-workspaces/folder-workspace-types'
 import { folderWorkspaceKey } from '../../../../../../shared/workspace/identity/workspace-scope'
 import { BotAvatar } from '../../avatars/BotAvatar'
@@ -49,6 +52,8 @@ const NO_ASKS: BotAskPanes = new Map()
 /** A group in the Bots section: its members' faces, then the room's newest post. */
 export function BotGroupRow({
   group,
+  nestedFolded,
+  hierarchyMenu,
   home,
   members,
   isActive,
@@ -61,6 +66,8 @@ export function BotGroupRow({
   selection
 }: {
   group: BotGroup
+  nestedFolded?: boolean
+  hierarchyMenu?: React.ReactNode
   home: FolderWorkspace
   /** Its members' bots, as loaded. */
   members: readonly Bot[]
@@ -100,6 +107,7 @@ export function BotGroupRow({
     [group, home]
   )
   const { count: asks } = useFolderAttention(entry, NO_ASKS)
+  const needsYou = asks + useGroupItemCount(group, members, now)
   const line: BotRowLine = {
     kind: 'activity',
     place: null,
@@ -112,6 +120,17 @@ export function BotGroupRow({
         <BotGroupFaces faces={botGroupFaces(members, botRefKey)} className="size-8" slot={32} />
       }
       name={group.name}
+      fold={
+        nestedFolded === undefined
+          ? null
+          : {
+              open: !nestedFolded,
+              name: group.name,
+              onToggle: () => {
+                void saveFolders((layout) => toggleGroup(layout, botSidebarEntryKey(group)))
+              }
+            }
+      }
       windowBadge={
         windowMarkerKey ? <WindowMarkerBadge windowKey={windowMarkerKey} variant="icon" /> : null
       }
@@ -147,8 +166,8 @@ export function BotGroupRow({
           throw new Error(botErrorMessage(error))
         }
       }}
-      age={offline || windowMarkerKey || asks ? null : botRowLineAge(line, now, intlLocale)}
-      needsYou={asks ? <BotNeedsYouBadge count={asks} /> : null}
+      age={offline || windowMarkerKey || needsYou ? null : botRowLineAge(line, now, intlLocale)}
+      needsYou={needsYou ? <BotNeedsYouBadge count={needsYou} /> : null}
       line={
         windowMarkerKey ? null : (
           <BotRowLineView line={line} unread={home.isUnread} now={now} down={down} />
@@ -170,10 +189,13 @@ export function BotGroupRow({
         />
       }
       menuItems={
-        <ContextMenuItem onSelect={onManageMembers}>
-          <Users className="size-3.5" />
-          {t('bots.groups.manageMembersMenu', 'Manage members…')}
-        </ContextMenuItem>
+        <>
+          {hierarchyMenu}
+          <ContextMenuItem onSelect={onManageMembers}>
+            <Users className="size-3.5" />
+            {t('bots.groups.manageMembersMenu', 'Manage members…')}
+          </ContextMenuItem>
+        </>
       }
       menuFooter={
         <>

@@ -33,21 +33,22 @@ function idleMeta(): WorktreeMeta {
 
 describe('removeStillStaleWorktreeMeta', () => {
   it('drops the metadata and identity aliases of every removed row', () => {
+    const workspace = join(tmpdir(), 'workspace')
     const repo: Repo = {
       id: 'r1',
-      path: '/workspace/repo',
+      path: join(workspace, 'repo'),
       displayName: 'repo',
       badgeColor: '#000',
       addedAt: 0
     }
-    const state = getDefaultPersistedState('/home/test')
+    const state = getDefaultPersistedState(join(tmpdir(), 'home', 'test'))
     state.repos = [repo]
     state.worktreeIdentityAliases = {}
     state.worktreeMetaByIdentity = {}
-    const keptKey = 'r1::/workspace/kept'
+    const keptKey = `r1::${join(workspace, 'kept')}`
     const rows = [
-      { key: 'r1::/workspace/gone-a', id: 'id-a' },
-      { key: 'r1::/workspace/gone-b', id: 'id-b' },
+      { key: `r1::${join(workspace, 'gone-a')}`, id: 'id-a' },
+      { key: `r1::${join(workspace, 'gone-b')}`, id: 'id-b' },
       { key: keptKey, id: 'id-kept' }
     ]
     const deleted: StaleWorktreeMetaCandidate[] = []
@@ -62,8 +63,8 @@ describe('removeStillStaleWorktreeMeta', () => {
     }
 
     expect(removeStillStaleWorktreeMeta(state, deleted, NOW)).toEqual([
-      'r1::/workspace/gone-a',
-      'r1::/workspace/gone-b'
+      `r1::${join(workspace, 'gone-a')}`,
+      `r1::${join(workspace, 'gone-b')}`
     ])
 
     expect(Object.keys(state.worktreeMeta)).toEqual([keptKey])

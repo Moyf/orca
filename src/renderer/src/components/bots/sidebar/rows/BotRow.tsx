@@ -15,6 +15,7 @@ import {
   homeOfPersonWorkspace,
   isPersonWorkspaceKey
 } from '../../../../../../shared/workspace/identity/person-workspace-key'
+import { useAppStoreKey } from '@/store/use-app-store-keys'
 import { useAppStore } from '@/store'
 import { toast } from 'sonner'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
@@ -28,6 +29,7 @@ import {
 } from '../../../../../../shared/bots/sidebar/bot-sidebar-workspaces'
 import { BotAvatar } from '../../avatars/BotAvatar'
 import { BotNeedsYouBadge } from '../../needs-you/BotNeedsYouBadge'
+import { BotFolderNeedsYou } from '../../needs-you/BotFolderNeedsYou'
 import { BotActivityAge, BotRowLineView } from './BotRowActivityLine'
 import { BotRowMenuFooter, BotRowMenuItems } from './BotRowContextMenu'
 import { BotRowWindowMenuItems } from './BotRowWindowMenuItems'
@@ -71,6 +73,8 @@ type BotRowProps = {
   selection?: BotSidebarRowSelection
   /** Its live asks as the list counts them; left out, whether its own status asks. */
   asks?: number
+  /** Opens its next pending decision from its Needs you badge; left out, the badge only counts. */
+  onReview?: (bot: Bot) => void
 }
 
 const NO_LIVE_WORKSPACES: BotWorkspaceLiveCounts = { permission: 0, working: 0 }
@@ -87,7 +91,8 @@ export function BotRow({
   beginRename = false,
   onBeginRenameConsumed,
   selection,
-  asks
+  asks,
+  onReview
 }: BotRowProps): React.JSX.Element {
   const isMarker = Boolean(windowMarkerKey)
   const t = useTranslate()
@@ -106,10 +111,11 @@ export function BotRow({
     now
   } = details
   const isUnread = home.isUnread && !offline
+  const compact = useAppStoreKey('botSidebarView', (view) => view.compactRows === true)
   const upNextNew = useBotUpNextUnseen(isMarker ? null : bot)
   const needsYou = offline ? 0 : details.attentionCount
   const age =
-    !isMarker && !offline && line?.kind === 'activity' && line.at !== null ? (
+    !isMarker && !compact && !offline && line?.kind === 'activity' && line.at !== null ? (
       <BotActivityAge at={line.at} />
     ) : null
   const shareLine = useBotShareLine(bot)
@@ -140,7 +146,13 @@ export function BotRow({
     <>
       <BotSidebarRow
         entryKey={purposeKey}
-        avatar={<BotAvatar bot={bot} className="size-8 rounded-md text-sm" />}
+        compact={compact}
+        avatar={
+          <BotAvatar
+            bot={bot}
+            className={compact ? 'size-5 rounded text-xs' : 'size-8 rounded-md text-sm'}
+          />
+        }
         name={bot.name}
         nameMark={shareLine ? <BotShareMark line={shareLine} /> : null}
         windowBadge={
@@ -174,16 +186,39 @@ export function BotRow({
           }
         }}
         age={needsYou ? null : age}
-        needsYou={needsYou ? <BotNeedsYouBadge count={needsYou} /> : null}
+        needsYou={
+          needsYou ? (
+            onReview ? (
+              <BotFolderNeedsYou
+                name={bot.name}
+                count={needsYou}
+                tooltip={false}
+                onPress={() => onReview(bot)}
+              />
+            ) : (
+              <BotNeedsYouBadge count={needsYou} />
+            )
+          ) : null
+        }
         line={
-          isMarker ? null : line || description || fold || upNextNew > 0 || hostPill || offline ? (
+          isMarker ? null : (
+              compact
+                ? upNextNew > 0 && !offline
+                : line || description || fold || upNextNew > 0 || hostPill || offline
+            ) ? (
             <BotRowLineView
-              line={line?.kind === 'needYouElsewhere' && line.count <= needsYou ? quietLine : line}
-              fallback={description}
+              line={
+                compact
+                  ? null
+                  : line?.kind === 'needYouElsewhere' && line.count <= needsYou
+                    ? quietLine
+                    : line
+              }
+              fallback={compact ? null : description}
               unread={isUnread}
               now={now}
               down={down}
-              leading={hostPill}
+              leading={compact ? null : hostPill}
             />
           ) : null
         }

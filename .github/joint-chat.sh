@@ -68,6 +68,9 @@ export function MenuFixture({ floatingTab, blankUrl }: { floatingTab?: boolean; 
 BROWSER
 node config/scripts/electron-installation/platform-layout/install-electron-package-binary.mjs
 cat > src/renderer/src/components/native-chat/pane/actions/Chat295.fixture.tsx <<'ORCAEOF'
+import {getWindowOwnershipSnapshot,setWindowOwnershipSnapshot} from '@/lib/workspace/ownership/window-ownership-client'
+import {isFloatingTerminalOwnedByThisWindow} from '@/lib/workspace/ownership/window-ownership-index'
+import {workspaceIdentityOf} from '#shared/window-ownership/window-claims'
 import {MenuFixture} from '@/components/tab-bar/browser-tabs/JointBrowser'
 import {drawTabsFromMain} from '@/store/slices/tabs/tabs-drawn-from-main.test-fixture'
 import {layoutApplyTestTransport as transport,runtimeLayoutClientWithTestFrames} from '@/runtime/workspace-layout/testing/layout-apply-test-transport.test-fixture'
@@ -130,6 +133,11 @@ export const sample=defineFixture({
      unifiedTabsByWorktree:{[id]:[tab],[floating]:[]},groupsByWorktree:{[id]:[group]},activeGroupIdByWorktree:{[id]:'g'}})
    registerHttpLinkStoreAccessor(get)
    window.probe=()=>({received,session:get().unifiedTabsByWorktree[id]?.map(t=>t.entityId),activeUrls:get().browserPagesByWorkspace[get().activeBrowserTabIdByWorktree[floating]]?.map(p=>p.url),reveals:window.reveals,commands:transport.sent.map(c=>[c.type,c.workspace]),active:get().activeBrowserTabIdByWorktree[floating],source:get().unifiedTabsByWorktree[id]?.map(t=>t.id),tabs:get().browserTabsByWorktree[floating]?.map(t=>[t.worktreeId,t.url,t.executionHostId]),pages:Object.values(get().browserPagesByWorkspace).flat().map(p=>p.url),floating})
+   const prior=getWindowOwnershipSnapshot()
+   window.setElsewhere=away=>{
+     setWindowOwnershipSnapshot(away?{...prior,ownerByWorkspace:{...prior.ownerByWorkspace,[workspaceIdentityOf('local',floating)]:'synthetic-other-window'}}:prior)
+     return isFloatingTerminalOwnedByThisWindow()
+   }
    window.enable=()=>useAppStore.setState({settings:{...get().settings,floatingTerminalEnabled:true}})
    window.disable=()=>useAppStore.setState({settings:{...get().settings,floatingTerminalEnabled:false}})
  },
@@ -387,6 +395,21 @@ try {
  assert.deepEqual(after.activeUrls,['https://example.org/browser?joint=1#page'])
  assert.ok(after.pages.includes('https://example.org/chat?q=1#part'))
  assert.equal(after.reveals,2)
+ assert.equal(after.tabs.length,2)
+ assert.equal(await page.evaluate(()=>window.setElsewhere(true)),false)
+ await item.waitFor({state:'hidden',timeout:5000})
+ for(const openMenu of [right,()=>page.getByRole('button',{name:'Browser tab',exact:true}).click({button:'right',timeout:8000})]){
+   await openMenu()
+   await page.getByRole('menuitem').first().waitFor({timeout:5000})
+   assert.equal(await item.count(),0)
+   await page.keyboard.press('Escape')
+   await page.getByRole('menuitem').first().waitFor({state:'hidden',timeout:5000})
+ }
+ await page.evaluate(()=>window.frames295.settle())
+ const blocked=await page.evaluate(()=>window.probe())
+ for(const k of ['tabs','source','session','activeUrls','pages','reveals','commands'])assert.deepEqual(blocked[k],after[k])
+ assert.equal(await page.evaluate(()=>window.setElsewhere(false)),true)
+ mark('ownership-refusal')
  mark('browser-behavior-passed')
  assert.deepEqual(shotErrors,[])
  mark('browser-assertions')

@@ -41,6 +41,10 @@ export type MobileBotAvatarSource =
 /** What a bot's row draws over its home folder's row. */
 export type MobileBotRowFacts = {
   botId: string
+  /** Its folder path in a flat search list, e.g. "Work / Mobile". */
+  folderPath?: string
+  /** Its chats were read: only its live and unread ones list under it, so it has no fold of its own. */
+  listsChats?: true
   avatar: MobileBotAvatarSource
   /** Rolled up with its workspaces, for the bot's own screen. */
   status: BotRowStatus
@@ -72,8 +76,42 @@ export type MobileBotGroupRowFacts = {
   group: BotGroup
   members: readonly { id: string; name: string; avatar: MobileBotAvatarSource }[]
   dot: ReturnType<typeof botGroupStatusOf>
+  /** The paired host whose device-local room fold this row toggles. */
+  hostKey?: string
+  /** The host-qualified room key, prefixed for its fold store. */
+  foldKey?: string
+  /** Present when the room has nested rooms or bots; undefined leaves no chevron. */
+  expanded?: boolean
   /** A server's room: the computer it runs on, and that computer's word while it is down. */
   host?: { id: ExecutionHostId; label: string; word?: string }
+}
+
+/** A named Bot folder's row, drawn over its first visible descendant's row. */
+export type MobileBotFolderRowFacts = {
+  folderId: string
+  name: string
+  /** The paired host whose device-local folder fold this row toggles. */
+  hostKey: string
+  /** The folder key, prefixed for its fold store. */
+  foldKey: string
+  expanded: boolean
+  hasChildren: boolean
+  /** Bots anywhere below this folder, counted once each. */
+  memberCount: number
+  /** What waits on the owner below this folder: items, asks and permission workers. */
+  attentionCount: number
+  /** Bots below this folder that are working or monitoring now. */
+  workingCount: number
+  /** Bots below this folder with unread messages. */
+  unreadCount: number
+}
+
+/** A second room membership for a bot whose full row lives elsewhere in the tree. */
+export type MobileBotMemberRowFacts = {
+  botId: string
+  name: string
+  avatar: MobileBotAvatarSource
+  chatSessionId: string | null
 }
 
 /** What a bot's chat row draws: the shared tree's chat, and where its fold is kept. */

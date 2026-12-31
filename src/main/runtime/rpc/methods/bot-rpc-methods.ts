@@ -1,5 +1,6 @@
 import { BOT_IMESSAGE_SETUP } from './bots/connectors/bots-imessage'
 import { BOT_GROUP_METHODS } from './bots/groups/bot-groups'
+import { BOT_SIDEBAR_FOLDER_METHODS } from './bots-sidebar-folders'
 import { BOT_METHODS } from './bots'
 import { BOT_TAKE_OVER_METHOD } from './bots/work/take-over'
 import { BOT_RUN_SEND_AGAIN_METHOD } from './bots/work/run-send-again'
@@ -8,7 +9,9 @@ import { BOT_SLACK_METHODS } from './bots/connectors/bots-slack'
 import { BOT_LINEAR_METHODS } from './bots/connectors/bots-linear'
 import { BOT_GITHUB_METHODS } from './bots/connectors/bots-github'
 import { BOT_DISCORD_METHODS } from './bots/connectors/bots-discord'
+import { BOT_RESULT_PLACES_METHOD } from './bots/connectors/bots-result-places'
 import { BOT_TEAMS_METHODS } from './bots/connectors/bots-teams'
+import { BOT_PLUGIN_METHODS } from './bots/connectors/bots-plugin'
 import { BOT_TELEGRAM_METHODS } from './bots/connectors/bots-telegram'
 import { BOT_LARK_METHODS } from './bots/connectors/bots-lark'
 import { BOT_CONNECT_METHODS } from './bots/connectors/bots-connect'
@@ -45,6 +48,7 @@ import { WEBHOOK_METHODS } from './webhooks'
 
 export const BOT_RPC_METHODS = [
   ...BOT_METHODS,
+  ...BOT_SIDEBAR_FOLDER_METHODS,
   BOT_TAKE_OVER_METHOD,
   BOT_RUN_SEND_AGAIN_METHOD,
   ...BOT_GROUP_METHODS,
@@ -54,8 +58,10 @@ export const BOT_RPC_METHODS = [
   ...BOT_GITHUB_METHODS,
   ...BOT_DISCORD_METHODS,
   ...BOT_TEAMS_METHODS,
+  BOT_RESULT_PLACES_METHOD,
   BOT_IMESSAGE_SETUP,
   ...BOT_TELEGRAM_METHODS,
+  ...BOT_PLUGIN_METHODS,
   ...BOT_LARK_METHODS,
   ...BOT_CONNECT_METHODS,
   ...BOT_LOOK_AROUND_METHODS,

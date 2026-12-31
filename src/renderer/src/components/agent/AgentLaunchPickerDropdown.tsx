@@ -48,6 +48,7 @@ export type AgentLaunchPickerDropdownPick = (
 ) => void
 
 export type AgentLaunchPickerDropdownProps = {
+  presetScope?: string
   entries: AgentPickerEntry[]
   /** The agent the form holds now. */
   agent: Agent | null

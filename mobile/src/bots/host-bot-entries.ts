@@ -261,6 +261,7 @@ export function drawHostBotEntries(
       continue
     }
     drawn.push({
+      hostKey: `${hostId}/${entry.id}`,
       entry,
       items: [botRow, ...(listsUnder ? shownLines : [])],
       // Every listed workspace counts, nested ones too: Hide bot workspaces lists them under this bot alone.

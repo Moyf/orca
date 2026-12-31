@@ -1,3 +1,5 @@
+import { requestBotFolders } from '../../request-bot-folders'
+import { LOCAL_EXECUTION_HOST_ID } from '#shared/execution-host/execution-host'
 import {
   BotGroupCreate,
   BotGroupRead,
@@ -210,7 +212,14 @@ export const BOT_GROUP_METHODS = [
       assertBotGroupOwner(context)
       const groups = await botGroups(context.runtime)
       await groups.delete(params.groupId)
-      return { deleted: true }
+      const sidebarUpdated = await requestBotFolders({
+        kind: 'forget',
+        groupKey: `${LOCAL_EXECUTION_HOST_ID}/${params.groupId}`
+      }).then(
+        () => true,
+        () => false
+      )
+      return { deleted: true, sidebarUpdated }
     }
   })
 ]

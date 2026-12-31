@@ -1,3 +1,7 @@
+import { readBotGroups } from '@/lib/bot-group-catalog-snapshot'
+import { sidebarMemberships } from '../groups/bot-group-members-dialog-roster'
+import { foldedPath, forgetGroup, groupPath, placeGroup } from '../bot-folder-groups'
+import { importFolders } from '../import-af-bot-folders'
 import { committedTransaction, indexedDbConnection } from '@/app-shell/storage/indexeddb-connection'
 import { isWebClientLocation } from '@/app-shell/platform/web-client-location'
 import {
@@ -52,14 +56,14 @@ async function mirrorFolders(layout: FolderLayout): Promise<void> {
   if (!set) {
     return
   }
-  const botSidebarFolders = botFolderMirrorOf(layout)
-  const signature = JSON.stringify(botSidebarFolders)
+  const botSidebarFolderMirror = botFolderMirrorOf(layout)
+  const signature = JSON.stringify(botSidebarFolderMirror)
   if (signature === requested) {
     return
   }
   requested = signature
   try {
-    await set({ botSidebarFolders })
+    await set({ botSidebarFolderMirror })
   } catch {
     if (requested === signature) {
       requested = undefined
@@ -88,24 +92,25 @@ async function commitWithDatabaseLock(commit: () => boolean): Promise<boolean> {
   lockDatabase ??= indexedDbConnection(indexedDB, key, 1, (db) => db.createObjectStore('lock'))
   const transaction = (await lockDatabase()).transaction('lock', 'readwrite')
   const done = committedTransaction(transaction)
+  let failure: unknown
   let saved = false
   transaction.objectStore('lock').get(key).onsuccess = () => {
     try {
       saved = commit()
-    } catch {
+    } catch (error) {
+      failure = error
       transaction.abort()
     }
   }
-  await done
+  await done.catch((error) => {
+    throw failure ?? error
+  })
   return saved
 }
 
-export async function saveFolders(
+export async function transactFolders(
   edit: (layout: FolderLayout) => FolderLayout,
-  {
-    recoverOnCreate = false,
-    offerRetry = false
-  }: { recoverOnCreate?: boolean; offerRetry?: boolean } = {}
+  recoverOnCreate = false
 ): Promise<boolean> {
   const commit = (): boolean => {
     const raw = localStorage.getItem(key)
@@ -123,19 +128,41 @@ export async function saveFolders(
     if (next === before) {
       return false
     }
-    if (next.folders.length || next.loose.length) {
+    if (
+      next.migratedRoots ||
+      next.explicitRoot?.length ||
+      next.groupParents ||
+      next.migratedGroups ||
+      next.migratedAF ||
+      next.folders.length ||
+      next.loose.length
+    ) {
       localStorage.setItem(key, JSON.stringify(next))
     } else {
       localStorage.removeItem(key)
     }
     notifyBotFolders(raw)
+    try {
+      window.api?.ui?.notifyBotFoldersChanged?.()
+    } catch {
+      // A renderer closing after commit must not turn a saved mutation into a failed RPC.
+    }
     return true
   }
+  return navigator.locks
+    ? await navigator.locks.request(key, commit)
+    : await commitWithDatabaseLock(commit)
+}
+
+export async function saveFolders(
+  edit: (layout: FolderLayout) => FolderLayout,
+  options: boolean | { recoverOnCreate?: boolean; offerRetry?: boolean } = {}
+): Promise<boolean> {
+  const { recoverOnCreate, offerRetry } =
+    typeof options === 'boolean' ? { recoverOnCreate: options, offerRetry: false } : options
   for (;;) {
     try {
-      return navigator.locks
-        ? await navigator.locks.request(key, commit)
-        : await commitWithDatabaseLock(commit)
+      return await transactFolders(edit, recoverOnCreate)
     } catch {
       const message = translate(
         'bots.folders.saveFailed',
@@ -180,41 +207,96 @@ export function toggleBotFolder({ id, folded }: BotFolder): void {
   void saveFolders(edit).then((saved) => saved || mirror(read().layout))
 }
 
+function revealPath(layout: FolderLayout, entryId: string) {
+  const path = groupPath(layout, entryId)
+  if (
+    path.length > 1 ||
+    layout.explicitRoot?.includes(entryId) ||
+    layout.folders.some((folder) => folder.keys.includes(entryId))
+  ) {
+    return path
+  }
+  const group = sidebarMemberships(readBotGroups()).get(entryId)?.[0]
+  return group ? [entryId, ...groupPath(layout, group)] : path
+}
+
 export function unfoldBotFolder(entryId: string, current: () => boolean): boolean {
-  if (isSecondaryAppWindow()) {
-    const { collapsedGroups } = useAppStore.getState()
-    const folder = read().layout.folders.find(
-      ({ id, keys }) => keys.includes(entryId) && collapsedGroups.has(botFolderFoldKey(id))
-    )
-    if (folder) {
-      toggleBotFolder(folder)
-    }
-    return folder !== undefined
+  if (!current()) {
+    return false
   }
-  const direct = isBotPin(entryId)
-  const pinsFolded = readBotPins().folded
-  // Pinned opens for its own rows only: a pin, or a member of a pinned folder, open or not.
-  const opens = (f: BotFolder) => f.folded || (pinsFolded && isBotPin(`folder:${f.id}`))
-  const folders = direct ? [] : read().layout.folders
-  const original = folders.find((f) => opens(f) && f.keys.includes(entryId))
-  const listed = direct || isBotPin(`folder:${original?.id}`)
-  const opensPins = pinsFolded && listed && current()
-  if (opensPins) {
+  const before = read().layout
+  const original = revealPath(before, entryId)
+  const root = original.at(-1)!
+  const folder = before.folders.find((f) => f.keys.includes(root))
+  const parents = new Set(original.slice(1))
+  const ancestors = new Set<string>()
+  let ancestor = folder
+  while (ancestor && !ancestors.has(ancestor.id)) {
+    ancestors.add(ancestor.id)
+    const parentId: string | undefined = ancestor.parentId
+    ancestor = before.folders.find((f) => f.id === parentId)
+  }
+  const secondary = isSecondaryAppWindow()
+  const direct = !secondary && isBotPin(entryId)
+  const pinned = direct || [...ancestors].some((id) => isBotPin(`folder:${id}`))
+  let opened = false
+  if (!secondary && pinned && readBotPins().folded) {
     saveBotPins(() => ({ folded: false }))
+    opened = true
   }
-  const containsEntry = (f: BotFolder) => f.folded && f.keys.includes(entryId)
-  if (!original?.folded) {
-    return opensPins
+  if (direct) {
+    return opened
+  }
+  if (secondary) {
+    const { collapsedGroups } = useAppStore.getState()
+    for (const id of ancestors) {
+      const key = botFolderFoldKey(id)
+      if (collapsedGroups.has(key)) {
+        appStoreActions.toggleCollapsedGroup(key)
+        opened = true
+      }
+    }
+  }
+  if (
+    (secondary || !foldedPath(before, root).size) &&
+    !before.foldedGroups?.some((k) => parents.has(k))
+  ) {
+    return opened
   }
   void saveFolders((layout) => {
-    const folder = layout.folders.find(containsEntry)
-    if (!current() || !folder || folder.id !== original.id) {
+    const latest = revealPath(layout, entryId)
+    if (
+      !current() ||
+      latest.length !== original.length ||
+      latest.some((k, i) => k !== original[i]) ||
+      layout.folders.find((f) => f.keys.includes(root))?.id !== folder?.id
+    ) {
       return layout
     }
+    const path = secondary ? new Set<string>() : foldedPath(layout, root)
     return {
       ...layout,
-      folders: layout.folders.map((f) => (f === folder ? { ...f, folded: false } : f))
+      foldedGroups: layout.foldedGroups?.filter((k) => !parents.has(k)),
+      folders: layout.folders.map((f) => (path.has(f.id) ? { ...f, folded: false } : f))
     }
   })
   return true
+}
+
+export function migrateFolders(raw: unknown, collapsed: readonly string[]) {
+  return saveFolders((layout) => importFolders(layout, raw, collapsed))
+}
+
+export function forgetDeletedGroup(key: string) {
+  return saveFolders((layout) => forgetGroup(layout, key))
+}
+
+export async function moveBotGroupInSidebar(key: string, parent: string | null): Promise<void> {
+  const saved = await saveFolders((layout) => placeGroup(layout, key, parent))
+  if (!saved) {
+    throw new Error(translate('bots.folders.invalidGroupParent', 'Invalid parent group'))
+  }
+  if (parent) {
+    unfoldBotFolder(key, () => true)
+  }
 }

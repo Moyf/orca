@@ -14,6 +14,7 @@ import { WorkspaceVmLifecycleMenuItems } from '../sleep/WorkspaceVmLifecycleMenu
 import { useTranslate } from '@/i18n/use-translate'
 import type { WorktreeContextMenuModel } from './use-worktree-context-menu-model'
 import { WorktreeStatusMenuItems } from '../../workspace-status/presentation/WorktreeStatusMenuItems'
+import { WorktreeLabelMenuItems } from '../../workspace-labels/WorktreeLabelMenuItems'
 import { WorktreeWslHostStartMenuItem } from '../../workspace-card/host/WorktreeWslHostStartMenuItem'
 import { WorktreeContextMenuOverlays } from './WorktreeContextMenuOverlays'
 import { WorktreeNotificationMuteMenuItem } from './WorktreeNotificationMuteMenuItem'
@@ -67,6 +68,7 @@ export function WorktreeContextMenuPopup({
     contextDeletePending,
     contextMenuOpenedAtRef,
     contextWorkspaceStatus,
+    checkedLabelIds,
     deletingContext,
     deletingSubtree,
     developerMenuRevealed,
@@ -79,8 +81,10 @@ export function WorktreeContextMenuPopup({
     handleRename,
     handleSleepSubtree,
     handleSleepSubtreeWithVm,
+    handleNewWorkspaceLabel,
     handleTogglePin,
     handleToggleRead,
+    handleToggleWorkspaceLabel,
     showsUnread,
     hasAnyContextLineage,
     isDeleting,
@@ -95,6 +99,7 @@ export function WorktreeContextMenuPopup({
     suppressOpeningPointerEvent,
     threadDeleteCount,
     worktree,
+    workspaceLabels,
     workspaceStatuses
   } = model
   const t = useTranslate()
@@ -137,7 +142,6 @@ export function WorktreeContextMenuPopup({
           agentRow={agentRow}
           worktreeId={worktree.id}
           openedFromKeyboard={openedFromKeyboard}
-          onClose={() => onMenuOpenChange(false)}
           className={cn('min-w-52', contentClassName)}
           sideOffset={0}
           align="start"
@@ -227,13 +231,22 @@ export function WorktreeContextMenuPopup({
                 </>
               )}
               {isThreadHome ? null : (
-                <WorktreeStatusMenuItems
-                  contextWorkspaceStatus={contextWorkspaceStatus}
-                  deletingContext={deletingContext}
-                  isMultiContext={isMultiContext}
-                  onAssignWorkspaceStatus={handleAssignWorkspaceStatus}
-                  workspaceStatuses={workspaceStatuses}
-                />
+                <>
+                  <WorktreeLabelMenuItems
+                    labels={workspaceLabels}
+                    checkedLabelIds={checkedLabelIds}
+                    disabled={deletingContext}
+                    onToggle={handleToggleWorkspaceLabel}
+                    onNewLabel={handleNewWorkspaceLabel}
+                  />
+                  <WorktreeStatusMenuItems
+                    contextWorkspaceStatus={contextWorkspaceStatus}
+                    deletingContext={deletingContext}
+                    isMultiContext={isMultiContext}
+                    onAssignWorkspaceStatus={handleAssignWorkspaceStatus}
+                    workspaceStatuses={workspaceStatuses}
+                  />
+                </>
               )}
               {isMultiContext && (
                 <WorktreeBatchWindowMenuItems

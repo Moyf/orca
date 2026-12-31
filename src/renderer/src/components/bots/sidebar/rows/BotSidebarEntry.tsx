@@ -1,3 +1,4 @@
+import { shouldHideBotSidebarChats } from '#shared/bots/sidebar/bot-sidebar-view'
 import React, { useEffect, useMemo, useState } from 'react'
 import { ChevronDown, GitBranch } from 'lucide-react'
 import { Button } from '@/components/ui/button'
@@ -63,7 +64,8 @@ export const BotSidebarEntry = React.memo(function BotSidebarEntry({
   ignoreSleepingWorkers = false,
   onShortcutWorkersChange,
   selection,
-  asks
+  asks,
+  onReview
 }: {
   bot: Bot
   home: FolderWorkspace
@@ -80,6 +82,7 @@ export const BotSidebarEntry = React.memo(function BotSidebarEntry({
   onShortcutWorkersChange?: BotWindowEntryWorkersHandler
   selection?: BotSidebarRowSelection
   asks?: number
+  onReview?: (bot: Bot) => void
 }): React.JSX.Element {
   // A disconnected server's row keeps its place in a drag but can't start one: nothing can save it.
   const offline = useBotHostOffline(bot.hostId)
@@ -101,7 +104,9 @@ export const BotSidebarEntry = React.memo(function BotSidebarEntry({
     [statusWorkspaces]
   )
   const entryKey = botSidebarEntryKey(bot)
-  const listsUnderRow = !windowMarkerKey && botListsUnderRow({ folded, hostDown: offline })
+  const hideChats = useAppStoreKey('botSidebarView', shouldHideBotSidebarChats) && !alwaysExpanded
+  const listsUnderRow =
+    !hideChats && !windowMarkerKey && botListsUnderRow({ folded, hostDown: offline })
   useBotEntryShortcutWorkersLifecycle(onShortcutWorkersChange, entryKey, listsUnderRow)
   useEffect(() => {
     setBotSidebarChildren(entryKey, {
@@ -129,13 +134,15 @@ export const BotSidebarEntry = React.memo(function BotSidebarEntry({
     const changed = observeBotActiveLine(groupKey, activeLineId, listedOnlyHere)
     if (
       changed &&
+      !hideChats &&
       listedOnlyHere &&
       activeLineId &&
       useAppStore.getState().collapsedGroups.has(groupKey)
     ) {
       toggleCollapsedGroup(groupKey)
     }
-  }, [activeLineId, groupKey, listedOnlyHere, toggleCollapsedGroup, windowMarkerKey])
+  }, [activeLineId, groupKey, hideChats, listedOnlyHere, toggleCollapsedGroup, windowMarkerKey])
+  useBotsRevealSettle(entryKey, hideChats)
   return (
     <BotSidebarDragFrame id={entryKey} dragIndex={dragIndex} offline={offline} rowRef={rowRef}>
       <BotRow
@@ -144,6 +151,7 @@ export const BotSidebarEntry = React.memo(function BotSidebarEntry({
         isActive={isActive && !chatRowIsCurrent}
         onOpen={onOpen}
         asks={asks}
+        onReview={onReview}
         windowMarkerKey={windowMarkerKey}
         windowMarkerCounts={liveCounts}
         dragHandle={dragIndex !== undefined && !offline}
@@ -157,7 +165,7 @@ export const BotSidebarEntry = React.memo(function BotSidebarEntry({
         }
         // A popped-out bot or down host's bot is its row alone, so it has nothing to fold.
         fold={
-          alwaysExpanded || offline || windowMarkerKey
+          alwaysExpanded || offline || windowMarkerKey || hideChats
             ? null
             : {
                 folded,
@@ -225,17 +233,18 @@ export function BotSidebarList({
   onShortcutWorkersChange?: BotWindowEntryWorkersHandler
 }): React.JSX.Element | null {
   const t = useTranslate()
-  const chatTree = useBotOwnChatTree(bot)
+  const hideChats = useAppStoreKey('botSidebarView', shouldHideBotSidebarChats) && allowFold
+  const chatTree = useBotOwnChatTree(hideChats ? null : bot)
   const ownChats = useBotOwnChats(bot)
   const entryKey = botSidebarEntryKey(bot)
-  const loading = chatTree.state === 'loading'
-  const hasChats = chatTree.chats.length > 0
-  const failed = chatTree.state === 'failed' || chatTree.refreshFailed
+  const loading = !hideChats && chatTree.state === 'loading'
+  const hasChats = !hideChats && chatTree.chats.length > 0
+  const failed = !hideChats && (chatTree.state === 'failed' || chatTree.refreshFailed)
   useEffect(() => {
-    if (!loading) {
+    if (!hideChats && !loading) {
       setBotSidebarChildren(entryKey, { chats: hasChats || failed })
     }
-  }, [entryKey, loading, hasChats, failed])
+  }, [entryKey, hideChats, loading, hasChats, failed])
   const {
     showAllWorkspaces,
     toggleWorkspaces,
@@ -245,7 +254,7 @@ export function BotSidebarList({
     toggleOlderChats
   } = useBotSidebarPaging(entryKey)
   // Once the host answers (or can't), the rows a reveal waits for are as listed as they will get.
-  useBotsRevealSettle(entryKey, chatTree.state !== 'loading')
+  useBotsRevealSettle(entryKey, hideChats || chatTree.state !== 'loading')
   const capped = !loading && !hasChats ? capBotWorkspaceLines(workspaces, activeLine) : null
   const shown = capped ? (showAllWorkspaces ? workspaces : capped.visible) : null
   useBotExpandedShortcutWorkersReport(

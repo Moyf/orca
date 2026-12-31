@@ -1,3 +1,6 @@
+import { ChatComposerSettings } from './ChatComposerSettings'
+import { useAppStore } from '@/store'
+import { groupCurrentSideChats } from '../../native-chat/messages/actions/current-side-chat-launch'
 import type { GlobalSettings } from '../../../../../shared/settings/global-settings-types'
 import { useTranslate } from '@/i18n/use-translate'
 import type { RuntimeClientTarget } from '../../../../../shared/remote-runtime/host-catalog/runtime-client-target'
@@ -12,11 +15,13 @@ import { ChatPermissionSetting } from './ChatPermissionSetting'
 import { NativeChatShellEnvironmentSetting } from './NativeChatShellEnvironmentSetting'
 import { NativeChatIdleStopSetting } from './NativeChatIdleStopSetting'
 import { NativeChatSendShortcutSetting } from './NativeChatSendShortcutSetting'
+import { NativeChatEscapeStopSetting } from './NativeChatEscapeStopSetting'
 import { getNativeChatSendShortcutLabel } from '@/lib/keyboard/native-chat-send-shortcut-label'
 import { nativeChatSendShortcut } from '../../../../../shared/native-chat/input/composer/native-chat-send-shortcut'
 import { SearchableSetting } from '../section-layout/SearchableSetting'
 import { nativeChatQueueFollowUps } from '../../../../../shared/native-chat/input/composer/native-chat-follow-up-behavior'
 import {
+  nativeChatLinksBareGitHubReferences,
   nativeChatMarksNewMessages,
   nativeChatScrollsToLatestOnSend
 } from '../../../../../shared/native-chat/settings/native-chat-appearance-settings'
@@ -64,6 +69,7 @@ export function ChatBehaviorSetting({
     ...(settings.nativeChatPermissionMode !== undefined
       ? [getChatPermissionSearchEntry(typedPermissions)]
       : []),
+    entries.sideChatPane,
     entries.resumeOnRestart,
     entries.idleStop,
     ...(hostContinuesUsageLimits ? [entries.autoContinueAfterUsageLimit] : []),
@@ -71,6 +77,7 @@ export function ChatBehaviorSetting({
     entries.backgroundCompaction,
     entries.claudeArtifactTool,
     entries.sendShortcut,
+    entries.escapeToStop,
     ...(hostQueuesMessages ? [entries.queueFollowUps] : []),
     entries.scrollToLatestOnSend,
     entries.markNewMessages,
@@ -91,10 +98,7 @@ export function ChatBehaviorSetting({
   const scrollToLatestOnSend = nativeChatScrollsToLatestOnSend(settings)
   const markNewMessages = nativeChatMarksNewMessages(settings)
   const linkPreviewsEnabled = settings.nativeChatLinkPreviews !== false
-  const linksBareGitHubReferences = settings.nativeChatLinkBareGitHubReferences !== false
-  const composerSpellcheckEnabled = settings.nativeChatComposerSpellcheck !== false
-  const composerMarkdownEnabled = settings.nativeChatComposerMarkdown !== false
-  const composerDetailsShown = settings.nativeChatComposerDetails === true
+  const linksBareGitHubReferences = nativeChatLinksBareGitHubReferences(settings)
   const continueInTerminalButtonShown = settings.nativeChatContinueInTerminalButton !== false
   return (
     <SettingsGroup id="chat-behavior" title={getChatBehaviorTitle(t)}>
@@ -103,6 +107,25 @@ export function ChatBehaviorSetting({
         updateSettings={updateSettings}
         forceVisible={forceVisible}
       />
+      <SearchableSetting
+        {...entries.sideChatPane}
+        id={entries.sideChatPane.targetSectionId}
+        forceVisible={forceVisible}
+      >
+        <SettingsSwitchRow
+          label={entries.sideChatPane.title}
+          checked={settings.nativeChatSideChatPane === true}
+          onChange={() => {
+            const enabled = settings.nativeChatSideChatPane !== true
+            void Promise.resolve(updateSettings({ nativeChatSideChatPane: enabled })).then(() => {
+              const worktreeId = useAppStore.getState().activeWorktreeId
+              if (enabled && worktreeId) {
+                groupCurrentSideChats(worktreeId)
+              }
+            })
+          }}
+        />
+      </SearchableSetting>
       <SearchableSetting
         {...entries.resumeOnRestart}
         id={entries.resumeOnRestart.targetSectionId}
@@ -233,6 +256,12 @@ export function ChatBehaviorSetting({
           description={entries.sendShortcut.description}
         />
       </SearchableSetting>
+      <NativeChatEscapeStopSetting
+        settings={settings}
+        updateSettings={updateSettings}
+        entry={entries.escapeToStop}
+        forceVisible={forceVisible}
+      />
       {hostQueuesMessages ? (
         <SearchableSetting
           {...entries.queueFollowUps}
@@ -318,48 +347,11 @@ export function ChatBehaviorSetting({
           }
         />
       </SearchableSetting>
-      <SearchableSetting
-        {...entries.composerSpellcheck}
-        id={entries.composerSpellcheck.targetSectionId}
+      <ChatComposerSettings
+        settings={settings}
+        updateSettings={updateSettings}
         forceVisible={forceVisible}
-        className="max-w-none"
-      >
-        <SettingsSwitchRow
-          label={entries.composerSpellcheck.title}
-          description={entries.composerSpellcheck.description}
-          checked={composerSpellcheckEnabled}
-          ariaLabel={entries.composerSpellcheck.title}
-          onChange={() =>
-            updateSettings({ nativeChatComposerSpellcheck: !composerSpellcheckEnabled })
-          }
-        />
-      </SearchableSetting>
-      <SearchableSetting
-        {...entries.composerMarkdown}
-        id={entries.composerMarkdown.targetSectionId}
-        forceVisible={forceVisible}
-        className="max-w-none"
-      >
-        <SettingsSwitchRow
-          label={entries.composerMarkdown.title}
-          description={entries.composerMarkdown.description}
-          checked={composerMarkdownEnabled}
-          ariaLabel={entries.composerMarkdown.title}
-          onChange={() => updateSettings({ nativeChatComposerMarkdown: !composerMarkdownEnabled })}
-        />
-      </SearchableSetting>
-      <SearchableSetting
-        {...entries.composerDetails}
-        id={entries.composerDetails.targetSectionId}
-        forceVisible={forceVisible}
-        className="max-w-none"
-      >
-        <SettingsSwitchRow
-          label={entries.composerDetails.title}
-          checked={composerDetailsShown}
-          onChange={() => updateSettings({ nativeChatComposerDetails: !composerDetailsShown })}
-        />
-      </SearchableSetting>
+      />
       <SearchableSetting
         {...entries.continueInTerminalButton}
         id={entries.continueInTerminalButton.targetSectionId}

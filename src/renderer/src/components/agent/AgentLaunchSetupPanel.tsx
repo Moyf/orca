@@ -1,7 +1,8 @@
+import type { HarnessPickerFavorites } from '../native-chat/session/options/controls/use-harness-picker-favorites'
+import { AgentLaunchSetupModelRow } from './agent-launch-setup-model-row'
 import { useRef, useState, type ReactNode, type Ref } from 'react'
 import { createPortal } from 'react-dom'
 import { AgentLaunchTextModelDefault } from './AgentLaunchTextModelDefault'
-import { piModelProviderDetail } from './agent-launch-model-label'
 import { AgentPickerModelRow } from './AgentPickerModelRow'
 import {
   agentLaunchSetupModelFilter,
@@ -63,7 +64,8 @@ export type AgentLaunchSetupPanelProps = {
   onSearchQueryChange?: (query: string) => void
   suppressEmptySearch?: boolean
   modelListHeader?: ReactNode
-  /** The bottom section, under the effort row. */
+  favorites?: HarnessPickerFavorites
+  /** Select mode's bottom section, under the effort row. */
   children?: ReactNode
   /** Frames search and models, e.g. beside the agent rail; the rows under them stay full width. */
   frame?: (pane: ReactNode) => ReactNode
@@ -127,13 +129,15 @@ export function AgentLaunchSetupPanel(props: AgentLaunchSetupPanelProps) {
   const installed = entry.surfaces.length > 0
   const { searching, results, agentResults, choices, choiceResults, startKey } =
     useAgentPickerSearch(search, modelQuery)
-  const emptyMode = props.suppressEmptySearch
-    ? 'none'
-    : searching && !results.length && !agentResults.length && !choiceResults.length
-      ? 'search'
-      : !search && hasModels && modelQuery && agentPickerCatalogAuthoritative(entry)
-        ? 'command'
-        : 'none'
+  const favoriteRows = props.favorites?.rows(modelQuery)
+  const emptyMode =
+    props.suppressEmptySearch || favoriteRows
+      ? 'none'
+      : searching && !results.length && !agentResults.length && !choiceResults.length
+        ? 'search'
+        : !search && hasModels && modelQuery && agentPickerCatalogAuthoritative(entry)
+          ? 'command'
+          : 'none'
   const choiceList = useRef<HTMLDivElement>(null)
   const flatModelList = Boolean(props.flatModelList)
   const [legacyExpanded, toggleLegacy] = useLegacyModelsExpanded(
@@ -162,24 +166,14 @@ export function AgentLaunchSetupPanel(props: AgentLaunchSetupPanelProps) {
   }
   // Enter opens the surface switched on under Open in.
   const enterSurface = offeredSurface(entry, draft.surface)
-  const renderModelRow = (model: (typeof modelRows.rows)[number]) => {
-    const current =
-      !browsing && (model.unlisted || (currentModel === model.id && !modelInArguments))
-    return (
-      <AgentPickerModelRow
-        key={model.id}
-        value={model.id}
-        label={model.label}
-        detail={piModelProviderDetail(entry, model) ?? modelRows.details.get(model.id)}
-        legacy={Boolean(modelQuery.trim() && model.legacy)}
-        current={current}
-        disabled={modelPicksDisabled}
-        onSelect={() =>
-          (!browsing && model.unlisted) || pickModel({ kind: 'choice', patch: { model: model.id } })
-        }
-      />
-    )
-  }
+  const renderModelRow = (model: (typeof modelRows.rows)[number]) => (
+    <AgentLaunchSetupModelRow
+      key={model.id}
+      {...{ model, currentModel, modelQuery, modelInArguments, modelRows, browsing, pickModel }}
+      disabled={modelPicksDisabled}
+      create={props.favorites?.create}
+    />
+  )
   // Hidden while searching in the launch picker; the switcher keeps its effort footer fixed.
   const optionRows = installed && (isSwitcher || !searching) ? state.optionRows : []
   const searchInput = (
@@ -294,6 +288,7 @@ export function AgentLaunchSetupPanel(props: AgentLaunchSetupPanelProps) {
               />
               {props.modelListHeader}
               <NativeChatSessionOptionWriteGroup busy={Boolean(props.optionWriteInFlight)}>
+                {favoriteRows}
                 <CommandGroup>
                   {searching ? (
                     <AgentPickerSearchResults
@@ -372,6 +367,7 @@ export function AgentLaunchSetupPanel(props: AgentLaunchSetupPanelProps) {
       <AgentLaunchSetupSelectFooter
         {...{ entry, draft, optionRows, currentModel, installed, searching, disabled }}
         {...{ density, onEdit: editDraft, optionWriteInFlight: props.optionWriteInFlight }}
+        footerAction={props.favorites?.footer}
         effortSlot={isSwitcher ? null : props.effortSlot}
       >
         {props.children}

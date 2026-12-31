@@ -155,9 +155,11 @@ function sampleFacts(
   return {
     ws: {
       id: 'sample',
+      labelIds: [],
       name: BRANCH,
       title,
       kind: 'git',
+      isThread: false,
       path: '',
       branch: BRANCH,
       identity: BRANCH,

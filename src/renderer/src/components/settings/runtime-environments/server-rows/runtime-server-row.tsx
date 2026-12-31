@@ -20,7 +20,8 @@ import {
   getRuntimeServerVersionText,
   isRemoteServerUpdateInFlight
 } from './runtime-server-row-presentation'
-import { RuntimeRepairDialog } from '../../../runtime-access/RuntimeRepairDialog'
+import { RuntimeServerRowRepairDialog } from './runtime-server-row-repair-dialog'
+import { RuntimeServerRowAppearanceDialog } from './runtime-server-row-appearance-dialog'
 import { RuntimeServerRowDetails } from './runtime-server-row-details'
 import { RuntimeServerRowMenuItems } from './runtime-server-row-menu'
 import { useRuntimeServerRowState } from './runtime-server-row-state'
@@ -78,11 +79,9 @@ type RuntimeServerRowProps = {
     environment: PublicKnownRuntimeEnvironment,
     trigger: HTMLButtonElement | null
   ) => void
-  /** Desktop only: send new projects back to this computer from the default server's menu. */
   onMakeLocalDefault?: (trigger: HTMLButtonElement | null) => void
   onCheckForUpdates?: (options: UpdateCheckOptions, trigger: HTMLButtonElement | null) => void
   onChanged?: () => void
-  /** Re-reads SSH hosts; the route dialog lists them. */
   onRefreshSshTargets?: () => void
   /** Re-probes every server; offered when the host answered but Orca didn't. */
   onRecheck?: () => void
@@ -118,7 +117,7 @@ export function RuntimeServerRow({
 }: RuntimeServerRowProps): React.JSX.Element {
   const t = useTranslate()
   const intlLocale = useIntlLocale()
-  const [repairOpen, setRepairOpen] = useState(false)
+  const [dialog, setDialog] = useState<'repair' | 'appearance' | null>(null)
   const repairTriggerRef = useRef<HTMLButtonElement>(null)
   const menuTriggerRef = useRef<HTMLButtonElement>(null)
   const [sshDialogOpen, setSshDialogOpen] = useState(false)
@@ -136,7 +135,6 @@ export function RuntimeServerRow({
   const sshAccess = environment.sshAccess
   const pendingSshAccess = environment.pendingSshAccessOperation
 
-  // Connected transport with no runtime answer needs a fresh probe.
   const needsRecheck =
     row.connectionState === 'runtime-unavailable' ||
     row.connectionState === 'workspace-window-closed'
@@ -201,7 +199,6 @@ export function RuntimeServerRow({
     t
   )
 
-  // Narrow rows that already spell out the status leave the full problem to Details.
   const problemYieldsToStatus = !isHealthyServerRowStatus(status)
   const meta = problemLine ? (
     <>
@@ -243,7 +240,7 @@ export function RuntimeServerRow({
         type="button"
         variant="ghost"
         size="xs"
-        onClick={() => setRepairOpen(true)}
+        onClick={() => setDialog('repair')}
         disabled={actionBusy}
       >
         {t('auto.components.settings.RuntimeEnvironmentsPane.repair', 'Re-pair…')}
@@ -331,10 +328,7 @@ export function RuntimeServerRow({
             ) : null}
           </>
         }
-        meta={meta}
-        status={status}
-        primaryAction={primaryAction}
-        menuTriggerRef={menuTriggerRef}
+        {...{ meta, status, primaryAction, menuTriggerRef }}
         menuItems={
           <RuntimeServerRowMenuItems
             showUpdate={updateActionable && !managed}
@@ -344,7 +338,7 @@ export function RuntimeServerRow({
             showConnect={
               !row.isReachable && canConnect && primary !== 'connect' && primary !== 'retry'
             }
-            showDisconnect={row.isReachable || connecting}
+            showDisconnect={row.canDisconnect || connecting}
             showMakeDefault={Boolean(onMakeDefault) && !isActive}
             showMakeLocalDefault={Boolean(onMakeLocalDefault) && isActive}
             sshAccessLinked={showSshAccess ? Boolean(sshAccess) : null}
@@ -373,23 +367,24 @@ export function RuntimeServerRow({
               setSshDialogOpen(true)
             }}
             onToggleDetails={() => setExpanded((v) => !v)}
+            onAppearance={() => setDialog('appearance')}
             onRemove={canRemove ? () => onRemove(environment) : undefined}
           />
         }
         footer={footer}
       />
-      <RuntimeRepairDialog
-        open={repairOpen}
-        onOpenChange={setRepairOpen}
+      <RuntimeServerRowRepairDialog
+        open={dialog === 'repair'}
+        onOpenChange={(open) => setDialog(open ? 'repair' : null)}
         environmentId={environment.id}
         name={environment.name}
-        onCloseAutoFocus={(event) => {
-          const trigger = repairTriggerRef.current ?? menuTriggerRef.current
-          if (trigger?.isConnected) {
-            event.preventDefault()
-            trigger.focus()
-          }
-        }}
+        {...{ repairTriggerRef, menuTriggerRef }}
+      />
+      <RuntimeServerRowAppearanceDialog
+        open={dialog === 'appearance'}
+        onOpenChange={(open) => setDialog(open ? 'appearance' : null)}
+        environmentId={environment.id}
+        label={environment.name}
       />
       {showSshAccess && sshAccessApi ? (
         <RuntimeSshAccessDialog

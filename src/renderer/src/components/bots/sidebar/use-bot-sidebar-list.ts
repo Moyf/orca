@@ -1,3 +1,4 @@
+import { sidebarMemberships } from '../groups/bot-group-members-dialog-roster'
 import { useCallback, useMemo, useOptimistic } from 'react'
 import { usePublishedPendingBots } from '../needs-you/bot-needs-you-published'
 import { useShallow } from '@/store/shallow'
@@ -130,16 +131,26 @@ export function useBotSidebarList(
     const rank = new Map(preview.ids.map((id, index) => [id, index]))
     return sorted.toSorted((a, b) => (rank.get(a.id) ?? Infinity) - (rank.get(b.id) ?? Infinity))
   }, [preview, sorted, sortBy])
+  const memberships = useMemo(
+    () =>
+      foldersEnabled
+        ? sidebarMemberships(
+            arranged.flatMap((entry) => (entry.kind === 'group' ? [entry.group] : []))
+          )
+        : undefined,
+    [arranged, foldersEnabled]
+  )
   const grouped = useMemo(
     () =>
-      layout.folders.length || layout.loose.length
-        ? arrangeFolders(arranged, shownLayout, manual)
+      memberships?.size || layout.groupParents || layout.folders.length || layout.loose.length
+        ? arrangeFolders(arranged, shownLayout, manual, memberships)
         : null,
-    [arranged, layout, shownLayout, manual]
+    [arranged, layout, shownLayout, manual, memberships]
   )
   const all = grouped?.all ?? arranged
   const pinned = useMemo(
-    () => (pins.keys.length ? arrangePins(grouped?.rows ?? arranged, all, pins) : null),
+    () =>
+      pins.keys.length ? arrangePins(grouped?.rows ?? arranged, all, pins, grouped?.depths) : null,
     [pins, grouped, arranged, all]
   )
   const entries = pinned?.visible ?? grouped?.visible ?? arranged

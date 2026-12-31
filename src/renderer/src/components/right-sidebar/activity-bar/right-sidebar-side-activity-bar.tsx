@@ -1,11 +1,9 @@
 import React, { useState } from 'react'
-import { DragOverlay } from '@dnd-kit/core'
+import { DragOverlay, useDndContext } from '@dnd-kit/core'
+import { parseRightSidebarSplitDropId } from '../layout/right-sidebar-split-drop-zones'
 import { SortableContext, verticalListSortingStrategy } from '@dnd-kit/sortable'
-import type {
-  ActiveRightSidebarTab,
-  ActivityBarPosition
-} from '../../../../../shared/ui-chrome/ui-chrome-types'
-import type { CheckStatus as CoarseCheckStatus } from '../../../../../shared/github/pull-requests/pull-request-types'
+import type { ActiveRightSidebarTab, ActivityBarPosition } from '#shared/ui-chrome/ui-chrome-types'
+import type { CheckStatus as CoarseCheckStatus } from '#shared/github/pull-requests/pull-request-types'
 import { TooltipProvider } from '@/components/ui/tooltip'
 import { ContextMenu, ContextMenuTrigger } from '@/components/ui/context-menu'
 import { TopActivityOverflowMenu, type ActivityBarItem } from './activity-bar-buttons'
@@ -95,10 +93,12 @@ export function RightSidebarDragOverlay({
 }: {
   activeDragItem: ActivityBarItem | undefined
 }): React.JSX.Element {
+  const { over } = useDndContext()
+  const overPanel = over && parseRightSidebarSplitDropId(String(over.id))
   return (
     <DragOverlay dropAnimation={null}>
-      {activeDragItem ? (
-        <div className="pointer-events-none flex items-center gap-1.5 rounded-md border border-sidebar-border bg-popover px-2 py-1 text-xs font-medium text-popover-foreground shadow-md">
+      {activeDragItem && !overPanel ? (
+        <div className="pointer-events-none flex w-max items-center gap-1.5 rounded-md border border-sidebar-border bg-popover px-2 py-1 text-xs font-medium text-popover-foreground shadow-md">
           <activeDragItem.icon size={14} />
           <span>{activeDragItem.accessibleTitle ?? activeDragItem.title}</span>
         </div>

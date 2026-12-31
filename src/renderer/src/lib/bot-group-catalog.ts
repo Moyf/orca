@@ -307,14 +307,18 @@ async function openRoomWhileCurrent(
 }
 
 /** The room in front, the group's or a thread's, for the sidebar's current row. */
-export function selectActiveBotGroupRoomId(state: AppState): string | null {
+export function selectActiveBotGroupRoomId(
+  state: Parameters<typeof selectFrontTab>[0]
+): string | null {
   const tab = selectFrontTab(state)
   return tab?.contentType === 'room' ? tab.entityId : null
 }
 
 /** Deletes the group on its host, then closes its room tab. */
-export async function deleteBotGroup(group: BotGroup): Promise<void> {
-  await callBotRpc(group, 'bots.groups.delete', { groupId: group.id })
+export async function deleteBotGroup(group: BotGroup): Promise<{ sidebarUpdated?: boolean }> {
+  const result = await callBotRpc(group, 'bots.groups.delete', {
+    groupId: group.id
+  })
   const state = useAppStore.getState()
   for (const roomId of [group.id, ...(group.threads ?? []).map((thread) => thread.id)]) {
     const room = roomTab(state, group, roomId)
@@ -323,4 +327,5 @@ export async function deleteBotGroup(group: BotGroup): Promise<void> {
     }
   }
   await refreshBotHostGroups(group.hostId)
+  return result
 }

@@ -236,6 +236,7 @@ function modelOptionSnapshot(state: StructuredAgentSessionOptionState): SessionO
   }
   const { catalog, models, shown, controlsModelId, isCliDefault, controls, values } = drawn
   const snapshot = nativeChatSessionOptionDescriptors({
+    fastModeRestricted: state.fastModeRestricted,
     agent: state.record.agent,
     catalog,
     models,
@@ -272,6 +273,21 @@ function withFallbackModel(
   agent: string
 ): SessionOptionDescriptor {
   const { kind } = option
+  if (agent === 'omp') {
+    if (kind.type !== 'select' || model === kind.currentValue) {
+      return option
+    }
+    const selected = kind.choices.find((choice) => choice.value === kind.currentValue)
+    const label =
+      kind.choices.find((choice) => choice.value === model)?.label ??
+      unlistedModelLabel(agent, model)
+    return selected
+      ? {
+          ...option,
+          answeringModelLabel: label === selected.label ? model : label
+        }
+      : option
+  }
   if (kind.type !== 'select' || kind.choices.some((choice) => choice.value === model)) {
     return { ...option, fallbackModel: model }
   }

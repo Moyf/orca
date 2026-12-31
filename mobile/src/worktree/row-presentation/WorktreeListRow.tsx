@@ -153,6 +153,7 @@ function WorktreeListRowComponent({
         status={status}
         sleeping={isSleeping}
         isReadOnly={isReadOnly}
+        treeDepth={view.botTreeDepth ?? 0}
         onPress={onPress}
         onLongPress={onLongPress}
       />

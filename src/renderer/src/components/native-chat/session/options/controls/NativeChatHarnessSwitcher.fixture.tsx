@@ -1,3 +1,4 @@
+import { Popover, PopoverTrigger, PopoverContent } from '@/components/ui/popover'
 import { defineFixture } from '../../../../../component-fixtures/component-fixture'
 import type { AgentPickerEntry } from '../../../../../../../shared/agent-launch/picker/agent-launch-picker'
 import type {
@@ -5,7 +6,12 @@ import type {
   SessionOptionsSurface
 } from '../../../../../../../shared/native-chat/input/native-chat-session-options'
 import { NativeChatSessionOptionPickers } from './NativeChatSessionOptionPickers'
+import { NativeChatHarnessSwitcherPopover } from './NativeChatHarnessSwitcherPopover'
 import type { NativeChatHarnessSwitchControl } from '../structured/use-native-chat-harness-switch'
+
+declare global {
+  var harnessFixtureWrites: unknown[]
+}
 
 const noopSwitch = async (): Promise<boolean> => true
 
@@ -140,6 +146,7 @@ function SwitcherFrame({
         <NativeChatSessionOptionPickers
           surface={surface}
           snapshot={claudeSnapshot}
+          presetScope="fixture:claude:harness-switcher"
           isWorking={Boolean(harnessSwitch.pendingSwitch)}
           harnessSwitch={harnessSwitch}
           defaultOpen={!closed}
@@ -182,6 +189,87 @@ export const pendingNextTurn = defineFixture({
         switchTo: noopSwitch
       }}
     />
+  )
+})
+
+export const favoritesNarrow = defineFixture({
+  width: 360,
+  render: () => (
+    <div className="native-chat-appearance w-full rounded-md border bg-popover">
+      <NativeChatHarnessSwitcherPopover
+        presetScope={JSON.stringify(['claude', 'fixture-host'])}
+        harnessSwitch={{
+          activeAgent: 'claude',
+          selectedAgent: 'claude',
+          pendingSwitch: null,
+          switching: false,
+          entries: sampleEntries,
+          switchTo: async (...args) => {
+            globalThis.harnessFixtureWrites.push(['switch', ...args])
+            return true
+          }
+        }}
+        model={claudeSnapshot[0]}
+        options={claudeSnapshot.slice(1)}
+        pendingIds={new Set()}
+        onSetOption={(...args) => globalThis.harnessFixtureWrites.push(['option', ...args])}
+        onClose={() => {}}
+        onNotePick={() => {}}
+      />
+    </div>
+  ),
+  setup: () => {
+    globalThis.harnessFixtureWrites = []
+    localStorage.setItem(
+      `orca.chat.modelPresets.v2:${JSON.stringify(['codex', 'fixture-host'])}`,
+      JSON.stringify({
+        favorites: [
+          {
+            id: 'codex-a',
+            name: 'Codex favorite',
+            model: 'gpt-6.1-terra',
+            modelLabel: 'GPT-6.1-Terra',
+            effort: 'medium',
+            effortLabel: 'Medium'
+          }
+        ],
+        slots: [null, null, null]
+      })
+    )
+    localStorage.setItem(
+      `orca.chat.modelPresets.v2:${JSON.stringify(['claude', 'fixture-host'])}`,
+      JSON.stringify({
+        favorites: [
+          {
+            id: 'claude-a',
+            name: 'A long Claude favorite name for narrow display',
+            model: 'claude-sonnet-4-6',
+            modelLabel: 'Sonnet 4.6',
+            effort: 'low',
+            effortLabel: 'Low'
+          },
+          {
+            id: 'claude-b',
+            name: 'Another favorite',
+            model: 'claude-opus-4-6',
+            modelLabel: 'Opus 4.6',
+            effort: 'high',
+            effortLabel: 'High'
+          }
+        ],
+        slots: [null, null, null]
+      })
+    )
+  }
+})
+
+export const favoritesPopover = defineFixture({
+  ...favoritesNarrow,
+  render: () => (
+    <Popover defaultOpen>
+      <PopoverTrigger>Open</PopoverTrigger>
+      <PopoverContent>{favoritesNarrow.render()}</PopoverContent>
+    </Popover>
   )
 })
 

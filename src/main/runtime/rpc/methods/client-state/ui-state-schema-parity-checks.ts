@@ -6,7 +6,7 @@ import type { AssertNoMissingKeys, AssertNoMissingValues } from './ui-state-sche
 
 // Main-only UI fields never arrive from clients; parity checks enforce their deliberate omission from the strict schema.
 type MainOwnedUIState =
-  | 'botSidebarFolders'
+  | 'botSidebarFolderMirror'
   | 'jiraSavedFilterState'
   | 'jiraQuickFilterState'
   | '_explorerDisplayRootMigrated'
@@ -30,6 +30,8 @@ type MainOwnedUIState =
   | 'onboardingLastLaunchId'
   // Desktop-local replay queue: a paired client must not overwrite it.
   | 'pendingRuntimeRepoRemovals'
+  // Folder organization belongs to the desktop profile.
+  | 'botSidebarFolders'
   // The moved-to-WSL list exists only on the desktop that moved the projects.
   | 'wslMovedSectionCollapsed'
   | 'hiddenWslMovedProjectKeys'
@@ -39,6 +41,8 @@ type MainOwnedUIState =
   | 'teammateActivityMarks'
   // The execution host changes these only through notifications.setThreadSnooze.
   | 'threadNotificationSnoozes'
+  // Written by the execution host itself as threads close, and through the threads methods.
+  | 'threadRecords'
 const _uiUpdateParity: AssertNoMissingKeys<
   Omit<PersistedUIState, MainOwnedUIState>,
   z.infer<UiUpdateFieldsSchema>

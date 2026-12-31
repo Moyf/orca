@@ -13,7 +13,7 @@ const CLAUDE_CHAT_PERMISSION_MODES: AgentChatPermissionModeSupport = {
 }
 
 const CODEX_CHAT_PERMISSION_MODES: AgentChatPermissionModeSupport = {
-  modes: ['ask', 'auto', 'full-access']
+  modes: ['read-only', 'ask', 'auto', 'full-access']
 }
 
 // ACP chats: Orca answers the agent's permission requests yes under Full access, else the person does.
@@ -144,6 +144,23 @@ export function agentChatPermissionModes(agent: string): AgentChatPermissionMode
     : support
 }
 
+/** Resolves built-in permission modes first, falling back to host-advertised modes for custom agents. */
+export function structuredAgentPermissionModes(
+  agent: string,
+  declaredModes?: readonly AgentChatPermissionMode[] | null
+): AgentChatPermissionModeSupport | null {
+  const builtIn = agentChatPermissionModes(agent)
+  if (builtIn) {
+    return builtIn
+  }
+  if (!declaredModes || declaredModes.length === 0) {
+    return null
+  }
+  const modes = isAgentFullAccessBlocked()
+    ? declaredModes.filter((mode) => mode !== 'full-access')
+    : declaredModes
+  return modes.length > 0 ? { modes } : null
+}
 /** The saved choice if this agent offers it; anything else asks, never grants more access. */
 export function savedChatPermissionMode(
   support: AgentChatPermissionModeSupport,
