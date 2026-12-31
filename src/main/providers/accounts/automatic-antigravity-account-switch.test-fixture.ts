@@ -3,6 +3,7 @@ import { mkdir, readFile, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { expect } from 'vitest'
 import { getDefaultSettings } from '../../../shared/orca-profiles/constants'
+import { stageCredentialFile } from '../../credentials/credential-file-io'
 import { antigravityHostAccountHome } from '../../antigravity/acp/antigravity-host-acp'
 import { credential } from '../../antigravity/accounts/native-account-test-fixtures'
 import { createAntigravityFileCredentialBackend } from '../../antigravity/credentials/native-file-credentials'
@@ -91,7 +92,7 @@ export async function createAgyHarness(
   }
   const activeCred =
     vault.accounts.find((a) => a.id === vault.selectedAccountId)?.credentials ?? SOURCE
-  await writeFile(path, activeCred, { mode: 0o600 })
+  await stageCredentialFile(path, activeCred, { requirePrivateWindowsFile: true })
   let settings = getDefaultSettings(root)
   settings.automaticAccountSwitching = true
   const store: AntigravityAccountStore = {
