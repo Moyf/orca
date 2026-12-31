@@ -6,7 +6,7 @@ permissions:
   contents: read
 jobs:
   joint:
-    if: github.repository == 'Moyf/orca' && github.event.before == '459ed2e5492a56c0f2f03342a568ce53c07e99da' && github.run_attempt == 1
+    if: github.repository == 'Moyf/orca' && github.event.before == '346fed2b063ed3337ba0458b7d6926d636378720' && github.run_attempt == 1
     runs-on: windows-latest
     timeout-minutes: 150
     env:
@@ -16,7 +16,7 @@ jobs:
       CARGO_BUILD_JOBS: '2'
       CMAKE_BUILD_PARALLEL_LEVEL: '2'
       NODE_OPTIONS: --max-old-space-size=6144
-      JOINT_PREVIOUS: 459ed2e5492a56c0f2f03342a568ce53c07e99da
+      JOINT_PREVIOUS: 346fed2b063ed3337ba0458b7d6926d636378720
       PAIR_FILES: src/main/agent-hooks/server/testing/presence/server-signal-exit-keeps-resume.test.ts
       BASE: 'f532cf61456b4945b625687f575245355c3809fd'
       BASE_TREE: '405461080962949a59abad494bc8f5552ef830e8'
@@ -24,10 +24,12 @@ jobs:
       CHAT_TREE: '97d3f88a3bf463dd3457361521599cf4c49393aa'
       SPLIT: '0d2105279d8fdb26b3823a0fd5636c90a7cc8574'
       SPLIT_TREE: '504fc7ec300cf523695019275fc6075ada9d840e'
-      CANDIDATE: 'e0d0d358975559eb4b4646f424e9a8f8dae8f8a4'
-      EXPECTED_TREE: '0ff06da7b5411d2e5d745701cc363e137eecb072'
-      FILE_COUNT: '63'
-      COUNTS: '8,6,39,3,5,1'
+      COMPACT: 'e0d0d358975559eb4b4646f424e9a8f8dae8f8a4'
+      COMPACT_TREE: '0ff06da7b5411d2e5d745701cc363e137eecb072'
+      CANDIDATE: '68ed23ff0ab6bd4494b797910227a1754c4dfb7b'
+      EXPECTED_TREE: '0a280ac80501c057e5893e2483ec1c5aad9acf5f'
+      FILE_COUNT: '66'
+      COUNTS: '9,6,39,3,5,1'
       SIGNAL_COUNT: '13'
     steps:
       - run: |
@@ -57,7 +59,7 @@ jobs:
           if ((node -v) -ne 'v24.24.0' -or (pnpm -v) -ne '12.18.0' -or (bun -v) -ne '1.5.0') { throw 'Version drift' }
           if ((git rev-parse HEAD^1) -ne $env:JOINT_PREVIOUS -or (git rev-parse HEAD^2) -ne $env:CANDIDATE) {throw 'Validation ancestry'}
           $prior=$null
-          foreach ($key in 'BASE','CHAT','SPLIT','CANDIDATE') {
+          foreach ($key in 'BASE','CHAT','SPLIT','COMPACT','CANDIDATE') {
             $sha=[Environment]::GetEnvironmentVariable($key)
             $tree=if ($key -eq 'CANDIDATE') {$env:EXPECTED_TREE} else {[Environment]::GetEnvironmentVariable($key+'_TREE')}
             if ((git rev-parse "$sha^{tree}") -ne $tree -or ($prior -and (git log -1 --format=%P $sha) -ne $prior)) {throw 'Candidate ancestry drift'}
@@ -91,27 +93,6 @@ jobs:
           $code=$LASTEXITCODE
           "packages=$code" >> "$env:PAIR_DIR/exits.txt"
           exit $code
-      - name: Original format, oxlint and changed-code quality steps
-        if: ${{ !cancelled() && steps.prereq.outcome == 'success' }}
-        working-directory: ${{ runner.temp }}/head
-        run: |
-          node "$env:GITHUB_WORKSPACE/.github/diagnose-static.mjs"
-          $code=$LASTEXITCODE
-          "static=$code" >> "$env:PAIR_DIR/exits.txt"
-          if ((git status --porcelain) -or (git write-tree) -ne $env:EXPECTED_TREE) {throw 'Dirty preflight'}
-          exit $code
-      - name: Require every Windows signal case after all three static gates
-        id: install
-        working-directory: ${{ runner.temp }}/head
-        env:
-          PAIR_SIDE: head
-        run: |
-          pnpm test $env:PAIR_FILES --maxWorkers=2 --reporter=../panel-pair.mjs *> $null
-          $code=$LASTEXITCODE
-          "head-signal=$code" >> "$env:PAIR_DIR/exits.txt"
-          if ($code) {exit $code}
-          $report=Get-Content "$env:PAIR_DIR/head-cases.json" -Raw | ConvertFrom-Json
-          if ($report.totals.selected -ne [int]$env:SIGNAL_COUNT -or $report.totals.passed -ne [int]$env:SIGNAL_COUNT -or $report.suites.Count -or $report.unhandled.Count) {throw 'Incomplete signal file'}
       - name: Original Windows failures plus regressions and both feature files
         id: targeted
         working-directory: ${{ runner.temp }}/head
@@ -140,6 +121,27 @@ jobs:
             if ($rows.Count -ne $counts[$i] -or ($rows | Where-Object state -ne 'passed')) {throw "Missing pass $i"}
           }
           if ($report.totals.selected -ne ($counts | Measure-Object -Sum).Sum -or $report.totals.passed -ne ($counts | Measure-Object -Sum).Sum -or $report.suites.Count -or $report.unhandled.Count) {throw 'Incomplete subset'}
+      - name: Original format, oxlint and changed-code quality steps
+        if: ${{ !cancelled() && steps.targeted.outcome == 'success' }}
+        working-directory: ${{ runner.temp }}/head
+        run: |
+          node "$env:GITHUB_WORKSPACE/.github/diagnose-static.mjs"
+          $code=$LASTEXITCODE
+          "static=$code" >> "$env:PAIR_DIR/exits.txt"
+          if ((git status --porcelain) -or (git write-tree) -ne $env:EXPECTED_TREE) {throw 'Dirty preflight'}
+          exit $code
+      - name: Require every Windows signal case after all three static gates
+        id: install
+        working-directory: ${{ runner.temp }}/head
+        env:
+          PAIR_SIDE: head
+        run: |
+          pnpm test $env:PAIR_FILES --maxWorkers=2 --reporter=../panel-pair.mjs *> $null
+          $code=$LASTEXITCODE
+          "head-signal=$code" >> "$env:PAIR_DIR/exits.txt"
+          if ($code) {exit $code}
+          $report=Get-Content "$env:PAIR_DIR/head-cases.json" -Raw | ConvertFrom-Json
+          if ($report.totals.selected -ne [int]$env:SIGNAL_COUNT -or $report.totals.passed -ne [int]$env:SIGNAL_COUNT -or $report.suites.Count -or $report.unhandled.Count) {throw 'Incomplete signal file'}
       - name: Hidden synthetic chat and browser menu
         if: ${{ !cancelled() && steps.install.outcome == 'success' }}
         working-directory: ${{ runner.temp }}/head
@@ -290,7 +292,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: af328-e0d0d3589755
+          name: af328-68ed23ff0ab6
           retention-days: 7
           if-no-files-found: error
           path: |
