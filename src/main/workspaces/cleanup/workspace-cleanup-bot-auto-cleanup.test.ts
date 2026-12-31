@@ -1,6 +1,6 @@
 import { git, seedCleanupRepository } from './workspace-cleanup-bot-git.test-support'
 import { gitListingDrivePathSpelling } from '../../git/worktrees/catalog/worktree-path-comparison'
-import { cpSync, existsSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
@@ -57,22 +57,15 @@ function makeTempDir(prefix: string): string {
 }
 
 function createRealGitRepoAndWorktree(options?: {
-  seed?: string
   branch?: string
   commitFeature?: boolean
   pushToRemote?: boolean
 }): { repo: Repo; worktreePath: string; worktreeId: string } {
   const root = makeTempDir('orca-bot-cleanup-')
-  const remotePath = join(root, 'remote.git')
   const repoPath = join(root, 'repo')
   const worktreePath = gitListingDrivePathSpelling(join(root, 'wt-bot'))
   const branch = options?.branch ?? 'bot/task-1'
-  if (options?.seed) {
-    cpSync(options.seed, root, { recursive: true })
-    git(repoPath, ['remote', 'set-url', 'origin', remotePath])
-  } else {
-    seedCleanupRepository(root)
-  }
+  seedCleanupRepository(root)
   git(repoPath, ['worktree', 'add', '-b', branch, worktreePath, 'main'])
   if (options?.commitFeature) {
     writeFileSync(join(worktreePath, 'feature.txt'), 'bot change\n')
@@ -412,40 +405,7 @@ describe('dedicated bot worktree qualification and human-only fast path', () => 
     ).toEqual({ action: 'keep', cause: 'no-rule-matched' })
   })
 
-  it('removes 8-day settled unmerged and ignored-only bot worktrees while keeping branches, detached commits, edits, and late recheck mutations', async () => {
-    const seed = makeTempDir('orca-bot-seed-')
-    seedCleanupRepository(seed)
-    const settled = createRealGitRepoAndWorktree({
-      seed,
-      branch: 'bot/settled',
-      commitFeature: true
-    })
-    const settledHead = git(settled.worktreePath, ['rev-parse', 'HEAD'])
-    const detached = createRealGitRepoAndWorktree({
-      seed,
-      branch: 'bot/detached',
-      commitFeature: true
-    })
-    git(detached.worktreePath, ['checkout', '--detach', 'HEAD'])
-    git(detached.repo.path, ['branch', '-D', 'bot/detached'])
-    const tracked = createRealGitRepoAndWorktree({
-      seed,
-      branch: 'bot/tracked',
-      commitFeature: true
-    })
-    writeFileSync(join(tracked.worktreePath, 'feature.txt'), 'unsaved edit\n')
-    const untracked = createRealGitRepoAndWorktree({
-      seed,
-      branch: 'bot/untracked',
-      commitFeature: true
-    })
-    writeFileSync(join(untracked.worktreePath, 'draft.txt'), 'untracked\n')
-    const ignoredOnly = createRealGitRepoAndWorktree({ seed, branch: 'bot/ignored' })
-    writeFileSync(join(ignoredOnly.repo.path, '.gitignore'), '.env\n')
-    git(ignoredOnly.repo.path, ['add', '.gitignore'])
-    git(ignoredOnly.repo.path, ['commit', '-m', 'ignore env'])
-    git(ignoredOnly.worktreePath, ['merge', '--ff-only', 'main'])
-    writeFileSync(join(ignoredOnly.worktreePath, '.env'), 'LOCAL_ONLY=1\n')
+  function settledCleanup(head: string) {
     const settledBase = 2_000_000_000_000
     const [now6d, now8d] = [settledBase + 6 * DAY_MS, settledBase + 8 * DAY_MS]
     const db = new OrchestrationDb(':memory:')
@@ -499,7 +459,7 @@ describe('dedicated bot worktree qualification and human-only fast path', () => 
                 ? deleteBranchAfterWorktreeRemoval(
                     wt.repo.path,
                     branch.replace(/^refs\/heads\//, ''),
-                    settledHead,
+                    head,
                     {}
                   )
                 : {}
@@ -532,7 +492,14 @@ describe('dedicated bot worktree qualification and human-only fast path', () => 
 
     const kept = { action: 'keep', cause: 'no-rule-matched' }
     const deleted = { action: 'delete', reason: 'bot-workspace' }
-    // Unmerged named-branch bot worktree: kept at 6d, removed at 8d with branch preserved.
+    return { collectOne, evalAt, removeOne, kept, deleted, now6d, now8d }
+  }
+
+  it('removes an 8-day settled unmerged worktree and preserves its branch', async () => {
+    const settled = createRealGitRepoAndWorktree({ branch: 'bot/settled', commitFeature: true })
+    const settledHead = git(settled.worktreePath, ['rev-parse', 'HEAD'])
+    const { collectOne, evalAt, removeOne, kept, deleted, now6d, now8d } =
+      settledCleanup(settledHead)
     expect(evalAt(await collectOne(settled, 'refs/heads/bot/settled', now6d), now6d)).toEqual(kept)
     const at8d = await collectOne(settled, 'refs/heads/bot/settled', now8d)
     expect(at8d.workspace.input.blockers).toContain('unpushed-commits')
@@ -546,35 +513,59 @@ describe('dedicated bot worktree qualification and human-only fast path', () => 
     expect(git(settled.repo.path, ['rev-parse', '--verify', 'refs/heads/bot/settled'])).toBe(
       settledHead
     )
+  })
 
-    // Detached unpushed, tracked edit, and untracked file stay kept at 8d.
-    for (const [wt, branch] of [
-      [detached, ''],
-      [tracked, 'refs/heads/bot/tracked'],
-      [untracked, 'refs/heads/bot/untracked']
-    ] as const) {
-      expect(evalAt(await collectOne(wt, branch, now8d), now8d)).toEqual(kept)
+  it.each(['detached', 'tracked', 'untracked'])('keeps an 8-day %s bot worktree', async (kind) => {
+    const branch = `bot/${kind}`
+    const wt = createRealGitRepoAndWorktree({ branch, commitFeature: true })
+    const { collectOne, evalAt, kept, now8d } = settledCleanup(
+      git(wt.worktreePath, ['rev-parse', 'HEAD'])
+    )
+    if (kind === 'detached') {
+      git(wt.worktreePath, ['checkout', '--detach', 'HEAD'])
+      git(wt.repo.path, ['branch', '-D', branch])
+    } else if (kind === 'tracked') {
+      writeFileSync(join(wt.worktreePath, 'feature.txt'), 'unsaved edit\n')
+    } else {
+      writeFileSync(join(wt.worktreePath, 'draft.txt'), 'untracked\n')
     }
+    const ref = kind === 'detached' ? '' : `refs/heads/${branch}`
+    expect(evalAt(await collectOne(wt, ref, now8d), now8d)).toEqual(kept)
+  })
 
-    // Ignored-only bot worktree triggers ignored-files yet is removed under default policy.
+  it('removes an 8-day ignored-only bot worktree under default policy', async () => {
+    const ignoredOnly = createRealGitRepoAndWorktree({ branch: 'bot/ignored' })
+    writeFileSync(join(ignoredOnly.repo.path, '.gitignore'), '.env\n')
+    git(ignoredOnly.repo.path, ['add', '.gitignore'])
+    git(ignoredOnly.repo.path, ['commit', '-m', 'ignore env'])
+    git(ignoredOnly.worktreePath, ['merge', '--ff-only', 'main'])
+    writeFileSync(join(ignoredOnly.worktreePath, '.env'), 'LOCAL_ONLY=1\n')
+    const { collectOne, removeOne, now8d } = settledCleanup(
+      git(ignoredOnly.worktreePath, ['rev-parse', 'HEAD'])
+    )
     const ignored = await collectOne(ignoredOnly, 'refs/heads/bot/ignored', now8d)
     expect(ignored.workspace.input.blockers).toContain('ignored-files')
     expect(await removeOne(ignored)).toEqual({ outcome: 'removed', reason: 'bot-workspace' })
     expect(existsSync(ignoredOnly.worktreePath)).toBe(false)
+  })
 
-    // Recheck catches both late edits and late HEAD detachment (even with a stale summary branch).
-    for (const [mutation, mutate] of [
-      ['dirty', (p: string) => writeFileSync(join(p, 'feature.txt'), 'late edit\n')],
-      ['detach', (p: string) => git(p, ['checkout', '--detach', 'HEAD'])]
-    ] as const) {
+  it.each(['dirty', 'detach'])(
+    'keeps a bot worktree after a late %s mutation',
+    async (mutation) => {
       const wt = createRealGitRepoAndWorktree({
-        seed,
         branch: `bot/recheck-${mutation}`,
         commitFeature: true
       })
+      const { collectOne, evalAt, removeOne, deleted, now8d } = settledCleanup(
+        git(wt.worktreePath, ['rev-parse', 'HEAD'])
+      )
       const entry = await collectOne(wt, `refs/heads/bot/recheck-${mutation}`, now8d, true)
       expect(evalAt(entry, now8d)).toEqual(deleted)
-      mutate(wt.worktreePath)
+      if (mutation === 'dirty') {
+        writeFileSync(join(wt.worktreePath, 'feature.txt'), 'late edit\n')
+      } else {
+        git(wt.worktreePath, ['checkout', '--detach', 'HEAD'])
+      }
       expect(await removeOne(entry)).toEqual({
         outcome: 'kept',
         keepCause: 'no-rule-matched',
@@ -582,7 +573,7 @@ describe('dedicated bot worktree qualification and human-only fast path', () => 
       })
       expect(existsSync(wt.worktreePath)).toBe(true)
     }
-  })
+  )
 
   it.each([
     { change: 'active dispatch', outcome: 'kept' },

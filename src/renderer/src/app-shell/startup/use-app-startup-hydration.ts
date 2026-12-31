@@ -1,4 +1,4 @@
-import { bindBotFolderRequests } from '../ipc-events/bot-folder-requests'
+import { bindBotFolderRequests } from '../bot-folders/bot-folder-requests'
 import { isMainWindow } from '@/lib/workspace/ownership/window-ownership-identity'
 import { preloadWorktreeList } from '@/components/sidebar/worktree-list/listing/worktree-list-chunks'
 import { FileExplorer } from '@/components/right-sidebar/right-sidebar-panel-loaders'

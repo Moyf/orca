@@ -2,7 +2,9 @@ import { execFileSync } from 'node:child_process'
 import { mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { afterEach, describe, expect, it } from 'vitest'
+import { afterEach, beforeAll, describe, expect, it } from 'vitest'
+import { installRealWorkerThreadChildProcesses } from '../../worker-thread-child-process/worker-thread-child-process-real.test-fixtures'
+import { reverifyWslMappedDrive } from '../../wsl/filesystem/wsl-mapped-drive-verification'
 import { LOCAL_EXECUTION_HOST_ID } from '../../../shared/execution-host/execution-host'
 import type { PRInfo } from '../../../shared/github/pull-requests/pull-request-types'
 import { getDefaultPersistedState } from '../../../shared/orca-profiles/constants'
@@ -242,6 +244,11 @@ async function runPass(wt: ReturnType<typeof createWt>, branch: string, a: PassO
   return evaluateWorkspaceCleanup({ ...ws!.input, lastActivityAt }, ws!.policy, now)
 }
 
+installRealWorkerThreadChildProcesses()
+
+// The test host skips app startup, so classify the fixture drive before unattended scans.
+beforeAll(() => reverifyWslMappedDrive(realpathSync(tmpdir())))
+
 afterEach(() => {
   for (const fn of closers.splice(0).toReversed()) {
     fn()
@@ -249,7 +256,7 @@ afterEach(() => {
 })
 
 describe('bot durable provenance, paired-server fail-closed, host-scoped meta, and terminal-less workers', () => {
-  it('qualifies local pruned/deleted-bot and direct-create worktrees while enforcing all safety holds', async () => {
+  it('qualifies local pruned/deleted-bot worktrees while enforcing all safety holds', async () => {
     const [wt, db] = [createWt('bot/pruned', true), openDb()]
     const merged = prOf('bot/pruned', { headSha: wt.headOid })
     const clientAuto: NonNullable<WorktreeMeta['automationProvenance']> = {
@@ -273,7 +280,9 @@ describe('bot durable provenance, paired-server fail-closed, host-scoped meta, a
     expect(await check({ now: D8, wtLineage: { [wt.id]: manualEdge(wt.id) } })).toEqual(UNMATCHED)
     const autoMeta = mkMeta({ botOwner: CREATED, automationProvenance: clientAuto })
     expect(await check({ meta: autoMeta, now: D8 })).toEqual(keep('bot-storage-unverified'))
+  })
 
+  it('qualifies direct-create worktrees while enforcing all safety holds', async () => {
     const direct = createWt('bot/direct')
     const { items, host } = openItems()
     const backfilled: string[] = []

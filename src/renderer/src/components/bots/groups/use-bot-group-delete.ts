@@ -6,6 +6,12 @@ import { useConfirmationDialog } from '@/lib/confirmation/confirmation-dialog-co
 import { deleteBotGroup } from '@/lib/bot-group-catalog'
 import type { BotGroup } from '../../../../../shared/bots/groups/bot-group'
 
+function forgetGroupFromSidebar(group: BotGroup) {
+  void import('../folders/bot-folder-storage')
+    .then(({ forgetDeletedGroup }) => forgetDeletedGroup(`${group.hostId}/${group.id}`))
+    .catch(console.error)
+}
+
 /** Confirms, then deletes; true once the group is gone. */
 export function useBotGroupDelete(): (group: BotGroup) => Promise<boolean> {
   const t = useTranslate()
@@ -23,9 +29,7 @@ export function useBotGroupDelete(): (group: BotGroup) => Promise<boolean> {
     try {
       const result = await deleteBotGroup(group)
       if (group.hostId !== LOCAL_EXECUTION_HOST_ID || !result?.sidebarUpdated) {
-        void import('../folders/bot-folder-storage')
-          .then(({ forgetDeletedGroup }) => forgetDeletedGroup(`${group.hostId}/${group.id}`))
-          .catch(console.error)
+        forgetGroupFromSidebar(group)
       }
       return true
     } catch (error) {
