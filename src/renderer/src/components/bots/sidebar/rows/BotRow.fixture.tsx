@@ -242,6 +242,15 @@ const replyingRow = (folded?: boolean) =>
 
 const CASES: [string, number, React.ReactNode][] = [
   ['Idle bot', 280, row(disk)],
+  [
+    'Row spacing before a two-line suggestion',
+    280,
+    <>
+      {row(disk)}
+      {row(quiet, { fold: fold(true) })}
+      {row(release)}
+    </>
+  ],
   ['Working in its Chat', 280, row(triage, { isActive: true })],
   ['3 threads, one unread', 280, releaseRow],
   [
