@@ -33,6 +33,7 @@ export type { BotSidebarRowSelection }
 /** One row of the Bots section, a bot's or a group's: picture, name and time, then its newest line. */
 export type BotSidebarRowProps = {
   entryKey: string
+  compact?: boolean
   /** The row's picture: a bot's avatar, or a group's member faces. */
   avatar: React.ReactNode
   name: string
@@ -122,6 +123,7 @@ export function BotSidebarRowPicture({
 export function BotSidebarRow({
   avatar,
   name,
+  compact = false,
   nameMark = null,
   windowBadge = null,
   entryKey,
@@ -194,8 +196,8 @@ export function BotSidebarRow({
           className={cn(
             BOT_SIDEBAR_ROW_CLASS_NAME,
             BOT_ROW_END_CLASS_NAME.card,
-            // Two lines' height, so a bot with no activity yet doesn't grow on its first.
-            'min-h-12',
+            // Only regular rows reserve space for the first activity line.
+            !compact && 'min-h-12',
             isWindowMarker
               ? WINDOW_MARKER_ROW_SURFACE_CLASS_NAME
               : !isActive && 'worktree-sidebar-card-hover',
