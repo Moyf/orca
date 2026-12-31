@@ -16,9 +16,8 @@ git('diff','--quiet','HEAD','--')
 const fixture='src/renderer/src/components/bots/sidebar/rows/BotRow.fixture.tsx'
 const original=readFileSync(fixture)
 const canonical=readFileSync(path.join(output,'paired-fixture.tsx'))
-const scene=/  \[\n    'Row spacing before a two-line suggestion',[\s\S]*?\n  \],\n/
-assert.ok(scene.test(canonical.toString()))
-assert.equal(side==='before'?canonical.toString().replace(scene,''):canonical.toString(),original.toString())
+assert.ok(canonical.toString().includes('Suggestions with and without pending decisions'))
+if(side==='after')assert.equal(canonical.toString(),original.toString())
 assert.equal(git('hash-object','--no-filters',fixture),git('rev-parse','HEAD:'+fixture))
 const extra=`
 import {useState as useProbeState} from 'react'
@@ -26,16 +25,18 @@ import {BotGroupRow} from './BotGroupRow'
 import {BotSidebarRow} from './BotSidebarRow'
 function ProbeRows({small}) {
   const [folded,toggle]=useProbeState(true)
+  const [reviews,review]=useProbeState(0)
   const [opens,open]=useProbeState(0)
   const [name,rename]=useProbeState('Keyboard probe')
   const group={id:'sample-room',name:'Sample group',hostId:'local',folder:'sample-room',folderWorkspaceId:'fw-sample-room',revision:1,createdAt:1,threads:[],formerSessionIds:[],replyMode:{kind:'all'},members:[disk,release].map(x=>({botId:x.id,sessionId:'s-'+x.id})),latest:{authorName:null,text:'Synthetic group message',at:now}}
   return <ConfirmationDialogProvider>
-    <div data-probe="rows" data-opens={opens} className="flex flex-col rounded-lg border border-border bg-worktree-sidebar py-1 pr-1.5 text-worktree-sidebar-foreground" style={{width:280}}>
+    <div data-probe="rows" data-opens={opens} data-reviews={reviews} className="flex flex-col rounded-lg border border-border bg-worktree-sidebar py-1 pr-1.5 text-worktree-sidebar-foreground" style={{width:280}}>
       {row(disk)}
       {row(quiet,{fold:{...fold(folded),onToggle:()=>toggle(x=>!x)}})}
-      {row(release)}
+      {row(triage,{isActive:true})}
       <BotGroupRow group={group} members={[disk,release]} home={makeFolderWorkspace({id:group.folderWorkspaceId,name:group.name,folderPath:'/bots/sample-room'})} isActive={false} onOpen={()=>{}} onManageMembers={()=>{}} onDelete={()=>{}}/>
       <BotSidebarRow {...(small?{compact:true}:{})} entryKey="probe" hostId="local" workspaceId="probe" avatar={<span className="size-5"/>} name={name} status={null} isUnread={false} isActive={false} onOpen={()=>open(n=>n+1)} onRename={async value=>rename(value)} age={null} line={null} hoverDetails={()=>null} menuItems={null} menuFooter={null}/>
+      {row(longTriage,{asks:1,fold:{...fold(folded),onToggle:()=>toggle(x=>!x)},onReview:()=>review(n=>n+1)})}
     </div>
   </ConfirmationDialogProvider>
 }
@@ -140,11 +141,17 @@ try {
   const block=page.locator('[data-probe="rows"]')
   const rows=block.locator('[data-worktree-card-surface="true"]')
   const title='[data-worktree-title-inline-rename]'
-  const bulb=rows.nth(2).locator('[role="img"]').filter({hasText:/^3$/})
+  const bulb=rows.nth(2).locator('[role="img"]').filter({hasText:/^2$/})
+  const mixed=rows.nth(5)
+  const two=mixed.locator('[role="img"]').filter({hasText:/^2$/})
+  const review=mixed.locator('button:not([aria-expanded])').filter({hasText:/1/})
+  const arrow=mixed.locator('button[aria-expanded]')
+  await two.waitFor({state:'visible'})
+  await review.waitFor({state:'visible'})
   await bulb.waitFor({state:'visible'})
   await page.evaluate(async()=>{await document.fonts.ready;await new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)))})
   stage=mode+' geometry'
-  assert.equal(await rows.count(),5)
+  assert.equal(await rows.count(),6)
   const sample=async()=>block.evaluate(el=>{
     const rect=n=>{const r=n.getBoundingClientRect();return {x:r.x,y:r.y,w:r.width,h:r.height}}
     const root=rect(el)
@@ -164,9 +171,15 @@ try {
   assert.ok(g.rootPx>0&&g.gaps.every(n=>n>=0))
   const [idle,quiet,suggestion,group]=g.boxes
   for(const r of g.boxes)assert.ok(r.title.h>0&&r.title.y>=r.y-0.5&&r.title.y+r.title.h<=r.y+r.h+0.5)
-  assert.ok(badge.width>0&&badge.height>0&&badge.y>=suggestion.title.y+suggestion.title.h-0.5&&badge.y+badge.height<=suggestion.y+suggestion.h+0.5&&badge.x+badge.width<=suggestion.x+suggestion.w+0.5)
+  const inline=side==='after'&&mode==='Compact'
+  assert.equal(await rows.nth(2).getAttribute('data-worktree-card-active'),'primary')
+  assert.equal(await rows.first().locator('svg.lucide-lightbulb').count(),0)
+  assert.ok(await bulb.getAttribute('aria-label'))
+  assert.ok(badge.width>0&&badge.height>0&&badge.x+badge.width<=suggestion.x+suggestion.w+0.5)
   assert.ok(group.reserve&&group.h>=parseFloat(group.min))
-  for(const r of [idle,quiet,suggestion])assert.equal(r.reserve,side==='before'||mode==='Regular')
+  for(const i of [0,1,2,5])assert.equal(g.boxes[i].reserve,mode==='Regular')
+  if(mode==='Compact') assert.deepEqual(g.boxes.map(r=>r.h),[32,32,inline?32:48,48,32,inline?32:48])
+  if(!inline)assert.ok(badge.y>=suggestion.title.y+suggestion.title.h-0.5)
   if(side==='after'){
     const prior=JSON.parse(readFileSync(path.join(output,'before.json'),'utf8'))
     assert.equal(prior.scenarioHash,data.scenarioHash)
@@ -176,7 +189,44 @@ try {
     assert.equal(badge.height,pre.badge.height)
     assert.equal(badge.width,pre.badge.width)
     if(mode==='Regular')assert.deepEqual(g.boxes.map(r=>r.h),pre.boxes.map(r=>r.h))
-    else assert.ok(idle.h<pre.boxes[0].h&&quiet.h<pre.boxes[1].h&&g.pitch<pre.pitch&&suggestion.h>idle.h)
+    else assert.equal(g.pitch,pre.pitch)
+  }
+  stage=mode+' badges'
+  const checkInline=async(label)=>{
+    const x=await sample()
+    const counts=[await bulb.boundingBox(),await two.boundingBox()]
+    const action=await review.boundingBox()
+    const control=await arrow.boundingBox()
+    data.modes[mode][label]={counts,action,control,boxes:x.boxes}
+    save(side,data)
+    await shot(label)
+    assert.deepEqual(x.boxes.map(r=>r.h),g.boxes.map(r=>r.h))
+    if(!inline)return
+    for(const [j,i] of [2,5].entries()){
+      const c=counts[j],r=x.boxes[i]
+      assert.ok(c.width>0&&c.height>0&&c.x>=r.title.x+r.title.w-0.5&&c.x+c.width<=r.x+r.w)
+      assert.ok(Math.abs(c.y+c.height/2-r.y-r.h/2)<1)
+      assert.ok(await [bulb,two][j].evaluate(el=>{
+        const r=el.getBoundingClientRect()
+        return el.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2))&&getComputedStyle(el).visibility==='visible'
+      }))
+    }
+    assert.ok(action.x>=counts[1].x+counts[1].width&&action.x+action.width<=x.boxes[5].x+x.boxes[5].w)
+    assert.ok(control.x+control.width<=counts[1].x)
+  }
+  await checkInline('idle-counts')
+  await rows.nth(2).hover()
+  await checkInline('active-hover')
+  await mixed.hover()
+  await checkInline('long-hover')
+  if(inline){
+    await review.click()
+    assert.equal(await block.getAttribute('data-reviews'),'1')
+    await arrow.click()
+    await page.waitForFunction(()=>document.querySelectorAll('[data-probe="rows"] [data-worktree-card-surface="true"]')[5].getAttribute('aria-expanded')==='true')
+    await checkInline('mixed-open')
+    await arrow.click()
+    await page.waitForFunction(()=>document.querySelectorAll('[data-probe="rows"] [data-worktree-card-surface="true"]')[5].getAttribute('aria-expanded')==='false')
   }
   stage=mode+' fold'
   const foldRow=rows.nth(1)

@@ -123,8 +123,22 @@ export function BotRow({
   const opening = !isMarker && pendingOpen?.hostId === bot.hostId && pendingOpen.botId === bot.id
   // A teammate's agent: its owner's computer runs it, named by the share mark, and only the owner manages it.
   const shared = useSharedBotHostOf(bot.hostId) !== null
-  const showsUpNext = upNextNew > 0 && !offline
+  const upNext = upNextNew > 0 && !offline ? <BotUpNextCount count={upNextNew} /> : null
+  const attention = needsYou ? (
+    onReview ? (
+      <BotFolderNeedsYou
+        name={bot.name}
+        count={needsYou}
+        tooltip={false}
+        onPress={() => onReview(bot)}
+      />
+    ) : (
+      <BotNeedsYouBadge count={needsYou} />
+    )
+  ) : null
   const hostPill = hostLabel && !shared ? <BotRowHostIcon label={hostLabel} /> : null
+  const showLine =
+    !isMarker && !compact && (line || description || fold || upNextNew > 0 || hostPill || offline)
   // The Bots search matches purposes from what each listed row shows; it never reads SOUL.md.
   const purposeKey = botSidebarEntryKey(bot)
   useEffect(() => {
@@ -187,42 +201,28 @@ export function BotRow({
         }}
         age={needsYou ? null : age}
         needsYou={
-          needsYou ? (
-            onReview ? (
-              <BotFolderNeedsYou
-                name={bot.name}
-                count={needsYou}
-                tooltip={false}
-                onPress={() => onReview(bot)}
-              />
-            ) : (
-              <BotNeedsYouBadge count={needsYou} />
-            )
-          ) : null
+          compact && upNext ? (
+            <span className="flex items-center gap-2">
+              {upNext}
+              {attention}
+            </span>
+          ) : (
+            attention
+          )
         }
         line={
-          isMarker ? null : (
-              compact
-                ? upNextNew > 0 && !offline
-                : line || description || fold || upNextNew > 0 || hostPill || offline
-            ) ? (
+          showLine ? (
             <BotRowLineView
-              line={
-                compact
-                  ? null
-                  : line?.kind === 'needYouElsewhere' && line.count <= needsYou
-                    ? quietLine
-                    : line
-              }
-              fallback={compact ? null : description}
+              line={line?.kind === 'needYouElsewhere' && line.count <= needsYou ? quietLine : line}
+              fallback={description}
               unread={isUnread}
               now={now}
               down={down}
-              leading={compact ? null : hostPill}
+              leading={hostPill}
             />
           ) : null
         }
-        lineEnd={showsUpNext ? <BotUpNextCount count={upNextNew} /> : null}
+        lineEnd={compact ? null : upNext}
         foldedStatus={
           offline
             ? null

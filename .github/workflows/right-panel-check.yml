@@ -1,4 +1,4 @@
-name: AF 328 combined acceptance (294 295 311)
+name: AF 328 compact suggestion counts
 on:
   push:
     branches: [verify/right-panel-fa6f6668]
@@ -6,7 +6,7 @@ permissions:
   contents: read
 jobs:
   joint:
-    if: github.repository == 'Moyf/orca' && github.event.before == '6334a1b837dbe921f3278284cbf6300423dc0f61' && github.run_attempt == 1
+    if: github.repository == 'Moyf/orca' && github.event.before == '9e1e32c6e81230a2cb3a087d40147f74868acdcf' && github.run_attempt == 1
     runs-on: windows-latest
     timeout-minutes: 150
     env:
@@ -16,23 +16,11 @@ jobs:
       CARGO_BUILD_JOBS: '2'
       CMAKE_BUILD_PARALLEL_LEVEL: '2'
       NODE_OPTIONS: --max-old-space-size=6144
-      JOINT_PREVIOUS: 6334a1b837dbe921f3278284cbf6300423dc0f61
-      PAIR_FILES: src/main/agent-hooks/server/testing/presence/server-signal-exit-keeps-resume.test.ts
-      BASE: 'b2807e67a4c356877d4efb178ba1598c650955d6'
-      BASE_TREE: '8bbc9d8eac0f4841b24288d4553c648aadcf52d0'
-      CHAT: '0c1aa0c72b531d034217b69a804c48980017d144'
-      CHAT_TREE: '904886a3bbf5e345a76db70affcc97f9a5c53260'
-      SPLIT: '6309319172912d8571548b1fd799efd8ebfb5b3e'
-      SPLIT_TREE: 'ab6e2532da0c6391c4e0fd323438064dac098efd'
-      COMPACT: '8f0bbfef0518811115d4ac05b671bd26fb0eed61'
-      COMPACT_TREE: '4fa1494ca101cd18b7afb6a672949287b7b7b725'
-      FIXTURES: '2701835fe2faefb65f86fdad630f4a2659850264'
-      FIXTURES_TREE: '945799b4b3b75d80cbd80e7520684cb65394faa4'
-      CANDIDATE: 'd0738229da0fde6b0d22e096e00d379515b02ea4'
-      EXPECTED_TREE: 'cf58320d3a1dacd15b391612e7ca9dafe2afcef5'
-      FILE_COUNT: '68'
-      COUNTS: '9,6,39,3,5,1'
-      SIGNAL_COUNT: '13'
+      JOINT_PREVIOUS: 9e1e32c6e81230a2cb3a087d40147f74868acdcf
+      BASE: 'd0738229da0fde6b0d22e096e00d379515b02ea4'
+      BASE_TREE: 'cf58320d3a1dacd15b391612e7ca9dafe2afcef5'
+      CANDIDATE: '1d513a00714fe834a75db6ebd140ac26fb9d551b'
+      EXPECTED_TREE: 'fd0e42b42c44e14748ee1f4157fdc7fd72ec9aaf'
     steps:
       - run: |
           git config --global core.autocrlf false
@@ -59,25 +47,26 @@ jobs:
         id: ready
         run: |
           if ((node -v) -ne 'v24.24.0' -or (pnpm -v) -ne '12.18.0' -or (bun -v) -ne '1.5.0') { throw 'Version drift' }
-          if ((git rev-parse HEAD^1) -ne $env:JOINT_PREVIOUS -or (git rev-parse HEAD^1^2) -ne $env:CANDIDATE) {throw 'Validation ancestry'}
-          $delta=@(git diff --name-only HEAD^1 HEAD)
-          if ($LASTEXITCODE -or $delta.Count -ne 2 -or '.github/compact-probe.mjs' -notin $delta -or '.github/workflows/right-panel-check.yml' -notin $delta) {throw 'Non-probe change'}
-          '52888419429 job 163734226901 sha256 a3f83b64a0ba7b6e76c3240490f946f9c5f77400e7b4841c6b2c5a4e0a10ec13 writer=0 targeted=0 static=0 head-signal=0 chat=0 clean=0 compact-before=1' | Set-Content "$env:PAIR_DIR/prior-evidence.txt"
-          $prior=$null
-          foreach ($key in 'BASE','CHAT','SPLIT','COMPACT','FIXTURES','CANDIDATE') {
+          if ((git rev-parse 'HEAD^1') -ne $env:JOINT_PREVIOUS -or (git rev-parse 'HEAD^2') -ne $env:CANDIDATE -or (git log -1 --format=%P $env:CANDIDATE) -ne $env:BASE) {throw 'Validation ancestry'}
+          $rows='src/renderer/src/components/bots/sidebar/rows'
+          $files=@("$rows/BotRow.tsx","$rows/BotRow.fixture.tsx")
+          $delta=@(git diff --name-only $env:BASE $env:CANDIDATE)
+          if ($LASTEXITCODE -or (Compare-Object $files $delta)) {throw 'Unexpected candidate change'}
+          $tools=@('.github/compact-probe.mjs','.github/workflows/right-panel-check.yml')
+          $diff=@(git diff --name-only HEAD^1 HEAD)
+          if ($LASTEXITCODE -or (Compare-Object ($files+$tools) $diff)) {throw 'Unexpected verification change'}
+          git diff --quiet HEAD $env:CANDIDATE -- $rows
+          if ($LASTEXITCODE) {throw 'Product mismatch'}
+          foreach ($key in 'BASE','CANDIDATE') {
             $sha=[Environment]::GetEnvironmentVariable($key)
-            $tree=if ($key -eq 'CANDIDATE') {$env:EXPECTED_TREE} else {[Environment]::GetEnvironmentVariable($key+'_TREE')}
-            if ((git rev-parse "$sha^{tree}") -ne $tree -or ($prior -and (git log -1 --format=%P $sha) -ne $prior)) {throw 'Candidate ancestry drift'}
+            $tree=if ($key -eq 'CANDIDATE') {$env:EXPECTED_TREE} else {$env:BASE_TREE}
+            if ((git rev-parse "$sha^{tree}") -ne $tree) {throw 'Tree mismatch'}
             "$key $sha $tree" >> "$env:PAIR_DIR/identity.txt"
-            $prior=$sha
           }
-          git diff --quiet $env:BASE $env:CANDIDATE -- .github tests/e2e package.json pnpm-lock.yaml config/scripts config/vitest.config.ts
-          if ($LASTEXITCODE) {throw 'Unexpected tool or fixture change'}
           git diff --check $env:BASE $env:CANDIDATE
           if ($LASTEXITCODE) {throw 'Whitespace'}
-          Copy-Item .github/panel-pair.mjs $env:RUNNER_TEMP
           foreach ($side in 'before','head') {
-            $ref=if($side -eq 'before'){$env:SPLIT}else{$env:CANDIDATE}
+            $ref=if($side -eq 'before'){$env:BASE}else{$env:CANDIDATE}
             git worktree add --detach "$env:RUNNER_TEMP/$side" $ref
             if ($LASTEXITCODE -or (git -C "$env:RUNNER_TEMP/$side" rev-parse HEAD) -ne $ref -or (git -C "$env:RUNNER_TEMP/$side" status --porcelain)) {throw 'Invalid checkout'}
           }
@@ -105,7 +94,7 @@ jobs:
           Copy-Item "$env:RUNNER_TEMP/head/$fixture" "$env:PAIR_DIR/paired-fixture.tsx"
           foreach ($side in 'before','after') {
             $root=if ($side -eq 'before') {"$env:RUNNER_TEMP/before"} else {"$env:RUNNER_TEMP/head"}
-            $tree=if ($side -eq 'before') {$env:SPLIT_TREE} else {$env:EXPECTED_TREE}
+            $tree=if ($side -eq 'before') {$env:BASE_TREE} else {$env:EXPECTED_TREE}
             Push-Location $root
             $script=Join-Path $root 'compact-probe.mjs'
             if (Test-Path $script) {throw 'Probe collision'}
@@ -149,58 +138,16 @@ jobs:
           $code=$LASTEXITCODE
           "gate-install=$code" >> "$env:PAIR_DIR/exits.txt"
           exit $code
-      - name: Check all three merged locales and original values
-        if: ${{ !cancelled() && steps.accepted.outcome == 'success' }}
-        working-directory: ${{ runner.temp }}/gate
-        run: |
-          node "$env:GITHUB_WORKSPACE/.github/joint-select.mjs" locales
-          $code=$LASTEXITCODE
-          "locales=$code" >> "$env:PAIR_DIR/exits.txt"
-          exit $code
-      - name: AF direct selection via check-changed buildTasks
+      - name: Targeted sidebar checks
         if: ${{ !cancelled() && steps.gateinstall.outcome == 'success' }}
-        id: targets
         working-directory: ${{ runner.temp }}/gate
         run: |
-          node "$env:GITHUB_WORKSPACE/.github/joint-select.mjs"
+          pnpm test:targets --base=$env:BASE --json
+          if ($LASTEXITCODE) {exit $LASTEXITCODE}
+          pnpm test src/renderer/src/components/bots/folders/bot-sidebar-folders.test.ts src/shared/bots/sidebar/bot-sidebar-tree.test.ts --maxWorkers=2
           $code=$LASTEXITCODE
-          "selection=$code" >> "$env:PAIR_DIR/exits.txt"
+          "targeted=$code" >> "$env:PAIR_DIR/exits.txt"
           exit $code
-      - name: Hidden plugin with browser coexistence and restart
-        if: ${{ !cancelled() && steps.accepted.outcome == 'success' }}
-        timeout-minutes: 30
-        working-directory: ${{ runner.temp }}/head
-        env:
-          ORCA_E2E_SHUTDOWN_TIMING: '1'
-        run: |
-          if ((git status --porcelain) -or (git write-tree) -ne $env:EXPECTED_TREE -or (git rev-parse HEAD) -ne $env:CANDIDATE) {throw 'UI inputs dirty'}
-          pnpm run ensure:electron-runtime
-          $code=$LASTEXITCODE
-          "runtime=$code" >> "$env:PAIR_DIR/exits.txt"
-          if($code){exit $code}
-          $setup='tests/e2e/global-setup.ts'
-          $probe='tests/e2e/split-probe.spec.ts'
-          if(Test-Path $probe){throw 'Probe collision'}
-          $text=[IO.File]::ReadAllText((Resolve-Path $setup))
-          if (!$text.Contains("execSync('node config/scripts/desktop-build/execution/run-electron-vite-build.mjs --mode e2e'")) {throw '328 E2E entry drift'}
-          try {
-            Copy-Item "$env:GITHUB_WORKSPACE/.github/joint-split.txt" $probe
-            pnpm exec playwright test --config tests/playwright.config.ts --project electron-headless --workers=1 --retries=0 tests/e2e/split-probe.spec.ts *> $null
-            $code=$LASTEXITCODE
-            "panel=$code" >> "$env:PAIR_DIR/exits.txt"
-          } finally {
-            Remove-Item -LiteralPath $probe
-          }
-          exit $code
-      - name: Verify removal of all temporary fixtures
-        if: ${{ !cancelled() && steps.accepted.outcome == 'success' }}
-        working-directory: ${{ runner.temp }}/head
-        run: |
-          if ((git status --porcelain) -or (git write-tree) -ne $env:EXPECTED_TREE -or (git rev-parse HEAD) -ne $env:CANDIDATE) {throw 'UI workspace polluted'}
-          foreach ($name in '01-preview-above','02-independent','02-browser-coexistence','03-preview-swap','04-resized','05-small','06-restarted','07-single','08-preview-below','09-disabled') {
-            if (!(Test-Path "$env:RUNNER_TEMP/panel-evidence/$name.png")) {throw "Missing $name"}
-          }
-          'ui-clean=0' >> "$env:PAIR_DIR/exits.txt"
       - name: Full AF changed gate on pristine tree
         id: gate
         if: ${{ !cancelled() && steps.gateinstall.outcome == 'success' }}
@@ -208,41 +155,19 @@ jobs:
         timeout-minutes: 65
         run: |
           if ((git status --porcelain) -or (git write-tree) -ne $env:EXPECTED_TREE -or (git rev-parse HEAD) -ne $env:CANDIDATE) {throw 'Gate workspace polluted'}
-          Remove-Item Env:PAIR_FILES
-          $url=node -p "require('url').pathToFileURL(process.argv[1]).href" "$env:GITHUB_WORKSPACE/.github/joint-reporter.mjs"
-          $env:NODE_OPTIONS+=" --import=$url"
-          pnpm check:changed --base=$env:BASE --maxWorkers=2 2>&1 | ForEach-Object {
-            if ("$_" -match '^(✓|✗) [\w .(),:/-]+$|^check:changed: \d+ changed file') { "$_" | Tee-Object -Append "$env:PAIR_DIR/gate-summary.txt" }
-          }
+          pnpm check:changed --base=$env:BASE --maxWorkers=2 2>&1 | Tee-Object "$env:PAIR_DIR/gate-summary.txt"
           $code=$LASTEXITCODE
           "gate=$code" >> "$env:PAIR_DIR/exits.txt"
           "code=$code" >> $env:GITHUB_OUTPUT
           if ((git status --porcelain) -or (git write-tree) -ne $env:EXPECTED_TREE) {throw 'Dirty gate exit'}
           exit $code
-      - name: Require complete per-file evidence
-        if: ${{ !cancelled() && steps.gate.outputs.code != '' }}
-        run: |
-          $reports=@(Get-ChildItem "$env:PAIR_DIR/gate-*-cases.json" | ForEach-Object { Get-Content $_.FullName -Raw | ConvertFrom-Json })
-          if (!$reports.Count) {throw 'Missing gate evidence'}
-          $selected=Get-Content "$env:PAIR_DIR/selected.json" -Raw | ConvertFrom-Json
-          $executed=@($reports | ForEach-Object { $_.selection })
-          foreach ($file in $selected) {if ($file -notin $executed) {throw "Missing suite $file"}}
-          $stats=foreach ($f in $selected) {
-            $rows=@($reports | ForEach-Object {$_.rows} | Where-Object file -eq $f)
-            [ordered]@{file=$f;total=$rows.Count;passed=@($rows|Where-Object state -eq 'passed').Count;failed=@($rows|Where-Object state -eq 'failed').Count;skipped=@($rows|Where-Object state -eq 'skipped').Count}
-          }
-          $stats | ConvertTo-Json -Depth 4 | Set-Content "$env:PAIR_DIR/gate-files.json"
-          if ($reports.suites | Where-Object {$_}) {throw 'Suite error'}
-          if ($reports.unhandled | Where-Object {$_}) {throw 'Uncaught error'}
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: af328-d0738229da0f-vite
+          name: af328-inline-1d513a00714
           retention-days: 7
           if-no-files-found: error
           path: |
             ${{ runner.temp }}/JointEvidence/*.json
             ${{ runner.temp }}/JointEvidence/*.txt
             ${{ runner.temp }}/JointEvidence/*.png
-            ${{ runner.temp }}/panel-evidence/*.png
-            ${{ runner.temp }}/split-timing.jsonl

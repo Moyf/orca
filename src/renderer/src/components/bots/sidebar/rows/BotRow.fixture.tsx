@@ -240,15 +240,18 @@ const replyingRow = (folded?: boolean) =>
     fold: folded === undefined ? null : fold(folded)
   })
 
+const longTriage = { ...triage, name: quiet.name }
+
 const CASES: [string, number, React.ReactNode][] = [
   ['Idle bot', 280, row(disk)],
   [
-    'Row spacing before a two-line suggestion',
+    'Suggestions with and without pending decisions',
     280,
     <>
       {row(disk)}
       {row(quiet, { fold: fold(true) })}
-      {row(release)}
+      {row(triage, { isActive: true })}
+      {row(longTriage, { asks: 1, fold: fold(true), onReview: () => {} })}
     </>
   ],
   ['Working in its Chat', 280, row(triage, { isActive: true })],
