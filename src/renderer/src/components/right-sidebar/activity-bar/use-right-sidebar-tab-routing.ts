@@ -132,6 +132,12 @@ export function useRightSidebarTabRouting(
       endSharedBotPendingOpen()
     }
     if (tab === 'explorer') {
+      if (
+        useAppStore.getState().rightSidebarSecondaryTab === 'explorer' &&
+        effectiveTab !== 'explorer'
+      ) {
+        appStoreActions.setRightSidebarSplitTabs('explorer', effectiveTab)
+      }
       showRightSidebarFiles()
       return
     }

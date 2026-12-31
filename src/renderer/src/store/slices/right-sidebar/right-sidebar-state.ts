@@ -5,6 +5,8 @@ import type {
   RightSidebarExplorerView
 } from '../../../../../shared/ui-chrome/ui-chrome-types'
 import { escapeRegex } from '../../../../../shared/text/regex-escaping'
+import { DEFAULT_RIGHT_SIDEBAR_SPLIT_RATIO } from '#shared/ui-chrome/right-sidebar-split'
+import { createSplitActions } from './right-sidebar-split-actions'
 import { defaultFileSearchState } from '../editor/search/file-search-state'
 import type { AppStoreGet, AppStoreSet } from '../../types'
 
@@ -20,6 +22,10 @@ export type RightSidebarState = {
   rightSidebarTab: ActiveRightSidebarTab
   /** In memory, set only on a bot page: the workspace tab its panel stands in for, which is what persists. */
   rightSidebarTabBeforeBots: ActiveRightSidebarTab | null
+  rightSidebarSecondaryTab: ActiveRightSidebarTab | null
+  /** In memory, set only on a bot page: undefined when uncaptured, null when the workspace was unsplit. */
+  rightSidebarSecondaryTabBeforeBots: ActiveRightSidebarTab | null | undefined
+  rightSidebarSplitRatio: number
   rightSidebarExplorerView: RightSidebarExplorerView
   rightSidebarRouteRequestId: number
   /** An Explorer reveal targets a specific workspace. Other requests follow the active page. */
@@ -33,6 +39,8 @@ export type RightSidebarState = {
   rightSidebarExplorerViewByWorktree: Record<string, RightSidebarExplorerView>
   /** In memory: the tab the mounted sidebar renders, which differs from rightSidebarTab when that tab is hidden here. */
   rightSidebarEffectiveTab: ActiveRightSidebarTab | null
+  /** In memory: the lower-split tab the mounted sidebar renders, or null when unsplit or hidden here. */
+  rightSidebarSecondaryEffectiveTab: ActiveRightSidebarTab | null
   activityBarOrder: string[]
   /** Bot pages keep their own order, so their tabs never move workspace tabs. */
   activityBarBotOrder: string[]
@@ -47,6 +55,13 @@ export type RightSidebarState = {
   setRightSidebarTab: (tab: ActiveRightSidebarTab, options?: { focusVaultSearch?: boolean }) => void
   reconcileRightSidebarTab: (previous: ActiveRightSidebarTab, tab: ActiveRightSidebarTab) => void
   rememberRightSidebarTab: (workspaceKey: string, tab: ActiveRightSidebarTab | null) => void
+  setRightSidebarSecondaryTab: (tab: ActiveRightSidebarTab | null) => void
+  setRightSidebarSplitTabs: (
+    primaryTab: ActiveRightSidebarTab,
+    secondaryTab: ActiveRightSidebarTab | null
+  ) => void
+  setRightSidebarSplitRatio: (ratio: number) => void
+  swapRightSidebarSplitTabs: () => void
   showRightSidebarFiles: () => void
   showRightSidebarSearch: (payload?: {
     query?: string | null
@@ -55,6 +70,7 @@ export type RightSidebarState = {
   showAiVaultSearch: () => void
   clearAiVaultSearchFocusRequest: () => void
   setRightSidebarEffectiveTab: (tab: ActiveRightSidebarTab | null) => void
+  setRightSidebarSecondaryEffectiveTab: (tab: ActiveRightSidebarTab | null) => void
   setActivityBarPosition: (position: ActivityBarPosition) => void
 }
 
@@ -65,6 +81,9 @@ export function createRightSidebarState(set: AppStoreSet, _get: AppStoreGet): Ri
     rightSidebarWidth: 280,
     rightSidebarTab: 'explorer',
     rightSidebarTabBeforeBots: null,
+    rightSidebarSecondaryTab: null,
+    rightSidebarSecondaryTabBeforeBots: undefined,
+    rightSidebarSplitRatio: DEFAULT_RIGHT_SIDEBAR_SPLIT_RATIO,
     rightSidebarExplorerView: 'files',
     rightSidebarRouteRequestId: 0,
     rightSidebarRouteWorktreeId: null,
@@ -73,6 +92,7 @@ export function createRightSidebarState(set: AppStoreSet, _get: AppStoreGet): Ri
     rightSidebarTabByWorktree: {},
     rightSidebarExplorerViewByWorktree: {},
     rightSidebarEffectiveTab: null,
+    rightSidebarSecondaryEffectiveTab: null,
     activityBarPosition: 'top',
     activityBarOrder: [],
     activityBarBotOrder: [],
@@ -84,13 +104,23 @@ export function createRightSidebarState(set: AppStoreSet, _get: AppStoreGet): Ri
     setRightSidebarOpen: (open) => set({ rightSidebarOpen: open }),
     setRightSidebarWidth: (width) => set({ rightSidebarWidth: width }),
     setRightSidebarTab: (tab, options) =>
-      set((s) => ({
-        rightSidebarTab: tab,
-        rightSidebarRouteRequestId: s.rightSidebarRouteRequestId + 1,
-        rightSidebarRouteWorktreeId: null,
-        rightSidebarRouteFocusesVaultSearch: tab === 'vault' && options?.focusVaultSearch === true,
-        ...(tab === 'explorer' ? { rightSidebarExplorerView: 'files' as const } : {})
-      })),
+      set((s) => {
+        // Selecting the tab already open in the lower split swaps slots instead of duplicating it.
+        const currentPrimary = s.rightSidebarEffectiveTab ?? s.rightSidebarTab
+        const swap = s.rightSidebarSecondaryTab !== null && s.rightSidebarSecondaryTab === tab
+        return {
+          rightSidebarTab: tab,
+          ...(swap
+            ? { rightSidebarSecondaryTab: currentPrimary === tab ? null : currentPrimary }
+            : {}),
+          rightSidebarRouteRequestId: s.rightSidebarRouteRequestId + 1,
+          rightSidebarRouteWorktreeId: null,
+          rightSidebarRouteFocusesVaultSearch:
+            tab === 'vault' && options?.focusVaultSearch === true,
+          ...(tab === 'explorer' ? { rightSidebarExplorerView: 'files' as const } : {})
+        }
+      }),
+    ...createSplitActions(set),
     // Cleaning a stale global route must not issue a request against the currently visible folder.
     reconcileRightSidebarTab: (previous, tab) =>
       set((s) =>
@@ -117,12 +147,14 @@ export function createRightSidebarState(set: AppStoreSet, _get: AppStoreGet): Ri
         const id = s.activeWorktreeId
         const search = id ? s.fileSearchStateByWorktree[id] : undefined
         const revision = ++lastFileSearchRevision
+        const explorerInSecondary = s.rightSidebarSecondaryTab === 'explorer'
         return {
           rightSidebarOpen: true,
-          rightSidebarTab: 'explorer',
+          ...(explorerInSecondary ? {} : { rightSidebarTab: 'explorer' as const }),
           rightSidebarExplorerView: 'files',
           rightSidebarRouteRequestId: s.rightSidebarRouteRequestId + 1,
           rightSidebarRouteWorktreeId: null,
+          rightSidebarRouteFocusesVaultSearch: false,
           ...(id && {
             rightSidebarExplorerViewByWorktree: {
               ...s.rightSidebarExplorerViewByWorktree,
@@ -154,12 +186,14 @@ export function createRightSidebarState(set: AppStoreSet, _get: AppStoreGet): Ri
       }),
     showRightSidebarSearch: (payload) =>
       set((s) => {
+        const explorerInSecondary = s.rightSidebarSecondaryTab === 'explorer'
         const next = {
           rightSidebarOpen: true,
-          rightSidebarTab: 'explorer' as const,
+          ...(explorerInSecondary ? {} : { rightSidebarTab: 'explorer' as const }),
           rightSidebarExplorerView: 'files' as const,
           rightSidebarRouteRequestId: s.rightSidebarRouteRequestId + 1,
           rightSidebarRouteWorktreeId: null,
+          rightSidebarRouteFocusesVaultSearch: false,
           ...(s.activeWorktreeId
             ? {
                 rightSidebarExplorerViewByWorktree: {
@@ -219,14 +253,21 @@ export function createRightSidebarState(set: AppStoreSet, _get: AppStoreGet): Ri
     showAiVaultSearch: () =>
       set((s) => ({
         rightSidebarOpen: true,
-        rightSidebarTab: 'vault' as const,
+        ...(s.rightSidebarSecondaryTab === 'vault' ? {} : { rightSidebarTab: 'vault' as const }),
         rightSidebarRouteRequestId: s.rightSidebarRouteRequestId + 1,
         rightSidebarRouteWorktreeId: null,
+        rightSidebarRouteFocusesVaultSearch: false,
         aiVaultSearchFocusRequested: true
       })),
     clearAiVaultSearchFocusRequest: () => set({ aiVaultSearchFocusRequested: false }),
     setRightSidebarEffectiveTab: (tab) =>
       set((s) => (s.rightSidebarEffectiveTab === tab ? {} : { rightSidebarEffectiveTab: tab })),
+    setRightSidebarSecondaryEffectiveTab: (tab) =>
+      set((s) =>
+        s.rightSidebarSecondaryEffectiveTab === tab
+          ? {}
+          : { rightSidebarSecondaryEffectiveTab: tab }
+      ),
     setActivityBarPosition: (position) => set({ activityBarPosition: position })
   }
 }
