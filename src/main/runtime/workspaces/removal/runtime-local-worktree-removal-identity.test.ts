@@ -6,6 +6,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { promisify } from 'node:util'
 import { afterEach, beforeEach, expect, it, onTestFinished, vi } from 'vitest'
+import { classifyTempDriveBeforeTests } from '../../../wsl/filesystem/classify-temp-drive.test-fixture'
 import * as windowsRemoval from '../../../git/worktrees/removal/windows-worktree-removal'
 import { installRealWorkerThreadChildProcesses } from '../../../worker-thread-child-process/worker-thread-child-process-real.test-fixtures'
 import { removeTree } from '#shared/file-write/windows-transient-lock-removal'
@@ -45,6 +46,9 @@ import { interruptedLocalWorktreeRemovalJob } from './runtime-interrupted-local-
 import { finishRuntimeLocalWorktreeRemoval } from './runtime-local-worktree-removal-finish'
 
 const execFileAsync = promisify(execFile)
+
+classifyTempDriveBeforeTests()
+
 installRealWorkerThreadChildProcesses()
 
 let onTrashRecorded: ((trashPath: string) => Promise<void>) | undefined

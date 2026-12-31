@@ -4,6 +4,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { gitListingDrivePathSpelling } from '../../git/worktrees/catalog/worktree-path-comparison'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
+import { classifyTempDriveBeforeTests } from '../../wsl/filesystem/classify-temp-drive.test-fixture'
 import type { Repo } from '../../../shared/repository/repo-types'
 import type { WorkspaceCleanupRun } from '../../../shared/workspace-cleanup/workspace-cleanup-run'
 import { getDefaultWorkspaceCleanupRules } from '../../../shared/workspace-cleanup/workspace-cleanup-policy'
@@ -28,6 +29,8 @@ const T0 = Date.UTC(2030, 0, 1)
 
 let root: string
 let progressFile: string
+
+classifyTempDriveBeforeTests()
 
 beforeEach(() => {
   vi.useFakeTimers({ toFake: ['Date', 'performance'], now: T0 })

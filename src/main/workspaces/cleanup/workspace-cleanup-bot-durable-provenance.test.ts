@@ -2,9 +2,9 @@ import { execFileSync } from 'node:child_process'
 import { mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { afterEach, beforeAll, describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it } from 'vitest'
 import { installRealWorkerThreadChildProcesses } from '../../worker-thread-child-process/worker-thread-child-process-real.test-fixtures'
-import { reverifyWslMappedDrive } from '../../wsl/filesystem/wsl-mapped-drive-verification'
+import { classifyTempDriveBeforeTests } from '../../wsl/filesystem/classify-temp-drive.test-fixture'
 import { LOCAL_EXECUTION_HOST_ID } from '../../../shared/execution-host/execution-host'
 import type { PRInfo } from '../../../shared/github/pull-requests/pull-request-types'
 import { getDefaultPersistedState } from '../../../shared/orca-profiles/constants'
@@ -246,8 +246,7 @@ async function runPass(wt: ReturnType<typeof createWt>, branch: string, a: PassO
 
 installRealWorkerThreadChildProcesses()
 
-// The test host skips app startup, so classify the fixture drive before unattended scans.
-beforeAll(() => reverifyWslMappedDrive(realpathSync(tmpdir())))
+classifyTempDriveBeforeTests()
 
 afterEach(() => {
   for (const fn of closers.splice(0).toReversed()) {
