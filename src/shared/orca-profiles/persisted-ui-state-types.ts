@@ -20,6 +20,7 @@ import type { StatusBarUsageFormat } from '../status-bar/status-bar-usage-format
 import type { PersistedTrustedOrcaHooks } from '../workspace-setup/orca-yaml-hook-types'
 import type { CustomPet } from '../pets/pet-types'
 import type {
+  ActiveRightSidebarTab,
   AgentActivityDisplayMode,
   ManualRepoOrderEntry,
   ProjectOrderBy,
@@ -59,6 +60,8 @@ export type PersistedUIState = {
   sidebarOpen?: boolean
   rightSidebarOpen: boolean
   rightSidebarTab: RightSidebarTab
+  rightSidebarSecondaryTab?: ActiveRightSidebarTab | null
+  rightSidebarSplitRatio?: number
   rightSidebarExplorerView: RightSidebarExplorerView
   rightSidebarWidth: number
   /** Right sidebar activity-bar edge. Missing on older profiles, which stay at the top. */

@@ -56,6 +56,21 @@ export function selectRightSidebarPanelsShown(
   )
 }
 
+export function rightSidebarShowsWatchedTab(
+  state: Pick<AppState, 'rightSidebarTab'> &
+    Partial<Pick<AppState, 'rightSidebarEffectiveTab' | 'rightSidebarSecondaryEffectiveTab'>>,
+  explorerWatchView: AppState['rightSidebarExplorerView'],
+  sourceControlCanConsumeWatch: boolean
+): boolean {
+  const primaryTab = state.rightSidebarEffectiveTab ?? state.rightSidebarTab
+  const secondaryTab = state.rightSidebarSecondaryEffectiveTab
+  return (
+    ((primaryTab === 'explorer' || secondaryTab === 'explorer') && explorerWatchView === 'files') ||
+    ((primaryTab === 'source-control' || secondaryTab === 'source-control') &&
+      sourceControlCanConsumeWatch)
+  )
+}
+
 export function rightSidebarShowsPullRequestData(
   state: Pick<
     AppState,
@@ -65,13 +80,15 @@ export function rightSidebarShowsPullRequestData(
     | 'rightSidebarOpen'
     | 'rightSidebarTab'
     | 'worktreesByRepo'
-  >
+  > &
+    Partial<Pick<AppState, 'rightSidebarSecondaryEffectiveTab'>>
 ): boolean {
-  if (
-    !canShowRightSidebarForView(state.activeView) ||
-    !state.rightSidebarOpen ||
-    (state.rightSidebarTab !== 'checks' && state.rightSidebarTab !== 'source-control')
-  ) {
+  const showsPrTab =
+    state.rightSidebarTab === 'checks' ||
+    state.rightSidebarTab === 'source-control' ||
+    state.rightSidebarSecondaryEffectiveTab === 'checks' ||
+    state.rightSidebarSecondaryEffectiveTab === 'source-control'
+  if (!canShowRightSidebarForView(state.activeView) || !state.rightSidebarOpen || !showsPrTab) {
     return false
   }
 
