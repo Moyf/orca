@@ -6,7 +6,7 @@ permissions:
   contents: read
 jobs:
   joint:
-    if: github.repository == 'Moyf/orca' && github.event.before == '346fed2b063ed3337ba0458b7d6926d636378720' && github.run_attempt == 1
+    if: github.repository == 'Moyf/orca' && github.event.before == 'bee54f568292aedae3dcf683fa82cbe9b7185542' && github.run_attempt == 1
     runs-on: windows-latest
     timeout-minutes: 150
     env:
@@ -16,19 +16,21 @@ jobs:
       CARGO_BUILD_JOBS: '2'
       CMAKE_BUILD_PARALLEL_LEVEL: '2'
       NODE_OPTIONS: --max-old-space-size=6144
-      JOINT_PREVIOUS: 346fed2b063ed3337ba0458b7d6926d636378720
+      JOINT_PREVIOUS: bee54f568292aedae3dcf683fa82cbe9b7185542
       PAIR_FILES: src/main/agent-hooks/server/testing/presence/server-signal-exit-keeps-resume.test.ts
-      BASE: 'f532cf61456b4945b625687f575245355c3809fd'
-      BASE_TREE: '405461080962949a59abad494bc8f5552ef830e8'
-      CHAT: '9b0e4092c8791716260bf8cf37732a310cf0e8b2'
-      CHAT_TREE: '97d3f88a3bf463dd3457361521599cf4c49393aa'
-      SPLIT: '0d2105279d8fdb26b3823a0fd5636c90a7cc8574'
-      SPLIT_TREE: '504fc7ec300cf523695019275fc6075ada9d840e'
-      COMPACT: 'e0d0d358975559eb4b4646f424e9a8f8dae8f8a4'
-      COMPACT_TREE: '0ff06da7b5411d2e5d745701cc363e137eecb072'
-      CANDIDATE: '68ed23ff0ab6bd4494b797910227a1754c4dfb7b'
-      EXPECTED_TREE: '0a280ac80501c057e5893e2483ec1c5aad9acf5f'
-      FILE_COUNT: '66'
+      BASE: 'b2807e67a4c356877d4efb178ba1598c650955d6'
+      BASE_TREE: '8bbc9d8eac0f4841b24288d4553c648aadcf52d0'
+      CHAT: '0c1aa0c72b531d034217b69a804c48980017d144'
+      CHAT_TREE: '904886a3bbf5e345a76db70affcc97f9a5c53260'
+      SPLIT: '6309319172912d8571548b1fd799efd8ebfb5b3e'
+      SPLIT_TREE: 'ab6e2532da0c6391c4e0fd323438064dac098efd'
+      COMPACT: '8f0bbfef0518811115d4ac05b671bd26fb0eed61'
+      COMPACT_TREE: '4fa1494ca101cd18b7afb6a672949287b7b7b725'
+      FIXTURES: '2701835fe2faefb65f86fdad630f4a2659850264'
+      FIXTURES_TREE: '945799b4b3b75d80cbd80e7520684cb65394faa4'
+      CANDIDATE: 'd0738229da0fde6b0d22e096e00d379515b02ea4'
+      EXPECTED_TREE: 'cf58320d3a1dacd15b391612e7ca9dafe2afcef5'
+      FILE_COUNT: '68'
       COUNTS: '9,6,39,3,5,1'
       SIGNAL_COUNT: '13'
     steps:
@@ -59,7 +61,7 @@ jobs:
           if ((node -v) -ne 'v24.24.0' -or (pnpm -v) -ne '12.18.0' -or (bun -v) -ne '1.5.0') { throw 'Version drift' }
           if ((git rev-parse HEAD^1) -ne $env:JOINT_PREVIOUS -or (git rev-parse HEAD^2) -ne $env:CANDIDATE) {throw 'Validation ancestry'}
           $prior=$null
-          foreach ($key in 'BASE','CHAT','SPLIT','COMPACT','CANDIDATE') {
+          foreach ($key in 'BASE','CHAT','SPLIT','COMPACT','FIXTURES','CANDIDATE') {
             $sha=[Environment]::GetEnvironmentVariable($key)
             $tree=if ($key -eq 'CANDIDATE') {$env:EXPECTED_TREE} else {[Environment]::GetEnvironmentVariable($key+'_TREE')}
             if ((git rev-parse "$sha^{tree}") -ne $tree -or ($prior -and (git log -1 --format=%P $sha) -ne $prior)) {throw 'Candidate ancestry drift'}
@@ -93,6 +95,32 @@ jobs:
           $code=$LASTEXITCODE
           "packages=$code" >> "$env:PAIR_DIR/exits.txt"
           exit $code
+      - name: Require moved pane restart and original Windows case inventory
+        id: writer
+        working-directory: ${{ runner.temp }}/head
+        timeout-minutes: 15
+        env:
+          PAIR_SIDE: writer
+          PAIR_FILES: src/main/runtime/terminal/lifecycle/restart-pane-selected-account.test.ts
+        run: |
+          pnpm test $env:PAIR_FILES --maxWorkers=2 --reporter=../panel-pair.mjs *> $null
+          $code=$LASTEXITCODE
+          "writer=$code" >> "$env:PAIR_DIR/exits.txt"
+          $holders=@(Get-CimInstance Win32_Process -Filter "Name='powershell.exe'" -ErrorAction Stop | Where-Object { $_.CommandLine -like '*$env:LOCK*' -and $_.CommandLine -like '*.Lock(0, 1)*' })
+          $dirs=@(Get-ChildItem -LiteralPath $env:TEMP -Directory -Filter 'orca-restart-pane-codex-*' -ErrorAction Stop)
+          [ordered]@{holders=$holders.Count;fixtureDirectories=$dirs.Count} | ConvertTo-Json | Set-Content "$env:PAIR_DIR/writer-cleanup.json"
+          if ($code -eq 0 -and ($holders.Count -or $dirs.Count)) {throw 'Writer cleanup failed'}
+          if ($code) {exit $code}
+          $r=Get-Content "$env:PAIR_DIR/writer-cases.json" -Raw | ConvertFrom-Json
+          if ($r.selection.Count -ne 1 -or $r.selection[0] -ne $env:PAIR_FILES -or $r.suites.Count -or $r.unhandled.Count) {throw 'Unexpected writer scope or suite error'}
+          if ($r.totals.selected -ne 79 -or $r.totals.passed -ne 16 -or $r.totals.skipped -ne 63) {throw 'Writer case count drift'}
+          [string[]]$keys=@($r.rows | ForEach-Object {"$($_.project)|$($_.title)|$($_.state)"})
+          [Array]::Sort($keys,[StringComparer]::Ordinal)
+          $bytes=[Text.Encoding]::UTF8.GetBytes(($keys -join "`n"))
+          $digest=[Convert]::ToHexString([Security.Cryptography.SHA256]::HashData($bytes))
+          $digest | Set-Content "$env:PAIR_DIR/writer-inventory.txt"
+          if ($digest -ne '8fe5b2e368c38e3fa8688c75f9520a2e5b6c8c4029aa176d9c6596bf855e8ad1') {throw 'Writer case title or state drift'}
+          if ((git status --porcelain) -or (git write-tree) -ne $env:EXPECTED_TREE) {throw 'Writer tree drift'}
       - name: Original Windows failures plus regressions and both feature files
         id: targeted
         working-directory: ${{ runner.temp }}/head
@@ -292,7 +320,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: af328-68ed23ff0ab6
+          name: af328-d0738229da0f
           retention-days: 7
           if-no-files-found: error
           path: |

@@ -1,7 +1,9 @@
 import { mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { afterEach, expect, it, vi } from 'vitest'
+import { afterEach, expect, it, onTestFinished, vi } from 'vitest'
+import * as registrations from '../../wsl/discovery/wsl-distro-registration-check'
+import { gitListingDrivePathSpelling } from '../../git/worktrees/catalog/worktree-path-comparison'
 import type * as WorktreeRecords from '../../git/worktrees/catalog/worktree-list-from-records'
 import { listWorktreesStrict } from '../../git/worktrees/catalog/worktree-listing'
 import { scanWorkspaceCleanup } from './scan/workspace-cleanup-scan'
@@ -59,6 +61,12 @@ afterEach(() => {
 })
 
 it('looks at nothing in a stopped distro, and still reads the others', async () => {
+  const registered = vi
+    .spyOn(registrations, 'readWslDistroRegistrationsShared')
+    .mockResolvedValue([
+      { id: '00000000-0000-4000-8000-000000000001', distro: 'Ubuntu', version: 2 }
+    ])
+  onTestFinished(() => registered.mockRestore())
   const path = join(root, 'repo')
   mkdirSync(path)
   git(path, ['init', '--quiet', '-b', 'main'])
@@ -83,7 +91,7 @@ it('looks at nothing in a stopped distro, and still reads the others', async () 
     relativePath,
     branch: name
   })
-  const multiId = `repo-1::${join(root, 'multi')}`
+  const multiId = `repo-1::${gitListingDrivePathSpelling(join(root, 'multi'))}`
   const multi = mergeWorktreeMetaForWrite(undefined, {
     taskFolderMembers: [checkout('.', 'multi'), checkout('stopped-member', 'member')]
   })

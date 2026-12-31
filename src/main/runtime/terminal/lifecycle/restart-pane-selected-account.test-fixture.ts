@@ -3,6 +3,8 @@ import { vi } from 'vitest'
 import * as sessionFileListing from '../../../codex/history/rollouts/codex-session-file-listing'
 import { mkdir, symlink, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
+import { holdThreadLock } from '../../../codex/history/shared-store/codex-thread-lock-test-holder'
+import type { RuntimePtyController } from './runtime-pty-controller-contract'
 import { WRITER_LOCKS } from '../../../codex/history/shared-store/codex-thread-writer-locks'
 import { getDefaultWorkspaceSession } from '#shared/orca-profiles/constants'
 import type { GlobalSettings } from '#shared/settings/global-settings-types'
@@ -148,6 +150,32 @@ export async function codexAccountHomes(dataDir: string, repoPath: string, move:
     await Promise.all([homeA, homeB].map((h) => symlink(locks, join(h, WRITER_LOCKS), linkType)))
   }
   return { homeA, homeB, rolloutPathA: join(homeA, 'sessions', '2026', '12', '16', rolloutName) }
+}
+
+export async function restartWithThreadWriter<T>(
+  home: string,
+  controller: RuntimePtyController,
+  restart: () => Promise<T>
+): Promise<T> {
+  const stop = controller.stopAndWait!
+  const release = await holdThreadLock(join(home, WRITER_LOCKS, `${THREAD_ID}.lock`))
+  let released = false
+  controller.stopAndWait = async (...args) => {
+    const stopped = await stop(...args)
+    if (stopped) {
+      await release()
+      released = true
+    }
+    return stopped
+  }
+  try {
+    return await restart()
+  } finally {
+    controller.stopAndWait = stop
+    if (!released) {
+      await release()
+    }
+  }
 }
 
 export async function addAccountC(dataDir: string, settings: GlobalSettings) {

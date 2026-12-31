@@ -15,6 +15,7 @@ import { tmpdir } from 'node:os'
 import { join, relative } from 'node:path'
 import { promisify } from 'node:util'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { classifyTempDriveBeforeTests } from '../../../wsl/filesystem/classify-temp-drive.test-fixture'
 import { installRealWorkerThreadChildProcesses } from '../../../worker-thread-child-process/worker-thread-child-process-real.test-fixtures'
 import type { Repo } from '#shared/repository/repo-types'
 import type { WorktreeMeta } from '#shared/worktree/meta-types'
@@ -36,6 +37,9 @@ import type { WorktreeIpcContext } from '../../../ipc/worktrees/worktree-ipc-con
 import { scanWorkspaceCleanup } from './workspace-cleanup-scan'
 
 const execFileAsync = promisify(execFile)
+
+classifyTempDriveBeforeTests()
+
 installRealWorkerThreadChildProcesses()
 
 let scratchDir = ''
@@ -259,7 +263,7 @@ it('dates a multi-repo workspace by its most recently used checkout', async () =
   vi.spyOn(Date, 'now').mockReturnValue(now)
   const lastUse = async () => {
     const { candidates } = await scanWorkspaceCleanup(store, {
-      worktreeIds: [`web::${join(scratchDir, 'alpha', 'web')}`],
+      worktreeIds: [`web::${gitListingDrivePathSpelling(join(scratchDir, 'alpha', 'web'))}`],
       refreshActivity: true
     })
     return candidates.map(({ reasons, lastActivityAt, activityUnreadable }) => [

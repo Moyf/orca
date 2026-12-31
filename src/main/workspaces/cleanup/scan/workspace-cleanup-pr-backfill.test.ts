@@ -3,6 +3,7 @@ import { mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, describe, expect, it, vi } from 'vitest'
+import { classifyTempDriveBeforeTests } from '../../../wsl/filesystem/classify-temp-drive.test-fixture'
 import type { PersistedState } from '#shared/orca-profiles/persisted-state-types'
 import type { PRInfo } from '#shared/github/pull-requests/pull-request-types'
 import type { PRSnapshotReply } from '#shared/github/pull-requests/refresh/pull-request-refresh-types'
@@ -19,6 +20,9 @@ import {
   createWorkspaceCleanupRepoRefs,
   readWorkspaceCleanupMergeEvidence
 } from './workspace-cleanup-merge-evidence'
+
+classifyTempDriveBeforeTests()
+
 const tempDirs: string[] = []
 
 function git(cwd: string, args: string[]): string {

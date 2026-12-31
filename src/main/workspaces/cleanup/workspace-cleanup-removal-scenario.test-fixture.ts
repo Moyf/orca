@@ -2,6 +2,7 @@ import { execFileSync } from 'node:child_process'
 import { mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import { classifyTempDriveBeforeTests } from '../../wsl/filesystem/classify-temp-drive.test-fixture'
 import { OrchestrationDb } from '../../runtime/orchestration/db/orchestration-db'
 import { removeWorktree } from '../../git/worktrees/removal/worktree-removal'
 import { WorkspaceLifecycleQueue } from '../../runtime/workspaces/lifecycle/workspace-lifecycle-queue'
@@ -31,6 +32,8 @@ import { partialRuntimeStore } from '../../runtime/construction/test-context/run
 import { collectWorkspaceCleanupWorkspaces } from './workspace-cleanup-run-evidence'
 import { removeWorkspacesForCleanup } from './workspace-cleanup-removal-step'
 import { WorkspaceCleanupRunner } from './workspace-cleanup-runner'
+
+classifyTempDriveBeforeTests()
 
 const tempDirs: string[] = []
 const openDbs: { close: () => void }[] = []

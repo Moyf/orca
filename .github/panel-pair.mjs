@@ -7,7 +7,7 @@ const files = process.env.PAIR_FILES?.split('|') ?? readSelection()
 const output = (name, data) => writeFileSync(join(dir,name+'.json'),JSON.stringify(data,null,2))
 const read = name => JSON.parse(readFileSync(join(dir,name+'.json'),'utf8').replace(/^\uFEFF/,''))
 const clean = text => String(text ?? '').replace(/\x1b\[[0-9;]*m/g,'').replaceAll('\\','/')
-const tags = new Set(('ok result ptyId reason cause action outcome continued true false null undefined delete keep unchanged bot-workspace no-rule-matched git-status-error unpushed-commits moved unmoved app_opened telemetry_opted_in telemetry_opted_out stop_failed create_failed no_resume_command not_local busy missing disabled no-session clean dirty Error TypeError AssertionError TestTimeoutError TimeoutError RangeError ReferenceError ENOENT EACCES EPERM EBUSY').split(' '))
+const tags = new Set(('ok result ptyId code codex_windows_shared_history_restart_unavailable kept terminal_pane_owner_changed reason cause action outcome continued true false null undefined delete keep unchanged bot-workspace no-rule-matched git-status-error unpushed-commits moved unmoved app_opened telemetry_opted_in telemetry_opted_out stop_failed create_failed no_resume_command not_local busy missing disabled no-session clean dirty Error TypeError AssertionError TestTimeoutError TimeoutError RangeError ReferenceError ENOENT EACCES EPERM EBUSY').split(' '))
 function safeTokens(input) {
   const raw = typeof input === 'string' ? input : JSON.stringify(input, (key,val)=>typeof val==='bigint'?'<number>':val)
   return (clean(raw).match(/[a-zA-Z0-9_-]+|[\[\]{}:,]/g) ?? []).map(t=>tags.has(t)||/^[01]$|^[\[\]{}:,]$/.test(t)?t:'?').join(' ')

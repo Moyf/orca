@@ -3,6 +3,7 @@ import { mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
+import { classifyTempDriveBeforeTests } from '../../../wsl/filesystem/classify-temp-drive.test-fixture'
 import { LOCAL_EXECUTION_HOST_ID } from '#shared/execution-host/execution-host'
 import type { PRInfo } from '#shared/github/pull-requests/pull-request-types'
 import type { Repo } from '#shared/repository/repo-types'
@@ -22,6 +23,9 @@ import type { WorkspaceCleanupGitEvidencePass } from './workspace-cleanup-git-ev
 
 const NOW = 1_800_000_000_000
 const OLD = NOW - WORKSPACE_CLEANUP_RULE_GRACE_MS - 60_000
+
+classifyTempDriveBeforeTests()
+
 const tempDirs: string[] = []
 const POLICY = {
   source: 'global' as const,

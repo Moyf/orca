@@ -58,6 +58,7 @@ import {
   codexSession,
   codexSpawnDeps,
   codexAccountHomes,
+  restartWithThreadWriter,
   addAccountC
 } from './restart-pane-selected-account.test-fixture'
 
@@ -612,6 +613,14 @@ describe('main restarting a Codex pane after a manual account switch', () => {
       homeRoute: 'account-home'
     })
 
+    if (realPlatform === 'win32') {
+      const restart = env.applyRestart
+      const controller = env.runtime.parts.ptyHost.ptyController!
+      env.applyRestart = () => {
+        const home = env.boundPtyId() === movedId ? env.homeA : env.homeB
+        return restartWithThreadWriter(home, controller, restart)
+      }
+    }
     const beforeRestart = env.launches()
     const reply = await env.applyRestart()
     expect(reply).toMatchObject({ ok: true, result: { ptyId: expect.any(String) } })
