@@ -45,19 +45,95 @@ export const probeCompact = defineFixture({...compact,width:280,render:()=> <Pro
 mkdirSync(output,{recursive:true})
 const save=(n,v)=>writeFileSync(path.join(output,n+'.json'),JSON.stringify(v,null,2))
 const data={scenarioHash:git('hash-object','--no-filters',path.join(output,'paired-fixture.tsx')),tree:expectedTree,commit:git('rev-parse','HEAD'),modes:{}}
+const start=Date.now(), events=[], pending=new Map()
+const ms=()=>Date.now()-start
+const classify=url=>{
+ const p=new URL(url).pathname
+ if(p.includes('/deps/'))return 'dependency'
+ if(p.includes('component-fixture-explorer'))return 'explorer'
+ if(p.includes('BotRow.fixture'))return 'bot'
+ if(p.endsWith('fixtures.html'))return 'html'
+ return p.endsWith('.css')?'style':'other'
+}
+const record=(kind,details={})=>{
+ events.push({ms:ms(),stage,kind,...details})
+ save(side+'-vite',{events,pending:[...pending.values()].slice(0,30)})
+}
 let server,browser,page,stage='setup'
 try {
  writeFileSync(fixture,Buffer.concat([canonical,Buffer.from(extra)]))
  server=await createServer({configFile:'config/vite.fixtures.config.ts',clearScreen:false,logLevel:'warn',server:{host:'127.0.0.1',port:0,hmr:false,open:false}})
+ stage='listen'
+ record('begin')
  await server.listen()
+ const origin='http://127.0.0.1:'+server.httpServer.address().port
+ record('listening')
+ const entry='/src/component-fixtures/component-fixture-explorer.tsx'
+ const warm=async p=>{
+  const url=new URL(p,origin)
+  assert.equal(url.origin,origin)
+  const kind=classify(url)
+  const began=ms()
+  const res=await fetch(url,{headers:{Accept:p.startsWith('/fixtures.html')?'text/html':'*/*'},signal:AbortSignal.timeout(30000),redirect:'error'})
+  const body=await res.text()
+  record('http',{kind,status:res.status,duration:ms()-began,bytes:body.length})
+  assert.equal(res.status,200)
+  assert.ok(body.length>0)
+  return body
+ }
+ stage='vite html'
+ assert.ok((await warm('/fixtures.html?worker=1')).includes(entry))
+ stage='vite entry'
+ const code=await warm(entry)
+ stage='vite dependency crawl'
+ const client=server.environments.client
+ const idle=client.waitForRequestsIdle?.bind(client)??server.waitForRequestsIdle?.bind(server)
+ if(idle){
+  let timer
+  try {
+   await Promise.race([idle(),new Promise((_,reject)=>{timer=setTimeout(()=>reject(new Error('Vite crawl timeout')),60000)})])
+  } finally {clearTimeout(timer)}
+ }
+ const deps=[...new Set([...code.matchAll(/["'](\/[^"'\s]*\/deps\/[^"'\s]+)["']/g)].map(m=>m[1]))]
+ record('crawl',{idleApi:!!idle,dependencies:deps.length})
+ for(const dep of deps)await warm(dep)
+ stage='vite styles'
+ await warm('/src/assets/main.css')
+ record('prepared')
+ stage='browser'
  browser=await chromium.launch({headless:true,channel:'msedge'})
  for(const mode of ['Regular','Compact']){
   stage=mode+' render'
   page=await browser.newPage({viewport:{width:1280,height:900},deviceScaleFactor:1,locale:'en-US'})
   const errors=[]
   page.on('pageerror',e=>errors.push(e.name))
-  await page.goto('http://127.0.0.1:'+server.httpServer.address().port+'/fixtures.html?worker=1')
+  const counts={requests:0,completed:0,failed:0,warning:0,error:0}
+  page.on('request',req=>{counts.requests++;pending.set(req,{kind:classify(req.url()),start:ms(),type:req.resourceType()})})
+  page.on('requestfinished',req=>{counts.completed++;pending.delete(req)})
+  page.on('requestfailed',req=>{
+   counts.failed++
+   if(counts.failed<=10)record('requestfailed',{kind:classify(req.url()),error:req.failure()?.errorText?.match(/ERR_[A-Z_]+/)?.[0]})
+   pending.delete(req)
+  })
+  page.on('response',res=>{
+   if(res.status()>=400||res.request().isNavigationRequest())record('response',{kind:classify(res.url()),status:res.status()})
+  })
+  page.on('console',msg=>{
+   const level=msg.type()
+   if((level==='warning'||level==='error')&&++counts[level]<=8)record('console',{level,code:msg.text().match(/ERR_[A-Z_]+|SyntaxError|TypeError|ReferenceError|Outdated Optimize Dep/)?.[0]})
+  })
+  page.on('pageerror',err=>record('pageerror',{name:err.name}))
+  page.on('domcontentloaded',()=>record('dom',{...counts}))
+  page.on('load',()=>record('load',{...counts}))
+  stage=mode+' navigation'
+  record('goto')
+  const response=await page.goto(origin+'/fixtures.html?worker=1',{timeout:30000,waitUntil:'load'})
+  assert.equal(response?.status(),200)
+  record('navigated',{...counts})
+  stage=mode+' host'
   await page.waitForFunction(()=>Boolean(window.__orcaComponentFixtureHost),undefined,{timeout:60000})
+  record('host-ready',{...counts})
+  stage=mode+' render'
   await page.evaluate(m=>window.__orcaComponentFixtureHost.render('bots/sidebar/rows/BotRow:probe'+m,'light'),mode)
   await page.waitForFunction(()=>['ready','error'].includes(document.documentElement.dataset.fixtureState),undefined,{timeout:60000})
   assert.equal(await page.evaluate(()=>document.documentElement.dataset.fixtureState),'ready')
@@ -143,11 +219,13 @@ try {
   assert.deepEqual(errors,[])
   data.modes[mode].interaction='passed'
   save(side,data)
+  record('passed',{...counts})
   await page.close()
  }
  assert.equal(data.modes.Regular.rootPx,data.modes.Compact.rootPx)
  assert.equal(data.modes.Regular.boxes[3].h,data.modes.Compact.boxes[3].h)
 } catch(e){
+ record('failure',{name:e.name,code:e.code})
  save(side+'-failure',{stage,name:e.name,code:e.code})
  await page?.screenshot({path:path.join(output,side+'-failure.png')}).catch(()=>{})
  throw e

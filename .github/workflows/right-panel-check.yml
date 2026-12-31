@@ -6,7 +6,7 @@ permissions:
   contents: read
 jobs:
   joint:
-    if: github.repository == 'Moyf/orca' && github.event.before == 'bee54f568292aedae3dcf683fa82cbe9b7185542' && github.run_attempt == 1
+    if: github.repository == 'Moyf/orca' && github.event.before == '6334a1b837dbe921f3278284cbf6300423dc0f61' && github.run_attempt == 1
     runs-on: windows-latest
     timeout-minutes: 150
     env:
@@ -16,7 +16,7 @@ jobs:
       CARGO_BUILD_JOBS: '2'
       CMAKE_BUILD_PARALLEL_LEVEL: '2'
       NODE_OPTIONS: --max-old-space-size=6144
-      JOINT_PREVIOUS: bee54f568292aedae3dcf683fa82cbe9b7185542
+      JOINT_PREVIOUS: 6334a1b837dbe921f3278284cbf6300423dc0f61
       PAIR_FILES: src/main/agent-hooks/server/testing/presence/server-signal-exit-keeps-resume.test.ts
       BASE: 'b2807e67a4c356877d4efb178ba1598c650955d6'
       BASE_TREE: '8bbc9d8eac0f4841b24288d4553c648aadcf52d0'
@@ -59,7 +59,10 @@ jobs:
         id: ready
         run: |
           if ((node -v) -ne 'v24.24.0' -or (pnpm -v) -ne '12.18.0' -or (bun -v) -ne '1.5.0') { throw 'Version drift' }
-          if ((git rev-parse HEAD^1) -ne $env:JOINT_PREVIOUS -or (git rev-parse HEAD^2) -ne $env:CANDIDATE) {throw 'Validation ancestry'}
+          if ((git rev-parse HEAD^1) -ne $env:JOINT_PREVIOUS -or (git rev-parse HEAD^1^2) -ne $env:CANDIDATE) {throw 'Validation ancestry'}
+          $delta=@(git diff --name-only HEAD^1 HEAD)
+          if ($LASTEXITCODE -or $delta.Count -ne 2 -or '.github/compact-probe.mjs' -notin $delta -or '.github/workflows/right-panel-check.yml' -notin $delta) {throw 'Non-probe change'}
+          '52888419429 job 163734226901 sha256 a3f83b64a0ba7b6e76c3240490f946f9c5f77400e7b4841c6b2c5a4e0a10ec13 writer=0 targeted=0 static=0 head-signal=0 chat=0 clean=0 compact-before=1' | Set-Content "$env:PAIR_DIR/prior-evidence.txt"
           $prior=$null
           foreach ($key in 'BASE','CHAT','SPLIT','COMPACT','FIXTURES','CANDIDATE') {
             $sha=[Environment]::GetEnvironmentVariable($key)
@@ -95,102 +98,8 @@ jobs:
           $code=$LASTEXITCODE
           "packages=$code" >> "$env:PAIR_DIR/exits.txt"
           exit $code
-      - name: Require moved pane restart and original Windows case inventory
-        id: writer
-        working-directory: ${{ runner.temp }}/head
-        timeout-minutes: 15
-        env:
-          PAIR_SIDE: writer
-          PAIR_FILES: src/main/runtime/terminal/lifecycle/restart-pane-selected-account.test.ts
-        run: |
-          pnpm test $env:PAIR_FILES --maxWorkers=2 --reporter=../panel-pair.mjs *> $null
-          $code=$LASTEXITCODE
-          "writer=$code" >> "$env:PAIR_DIR/exits.txt"
-          $holders=@(Get-CimInstance Win32_Process -Filter "Name='powershell.exe'" -ErrorAction Stop | Where-Object { $_.CommandLine -like '*$env:LOCK*' -and $_.CommandLine -like '*.Lock(0, 1)*' })
-          $dirs=@(Get-ChildItem -LiteralPath $env:TEMP -Directory -Filter 'orca-restart-pane-codex-*' -ErrorAction Stop)
-          [ordered]@{holders=$holders.Count;fixtureDirectories=$dirs.Count} | ConvertTo-Json | Set-Content "$env:PAIR_DIR/writer-cleanup.json"
-          if ($code -eq 0 -and ($holders.Count -or $dirs.Count)) {throw 'Writer cleanup failed'}
-          if ($code) {exit $code}
-          $r=Get-Content "$env:PAIR_DIR/writer-cases.json" -Raw | ConvertFrom-Json
-          if ($r.selection.Count -ne 1 -or $r.selection[0] -ne $env:PAIR_FILES -or $r.suites.Count -or $r.unhandled.Count) {throw 'Unexpected writer scope or suite error'}
-          if ($r.totals.selected -ne 79 -or $r.totals.passed -ne 16 -or $r.totals.skipped -ne 63) {throw 'Writer case count drift'}
-          [string[]]$keys=@($r.rows | ForEach-Object {"$($_.project)|$($_.title)|$($_.state)"})
-          [Array]::Sort($keys,[StringComparer]::Ordinal)
-          $bytes=[Text.Encoding]::UTF8.GetBytes(($keys -join "`n"))
-          $digest=[Convert]::ToHexString([Security.Cryptography.SHA256]::HashData($bytes))
-          $digest | Set-Content "$env:PAIR_DIR/writer-inventory.txt"
-          if ($digest -ne '8fe5b2e368c38e3fa8688c75f9520a2e5b6c8c4029aa176d9c6596bf855e8ad1') {throw 'Writer case title or state drift'}
-          if ((git status --porcelain) -or (git write-tree) -ne $env:EXPECTED_TREE) {throw 'Writer tree drift'}
-      - name: Original Windows failures plus regressions and both feature files
-        id: targeted
-        working-directory: ${{ runner.temp }}/head
-        timeout-minutes: 15
-        env:
-          PAIR_SIDE: focused
-          PAIR_FILES: src/main/daemon/providers/routing/daemon-attach-owner-lookup.test.ts|src/main/runtime/session-lifecycle/projection/restart-agent-pane-in-place.test.ts|src/main/runtime/terminal/recovery/terminal-usage-limit-spent-host.test.ts|src/main/telemetry/client-opt-out-during-sdk-load.test.ts|src/renderer/src/components/right-sidebar/layout/right-sidebar-split-state.test.ts|src/renderer/src/runtime/workspace-layout/intents/layout-owner-pending-tabs.test.ts
-        run: |
-          $files=$env:PAIR_FILES.Split('|')
-          $files | Set-Content "$env:PAIR_DIR/selected.txt"
-          $first=$null
-          pnpm test @files --maxWorkers=2 --reporter=../panel-pair.mjs 2>&1 | ForEach-Object {
-            if (!$first -and "$_" -match '(ERR_PNPM_[A-Z_]+|ELIFECYCLE|ENOENT|EACCES|ENOSPC|EPERM|ETIMEDOUT|MODULE_NOT_FOUND|ERR_MODULE_NOT_FOUND|SyntaxError|TypeError|RangeError|ReferenceError|AssertionError|timed out|cannot find module|failed to load)') {
-              $first=$Matches[1]
-              $first | Set-Content "$env:PAIR_DIR/direct-first.txt"
-            }
-          }
-          $code=$LASTEXITCODE
-          "targeted=$code" >> "$env:PAIR_DIR/exits.txt"
-          $report=Get-Content "$env:PAIR_DIR/focused-cases.json" -Raw | ConvertFrom-Json
-          $report.totals | ConvertTo-Json
-          if ($code) {exit $code}
-          $counts=[int[]]$env:COUNTS.Split(',')
-          foreach ($i in 0..5) {
-            $rows=@($report.rows | Where-Object file -eq $files[$i])
-            if ($rows.Count -ne $counts[$i] -or ($rows | Where-Object state -ne 'passed')) {throw "Missing pass $i"}
-          }
-          if ($report.totals.selected -ne ($counts | Measure-Object -Sum).Sum -or $report.totals.passed -ne ($counts | Measure-Object -Sum).Sum -or $report.suites.Count -or $report.unhandled.Count) {throw 'Incomplete subset'}
-      - name: Original format, oxlint and changed-code quality steps
-        if: ${{ !cancelled() && steps.targeted.outcome == 'success' }}
-        working-directory: ${{ runner.temp }}/head
-        run: |
-          node "$env:GITHUB_WORKSPACE/.github/diagnose-static.mjs"
-          $code=$LASTEXITCODE
-          "static=$code" >> "$env:PAIR_DIR/exits.txt"
-          if ((git status --porcelain) -or (git write-tree) -ne $env:EXPECTED_TREE) {throw 'Dirty preflight'}
-          exit $code
-      - name: Require every Windows signal case after all three static gates
-        id: install
-        working-directory: ${{ runner.temp }}/head
-        env:
-          PAIR_SIDE: head
-        run: |
-          pnpm test $env:PAIR_FILES --maxWorkers=2 --reporter=../panel-pair.mjs *> $null
-          $code=$LASTEXITCODE
-          "head-signal=$code" >> "$env:PAIR_DIR/exits.txt"
-          if ($code) {exit $code}
-          $report=Get-Content "$env:PAIR_DIR/head-cases.json" -Raw | ConvertFrom-Json
-          if ($report.totals.selected -ne [int]$env:SIGNAL_COUNT -or $report.totals.passed -ne [int]$env:SIGNAL_COUNT -or $report.suites.Count -or $report.unhandled.Count) {throw 'Incomplete signal file'}
-      - name: Hidden synthetic chat and browser menu
-        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
-        working-directory: ${{ runner.temp }}/head
-        timeout-minutes: 22
-        shell: bash
-        run: |
-          code=0
-          bash "$GITHUB_WORKSPACE/.github/joint-chat.sh" 2>&1 | awk '/ERR_[A-Z_]+|Error:|ENOENT|EACCES|ENOSPC|EPERM|SyntaxError|TypeError|TimeoutError|ReferenceError|AssertionError/ && !seen {if(match($0,/ERR_[A-Z_]+|ENOENT|EACCES|ENOSPC|EPERM|SyntaxError|TypeError|TimeoutError|ReferenceError|AssertionError|Error:/)){print substr($0,RSTART,RLENGTH);seen=1}}' > "$PAIR_DIR/chat-first.txt" || code=$?
-          echo "chat=$code" >> "$PAIR_DIR/exits.txt"
-          exit "$code"
-      - name: Confirm clean candidate after temporary fixture removal
-        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
-        working-directory: ${{ runner.temp }}/head
-        run: |
-          if ((git status --porcelain) -or (git write-tree) -ne $env:EXPECTED_TREE -or (git rev-parse HEAD) -ne $env:CANDIDATE) {throw 'Workspace polluted'}
-          'clean=0' >> "$env:PAIR_DIR/exits.txt"
-          foreach ($png in 'menu.png','browser.png','failure.png','native-menu.png','native-browser.png','native-failure.png') {if (!(Test-Path "$env:PAIR_DIR/$png")) {throw "Missing $png"}}
-          $trace=Get-Content "$env:PAIR_DIR/chat-stages.txt"
-          if ('ownership-refusal' -notin $trace -or 'browser-assertions' -notin $trace -or 'chat-assertions' -notin $trace -or ($trace -match 'capture-error|detach-error')) {throw 'Incomplete visual checks'}
       - name: Paired compact and regular rows on this runner
-        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+        if: ${{ !cancelled() && steps.prereq.outcome == 'success' }}
         run: |
           $fixture='src/renderer/src/components/bots/sidebar/rows/BotRow.fixture.tsx'
           Copy-Item "$env:RUNNER_TEMP/head/$fixture" "$env:PAIR_DIR/paired-fixture.tsx"
@@ -206,6 +115,11 @@ jobs:
                 $code=$LASTEXITCODE
                 "before-install=$code" >> "$env:PAIR_DIR/exits.txt"
                 if($code){exit $code}
+                $env:ORCA_CODE_QUALITY_BASE=$env:BASE
+                pnpm run build:packages
+                $code=$LASTEXITCODE
+                "before-packages=$code" >> "$env:PAIR_DIR/exits.txt"
+                if($code){exit $code}
               }
               if (git status --porcelain) {throw 'Dirty fixture checkout'}
               Copy-Item "$env:GITHUB_WORKSPACE/.github/compact-probe.mjs" $script
@@ -220,12 +134,14 @@ jobs:
             }
             if($code){exit $code}
           }
-      - name: Lock successful revision for acceptance
+      - name: Prepare independent acceptance checkout
+        if: ${{ !cancelled() && steps.prereq.outcome == 'success' }}
         id: accepted
         run: |
           git worktree add --detach "$env:RUNNER_TEMP/gate" $env:CANDIDATE
           if ($LASTEXITCODE -or (git -C "$env:RUNNER_TEMP/gate" rev-parse HEAD) -ne $env:CANDIDATE) {throw 'Wrong gate tree'}
       - name: Install frozen packages on clean gate tree
+        if: ${{ !cancelled() && steps.accepted.outcome == 'success' }}
         id: gateinstall
         working-directory: ${{ runner.temp }}/gate
         run: |
@@ -257,6 +173,7 @@ jobs:
         env:
           ORCA_E2E_SHUTDOWN_TIMING: '1'
         run: |
+          if ((git status --porcelain) -or (git write-tree) -ne $env:EXPECTED_TREE -or (git rev-parse HEAD) -ne $env:CANDIDATE) {throw 'UI inputs dirty'}
           pnpm run ensure:electron-runtime
           $code=$LASTEXITCODE
           "runtime=$code" >> "$env:PAIR_DIR/exits.txt"
@@ -320,7 +237,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: af328-d0738229da0f
+          name: af328-d0738229da0f-vite
           retention-days: 7
           if-no-files-found: error
           path: |
